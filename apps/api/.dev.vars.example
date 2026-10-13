@@ -1,0 +1,3 @@
+BOOTSTRAP_TOKEN=replace-with-a-long-random-value
+OPENAI_API_KEY=sk-replace-me
+CREDENTIALS_ENCRYPTION_KEY=replace-with-32-random-bytes-in-base64url

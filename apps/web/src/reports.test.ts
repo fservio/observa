@@ -1,0 +1,6 @@
+import {expect,it} from 'vitest';
+import {PDFDocument} from 'pdf-lib';
+import {reportCsv,reportPdf,type ReportData} from './reports';
+const report:ReportData={title:'Reclamações por território',kind:'territory',tenantName:'Observa',periodDays:30,since:'2026-08-14T17:00:00Z',generatedAt:'2026-09-13T17:00:00Z',notes:['Dados do sistema.'],sections:[{title:'Municípios',columns:['Município','Quantidade'],rows:[['São João do Piauí',1],['=HYPERLINK("bad")',2],[' \t+SUM(1)',3],['Linha; "citada"',null]]}]};
+it('exports accented CSV cells, quotes and formula-like labels safely',()=>{const csv=reportCsv(report);expect(csv.startsWith('\uFEFF')).toBe(true);expect(csv).toContain('São João do Piauí');expect(csv).toContain('"\'=HYPERLINK(""bad"")"');expect(csv).toContain('"\' \t+SUM(1)"');expect(csv).toContain('"Linha; ""citada"""');expect(csv).toContain('Sem dados');});
+it('generates readable multipage PDFs for long data and unusual characters',async()=>{const big={...report,sections:[{title:'Dados detalhados',columns:['Localidade','Menções'],rows:Array.from({length:160},(_,i)=>['São João '+i+' 💧 '+('Texto longo '.repeat(15)),i])}]};const bytes=await reportPdf(big);expect(new TextDecoder().decode(bytes.slice(0,5))).toBe('%PDF-');const doc=await PDFDocument.load(bytes);expect(doc.getPageCount()).toBeGreaterThan(2);expect(doc.getTitle()).toBe(report.title);});

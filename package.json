@@ -1,0 +1,20 @@
+{
+  "name": "observa",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @observa/web",
+    "dev:api": "npm run dev --workspace @observa/api",
+    "build": "npm run build --workspace @observa/api && npm run build --workspace @observa/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "deploy:api": "npm run deploy --workspace @observa/api",
+    "deploy": "npm run build && npm run deploy:api"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

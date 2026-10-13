@@ -1,0 +1,267 @@
+import { dashboardFilters, dashboardLabel, type DashboardFilters } from "./dashboard-filters";
+import type { Env } from "./types";
+import { groupedPressureStats } from "./classification-service";
+import { calculatePressure } from "./classification-policy";
+
+function safeDays(value: string | null): number {
+  const parsed = Number(value ?? "30");
+  return [7, 30, 90, 180, 365].includes(parsed) ? parsed : 30;
+}
+
+export async function getDashboardSummary(env: Env, tenantId: string, daysValue: string | null, filtersInput: DashboardFilters = {}) {
+  const days = safeDays(daysValue);
+  const since = new Date(Date.now() - days * 86_400_000).toISOString();
+
+  const scope = dashboardFilters(filtersInput);
+  const caseValues = scope.values.length ? [since, ...scope.values] : [];
+  const [totals, channels, categories, severities, territories, timeline, pressureClusters, municipalityPressure] = await Promise.all([
+    env.DB.prepare(
+      `SELECT
+         COUNT(*) AS mentions,
+         SUM(CASE WHEN relevance_score >= 0.6 AND classification_kind = 'complaint' THEN 1 ELSE 0 END) AS relevant_mentions,
+         SUM(CASE WHEN severity IN ('P1', 'P2') THEN 1 ELSE 0 END) AS high_risk_mentions,
+         SUM(CASE WHEN classification_status <> 'completed' THEN 1 ELSE 0 END) AS pending_classifications,
+         MAX(captured_at) AS last_captured_at
+       FROM mentions WHERE tenant_id = ? AND status <> 'dismissed' AND datetime(captured_at) >= datetime(?)${scope.sql}`,
+    )
+      .bind(tenantId, since, ...scope.values)
+      .first<{ mentions: number; relevant_mentions: number; high_risk_mentions: number; pending_classifications: number; last_captured_at: string | null }>(),
+    env.DB.prepare(
+      `SELECT channel AS label, COUNT(*) AS value FROM mentions
+       WHERE tenant_id = ? AND status <> 'dismissed' AND datetime(captured_at) >= datetime(?)${scope.sql} GROUP BY channel ORDER BY value DESC`,
+    )
+      .bind(tenantId, since, ...scope.values)
+      .all<{ label: string; value: number }>(),
+    env.DB.prepare(
+      `SELECT ${dashboardLabel('category', 'Não classificado')} AS label, COUNT(*) AS value FROM mentions
+       WHERE tenant_id = ? AND status <> 'dismissed' AND datetime(captured_at) >= datetime(?)${scope.sql} GROUP BY label ORDER BY value DESC`,
+    )
+      .bind(tenantId, since, ...scope.values)
+      .all<{ label: string; value: number }>(),
+    env.DB.prepare(
+      `SELECT severity AS label, COUNT(*) AS value FROM cases
+       WHERE tenant_id = ? AND status <> 'dismissed' AND merged_into IS NULL AND datetime(created_at) >= datetime(?)${scope.caseSql} GROUP BY severity ORDER BY severity`,
+    )
+      .bind(tenantId, since, ...caseValues)
+      .all<{ label: string; value: number }>(),
+    env.DB.prepare(
+      `SELECT ${dashboardLabel('territory', 'Não identificado')} AS label, COUNT(*) AS value FROM mentions
+       WHERE tenant_id = ? AND status <> 'dismissed' AND datetime(captured_at) >= datetime(?)${scope.sql} GROUP BY label ORDER BY value DESC`,
+    )
+      .bind(tenantId, since, ...scope.values)
+      .all<{ label: string; value: number }>(),
+    env.DB.prepare(
+      `SELECT date(captured_at, '-3 hours') AS date, COUNT(*) AS mentions,
+              SUM(CASE WHEN severity IN ('P1', 'P2') THEN 1 ELSE 0 END) AS critical
+       FROM mentions WHERE tenant_id = ? AND status <> 'dismissed' AND datetime(captured_at) >= datetime(?)${scope.sql}
+       GROUP BY date(captured_at, '-3 hours') ORDER BY date(captured_at, '-3 hours')`,
+    )
+      .bind(tenantId, since, ...scope.values)
+      .all<{ date: string; mentions: number; critical: number }>(),
+    env.DB.prepare(
+      `SELECT id, title, category, category_code, municipality_key, severity, municipality, territory, pressure_level,
+              pressure_score, mention_count, unique_author_count, source_count,
+              velocity_6h, baseline_ratio, last_mention_at, status
+       FROM cases
+       WHERE tenant_id = ? AND status NOT IN ('resolved', 'dismissed')
+         AND merged_into IS NULL AND datetime(COALESCE(last_mention_at, created_at)) >= datetime(?)${scope.caseSql}
+       ORDER BY CASE pressure_level WHEN 'crisis' THEN 4 WHEN 'alert' THEN 3
+                    WHEN 'watch' THEN 2 ELSE 1 END DESC,
+                pressure_score DESC, last_mention_at DESC`,
+    ).bind(tenantId, since, ...caseValues).all(),
+    env.DB.prepare(
+      `SELECT COALESCE(mu.name, ${dashboardLabel('m.municipality', 'Não identificado')}) AS label,
+              m.municipality_code AS ibge_code,
+              m.municipality_key AS location_key,
+              COUNT(DISTINCT m.id) AS mentions,
+              COUNT(DISTINCT CASE WHEN m.relevance_score >= 0.6
+                AND m.classification_kind = 'complaint' THEN m.id END) AS complaints,
+              COUNT(DISTINCT CASE WHEN m.severity IN ('P1', 'P2') THEN m.id END) AS high_risk,
+              mu.active_connections,
+              MAX(COALESCE(c.pressure_score, 0)) AS pressure_score,
+              MAX(CASE c.pressure_level WHEN 'crisis' THEN 4 WHEN 'alert' THEN 3
+                    WHEN 'watch' THEN 2 ELSE 1 END) AS pressure_rank
+       FROM mentions m
+       LEFT JOIN municipalities mu ON mu.ibge_code = m.municipality_code
+       LEFT JOIN case_mentions cm ON cm.mention_id = m.id
+       LEFT JOIN cases c ON c.id = cm.case_id AND c.tenant_id = m.tenant_id AND c.status NOT IN ('resolved', 'dismissed') AND c.merged_into IS NULL
+       WHERE m.tenant_id = ? AND m.status <> 'dismissed' AND datetime(m.captured_at) >= datetime(?)${scope.aliasSql}
+       GROUP BY COALESCE(m.municipality_code, ${dashboardLabel('m.municipality', 'Não identificado')})
+       ORDER BY complaints DESC`,
+    ).bind(tenantId, since, ...scope.values).all<{
+      label: string;
+      location_key: string;
+      ibge_code: string | null;
+      mentions: number;
+      complaints: number;
+      high_risk: number;
+      active_connections: number | null;
+      pressure_score: number;
+      pressure_rank: number;
+    }>(),
+  ]);
+
+  const caseMetrics = await env.DB.prepare(
+    `SELECT
+       SUM(CASE WHEN status NOT IN ('resolved', 'dismissed') AND severity IN ('P1', 'P2') THEN 1 ELSE 0 END) AS critical_open,
+       AVG(CASE WHEN first_response_at IS NOT NULL THEN
+         (julianday(first_response_at) - julianday(created_at)) * 86400 END) AS avg_response_seconds,
+       AVG(CASE WHEN first_response_at IS NOT NULL AND sla_due_at IS NOT NULL THEN
+         CASE WHEN datetime(first_response_at) <= datetime(sla_due_at) THEN 1.0 ELSE 0.0 END END) * 100 AS sla_percentage
+     FROM cases WHERE tenant_id = ? AND status <> 'dismissed' AND merged_into IS NULL AND datetime(created_at) >= datetime(?)${scope.caseSql}`,
+  )
+    .bind(tenantId, since, ...caseValues)
+    .first<{ critical_open: number; avg_response_seconds: number | null; sla_percentage: number | null }>();
+  const currentGroups = await groupedPressureStats(env, tenantId);
+  const currentPressure = new Map(currentGroups.map((group) => [JSON.stringify([group.categoryCode, group.locationKey]), calculatePressure(group)]));
+  const liveClusters = pressureClusters.results.map((cluster) => {
+    const pressure = currentPressure.get(JSON.stringify([cluster.category_code, cluster.municipality_key]));
+    return { ...cluster, municipality_key: cluster.municipality_key, pressure_level: pressure?.level ?? "normal", pressure_score: pressure?.score ?? 0,
+      velocity_6h: pressure?.velocity6h ?? 0, baseline_ratio: pressure?.baselineRatio ?? 0 };
+  }).sort((a, b) => {
+    const rank = { normal: 0, watch: 1, alert: 2, crisis: 3 };
+    return rank[b.pressure_level] - rank[a.pressure_level] || b.pressure_score - a.pressure_score;
+  });
+
+  const [options, coverage] = await Promise.all([
+    env.DB.prepare(`SELECT DISTINCT channel, ${dashboardLabel('territory', 'Não identificado')} AS territory,
+      ${dashboardLabel('category', 'Não classificado')} AS category FROM mentions
+      WHERE tenant_id = ? AND status <> 'dismissed' AND datetime(captured_at) >= datetime(?)`)
+      .bind(tenantId, since).all<{channel:string;territory:string;category:string}>(),
+    env.DB.prepare(`SELECT COUNT(*) AS total,
+      SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active,
+      SUM(CASE WHEN last_error IS NOT NULL AND last_error <> '' THEN 1 ELSE 0 END) AS errors,
+      MAX(last_collected_at) AS last_collection FROM sources WHERE tenant_id = ? AND deleted_at IS NULL`)
+      .bind(tenantId).first<{total:number;active:number;errors:number;last_collection:string|null}>(),
+  ]);
+  const unique = (key: 'channel'|'territory'|'category') => [...new Set(options.results.map(row => row[key]))].sort((a,b) => a.localeCompare(b, 'pt-BR'));
+  return {
+    filters: scope.filters,
+    filterOptions: { channels: unique('channel'), territories: unique('territory'), categories: unique('category') },
+    quality: { pendingClassifications: Number(totals?.pending_classifications ?? 0), lastCapturedAt: totals?.last_captured_at ?? null },
+    coverage: { total: Number(coverage?.total ?? 0), active: Number(coverage?.active ?? 0), errors: Number(coverage?.errors ?? 0), lastCollection: coverage?.last_collection ?? null },
+    since,
+    periodDays: days,
+    generatedAt: new Date().toISOString(),
+    kpis: {
+      mentions: Number(totals?.mentions ?? 0),
+      relevantMentions: Number(totals?.relevant_mentions ?? 0),
+      highRiskMentions: Number(totals?.high_risk_mentions ?? 0),
+      criticalOpen: Number(caseMetrics?.critical_open ?? 0),
+      averageResponseMinutes: caseMetrics?.avg_response_seconds == null ? null : Math.round(Number(caseMetrics.avg_response_seconds) / 60),
+      slaPercentage: caseMetrics?.sla_percentage == null ? null : Math.round(Number(caseMetrics.sla_percentage)),
+      activeClusters: liveClusters.length,
+      pressureAlerts: liveClusters.filter((cluster) => ["alert", "crisis"].includes(cluster.pressure_level)).length,
+    },
+    channels: channels.results,
+    categories: categories.results,
+    severities: severities.results,
+    territories: territories.results,
+    timeline: timeline.results,
+    pressureClusters: liveClusters.slice(0, 8),
+    municipalities: municipalityPressure.results.map((item) => ({
+      label: item.label,
+      ibgeCode: item.ibge_code,
+      mentions: Number(item.mentions ?? 0),
+      complaints: Number(item.complaints ?? 0),
+      highRisk: Number(item.high_risk ?? 0),
+      activeConnections: item.active_connections == null ? null : Number(item.active_connections),
+      complaintsPer10kConnections: item.active_connections
+        ? Number(((Number(item.complaints ?? 0) * 10_000) / Number(item.active_connections)).toFixed(2))
+        : null,
+      pressureScore: liveClusters.find((cluster) => cluster.municipality_key === item.location_key)?.pressure_score ?? 0,
+      pressureLevel: liveClusters.find((cluster) => cluster.municipality_key === item.location_key)?.pressure_level ?? "normal",
+    })).sort((a, b) => b.pressureScore - a.pressureScore || b.complaints - a.complaints),
+  };
+}
+
+export async function listMentions(env: Env, tenantId: string, limitValue: string | null) {
+  const requested = Number(limitValue ?? "50");
+  const limit = Number.isSafeInteger(requested) ? Math.min(Math.max(requested, 1), 100) : 50;
+  const result = await env.DB.prepare(
+    `SELECT m.id, m.title, m.content, m.channel, m.author_name, m.author_handle,
+            m.published_at, m.captured_at, m.municipality, m.territory, m.category,
+            m.sentiment, m.severity, m.confidence, m.status, m.canonical_url,
+            m.category_code, m.municipality_code, m.municipality_key, m.classification_kind,
+            m.classification_status, m.classification_policy_version,
+            m.classification_evidence_json, m.risk_flags_json, m.classification_error,
+            s.name AS source_name, c.id AS case_id, c.pressure_level, c.pressure_score,
+            c.mention_count AS case_mention_count, c.unique_author_count, c.source_count,
+            c.velocity_6h, c.baseline_ratio
+     FROM mentions m
+     LEFT JOIN sources s ON s.id = m.source_id
+     LEFT JOIN case_mentions cm ON cm.mention_id = m.id
+     LEFT JOIN cases c ON c.id = cm.case_id
+     WHERE m.tenant_id = ? AND m.status <> 'dismissed' ORDER BY m.captured_at DESC LIMIT ?`,
+  )
+    .bind(tenantId, limit)
+    .all();
+  const groups = await groupedPressureStats(env, tenantId);
+  const pressures = new Map(groups.map((group) => [JSON.stringify([group.categoryCode, group.locationKey]), calculatePressure(group)]));
+  return result.results.map((mention) => {
+    const pressure = pressures.get(JSON.stringify([mention.category_code, mention.municipality_key]));
+    return { ...mention, pressure_level: pressure?.level ?? "normal", pressure_score: pressure?.score ?? 0,
+      velocity_6h: pressure?.velocity6h ?? 0, baseline_ratio: pressure?.baselineRatio ?? 0 };
+  });
+}
+
+export async function listSources(env: Env, tenantId: string) {
+  const result = await env.DB.prepare(
+    `SELECT id, type, provider, name, base_url, municipality, territory, scope, priority,
+              schedule, status, last_collected_at, last_error, created_at, json_extract(config_json, '$.mode') AS collector_mode,
+              ((SELECT COUNT(*) FROM instagram_backlog b WHERE b.tenant_id = sources.tenant_id AND b.source_id = sources.id AND b.state IN ('pending','ready')) + (SELECT COUNT(*) FROM web_backlog b WHERE b.tenant_id = sources.tenant_id AND b.source_id = sources.id AND b.state IN ('pending','ready'))) AS pending_posts,
+              ((SELECT COUNT(*) FROM instagram_backlog b WHERE b.tenant_id = sources.tenant_id AND b.source_id = sources.id AND b.state = 'failed') + (SELECT COUNT(*) FROM web_backlog b WHERE b.tenant_id = sources.tenant_id AND b.source_id = sources.id AND b.state = 'failed')) AS failed_posts
+     FROM sources WHERE tenant_id = ? AND deleted_at IS NULL ORDER BY priority, name`,
+  )
+    .bind(tenantId)
+    .all();
+  return result.results;
+}
+
+export async function listMonitoringTerms(env: Env, tenantId: string) {
+  const result = await env.DB.prepare(
+    `SELECT id, term, action, match_type, channels_json, municipality, territory,
+            priority, status, created_at, updated_at
+     FROM monitoring_terms WHERE tenant_id = ?
+     ORDER BY status, action, priority, term COLLATE NOCASE`,
+  )
+    .bind(tenantId)
+    .all();
+  return result.results;
+}
+
+export async function getCollectionUsageSummary(env: Env, tenantId: string, daysValue: string | null) {
+  const days = safeDays(daysValue);
+  const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  const providers = await env.DB.prepare(
+    `SELECT provider, SUM(request_count) AS request_count,
+            SUM(provider_credits) AS provider_credits,
+            SUM(items_found) AS items_found, SUM(items_created) AS items_created
+     FROM collection_usage WHERE tenant_id = ? AND datetime(created_at) >= datetime(?)
+     GROUP BY provider ORDER BY request_count DESC`,
+  ).bind(tenantId, since).all<{
+    provider: string;
+    request_count: number;
+    provider_credits: number;
+    items_found: number;
+    items_created: number;
+  }>();
+  const openai = await env.DB.prepare(`SELECT COALESCE(SUM(request_count),0) AS requests,
+    COALESCE(SUM(json_extract(metadata_json,'$.inputTokens')),0) AS inputTokens,
+    COALESCE(SUM(json_extract(metadata_json,'$.outputTokens')),0) AS outputTokens,
+    COALESCE(SUM(json_extract(metadata_json,'$.toolCalls')),0) AS toolCalls,
+    COALESCE(SUM(CASE WHEN json_extract(metadata_json,'$.inputTokens') IS NULL THEN 1 ELSE 0 END),0) AS unknownUsage
+    FROM collection_usage WHERE tenant_id = ? AND provider = 'openai' AND request_count > 0 AND datetime(created_at) >= datetime(?)`)
+    .bind(tenantId, since).first();
+  return {
+    days,
+    openai,
+    providers: providers.results,
+    totals: providers.results.reduce((total, provider) => ({
+      requestCount: total.requestCount + Number(provider.request_count ?? 0),
+      providerCredits: total.providerCredits + Number(provider.provider_credits ?? 0),
+      itemsFound: total.itemsFound + Number(provider.items_found ?? 0),
+      itemsCreated: total.itemsCreated + Number(provider.items_created ?? 0),
+    }), { requestCount: 0, providerCredits: 0, itemsFound: 0, itemsCreated: 0 }),
+  };
+}

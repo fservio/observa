@@ -1,0 +1,54 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "observa",
+  "account_id": "76f7ba3c1a37c9fc5a630148f0cb0843",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "vars": {
+    "APP_ENV": "production",
+    "WEB_ORIGIN": "https://observa.fabioservio.workers.dev",
+    "OPENAI_MODEL": "gpt-5.4-mini",
+    "COLLECTION_ENABLED": "false"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "observa",
+      "database_id": "45610e37-a6e1-4dd0-a7eb-076407501dfb",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "COLLECTION_QUEUE",
+        "queue": "observa-collection"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "observa-collection",
+        "max_batch_size": 1,
+        "max_batch_timeout": 5,
+        "max_concurrency": 2,
+        "max_retries": 3,
+        "dead_letter_queue": "observa-collection-dlq"
+      }
+    ]
+  },
+  "triggers": {
+    "crons": []
+  }
+}
+

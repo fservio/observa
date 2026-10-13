@@ -1,0 +1,261 @@
+import type { ReportData, ReportKind } from './reports';
+import { demoDashboard, demoMentions, demoMonitoringTerms, demoSources, demoUser } from "./demo-data";
+import type {
+  Incident, IncidentDetail, MentionIncident,
+  AISettings,
+  OperationalCase,
+  CaseDetail,
+  WorkJob,
+  JobHistory,
+  ClassificationPolicy,
+  CollectionUsageSummary,
+  DashboardData,
+  DashboardFilters,
+  Mention,
+  MonitoringTerm,
+  MunicipalityReference,
+  Source,
+  User,
+} from "./types";
+
+const demoMode = import.meta.env.VITE_DEMO_MODE !== "false";
+const apiUrl = import.meta.env.VITE_API_URL ?? "";
+const tenantSlug = import.meta.env.VITE_TENANT_SLUG ?? "observa";
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${apiUrl}${path}`, {
+    ...init,
+    credentials: "include",
+    headers: { "Content-Type": "application/json", ...init?.headers },
+  });
+  const body = (await response.json()) as T & { message?: string };
+  if (!response.ok) throw new Error(body.message ?? "Não foi possível concluir a solicitação.");
+  return body;
+}
+
+export const api = {
+  demoMode,
+  async deleteSource(id:string):Promise<{deleted:boolean}> {
+    if(demoMode)throw new Error('Exclusão exige acesso ao ambiente conectado.');
+    return request(`/api/sources/${encodeURIComponent(id)}`,{method:'DELETE'});
+  },
+  async report(days=30,kind:ReportKind='executive'):Promise<ReportData> {
+    if(demoMode)throw new Error('Relatórios exigem acesso ao ambiente conectado.');
+    return request(`/api/reports?${new URLSearchParams({days:String(days),kind})}`);
+  },
+  async validateDraft(id: string): Promise<{ valid: boolean; content: string }> {
+    if (demoMode) return { valid: false, content: '' };
+    return request(`/api/drafts/${encodeURIComponent(id)}/validation`);
+  },
+  async incidents(search = '', status = '', city = '', offset = 0): Promise<{ items: Incident[] }> {
+    if (demoMode) return { items: [] };
+    return request(`/api/incidents?${new URLSearchParams({ search, status, city, offset: String(offset) })}`);
+  },
+  async incident(id: string): Promise<IncidentDetail> {
+    return request(`/api/incidents/${encodeURIComponent(id)}`);
+  },
+  async saveIncident(id: string | null, input: Record<string, unknown>): Promise<IncidentDetail> {
+    if (demoMode) throw new Error('Cadastro de incidentes exige o ambiente conectado.');
+    return request(`/api/incidents${id ? `/${encodeURIComponent(id)}` : ''}`, { method: id ? 'PATCH' : 'POST', body: JSON.stringify(input) });
+  },
+  async mentionIncident(id: string): Promise<MentionIncident> {
+    if (demoMode) return { version: 0, incident: null, usable: false, events: [] };
+    return request(`/api/mentions/${encodeURIComponent(id)}/incident`);
+  },
+  async linkIncident(id: string, input: Record<string, unknown>): Promise<MentionIncident> {
+    if (demoMode) throw new Error('Vincular incidentes exige o ambiente conectado.');
+    return request(`/api/mentions/${encodeURIComponent(id)}/incident`, { method: 'POST', body: JSON.stringify(input) });
+  },
+  async cases(status = "", search = "", offset = 0): Promise<{ items: OperationalCase[] }> {
+    if (demoMode) return { items: demoDashboard.pressureClusters.map((item) => ({ ...item, assigned_to: null, version: 0 }))
+      .filter((item) => (!status || item.status === status) && `${item.title} ${item.municipality}`.toLowerCase().includes(search.toLowerCase())).slice(offset, offset + 50) };
+    return request(`/api/cases?${new URLSearchParams({ ...(status ? { status } : {}), search, offset: String(offset) })}`);
+  },
+  async caseDetail(id: string): Promise<CaseDetail> {
+    if (demoMode) {
+      const item = (await this.cases()).items.find((row) => row.id === id);
+      if (!item) throw new Error("Caso não encontrado na amostra.");
+      return { item, events: [], mentions: [] };
+    }
+    return request(`/api/cases/${encodeURIComponent(id)}`);
+  },
+  async assignees(): Promise<{ items: Array<{ id: string; name: string }> }> {
+    if (demoMode) return { items: [] };
+    return request('/api/cases/assignees');
+  },
+  async updateCase(id: string, input: { version: number; status: string; assignedTo: string | null; note: string }): Promise<CaseDetail> {
+    if (demoMode) throw new Error("Alterações de casos exigem o ambiente conectado.");
+    return request(`/api/cases/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(input) });
+  },
+  async reviseCase(id: string, action: 'review' | 'merge' | 'split', input: Record<string, unknown>): Promise<CaseDetail> {
+    if (demoMode) throw new Error('Revisões exigem o ambiente conectado.');
+    return request(`/api/cases/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: JSON.stringify(input) });
+  },
+  async jobs(offset = 0): Promise<{ items: WorkJob[]; counts: Array<{ state: string; count: number }> }> {
+    if (demoMode) return { items: [], counts: [] };
+    return request(`/api/operations/jobs?offset=${offset}`);
+  },
+  async jobHistory(id: string): Promise<{ items: JobHistory[] }> {
+    if (demoMode) return { items: [] };
+    return request(`/api/operations/jobs/${encodeURIComponent(id)}/history`);
+  },
+  async recoverJobs(): Promise<{ sent: number; deferred: number }> {
+    if (demoMode) throw new Error("Recuperação exige o ambiente conectado.");
+    return request('/api/operations/recover', { method: 'POST', body: '{}' });
+  },
+  async retryJob(id: string): Promise<{ sent: number; deferred: number }> {
+    if (demoMode) throw new Error("Reprocessamento exige o ambiente conectado.");
+    return request(`/api/operations/jobs/${encodeURIComponent(id)}/retry`, { method: 'POST', body: '{}' });
+  },
+  async aiSettings(): Promise<AISettings> {
+    if (demoMode) return { model: "gpt-5.4-mini", enabled: false, configured: false, credentialSource: "none", vaultReady: false, updatedAt: null };
+    return request("/api/settings/openai");
+  },
+  async saveAISettings(input: { model: string; enabled: boolean; apiKey?: string }): Promise<AISettings> {
+    if (demoMode) throw new Error("Credenciais não podem ser salvas no modo demonstrativo.");
+    return request("/api/settings/openai", { method: "POST", body: JSON.stringify(input) });
+  },
+  async testAI(): Promise<{ ok: boolean; model: string }> {
+    if (demoMode) throw new Error("O teste exige conexão com o servidor real.");
+    return request("/api/settings/openai/test", { method: "POST", body: "{}" });
+  },
+  async latestDraft(mentionId: string): Promise<{ draft: { draftId: string; response: string; warnings: string[]; unconfirmedPoints: string[]; format: string; status: string } | null }> {
+    if (demoMode) return { draft: null };
+    return request(`/api/mentions/${encodeURIComponent(mentionId)}/draft`);
+  },
+  async approveDraft(draftId: string, content: string): Promise<{ content: string }> {
+    if (demoMode) throw new Error("A aprovação exige o ambiente conectado.");
+    return request(`/api/drafts/${encodeURIComponent(draftId)}/approve`, { method: "POST", body: JSON.stringify({ content }) });
+  },
+  async draftMention(mentionId: string, format: string): Promise<{ response: string; warnings: string[]; unconfirmedPoints: string[]; aiRunId: string; draftId: string }> {
+    if (demoMode) throw new Error("A geração de respostas por IA está indisponível no modo demonstrativo.");
+    return request("/api/ai/draft", { method: "POST", body: JSON.stringify({ mentionId, format }) });
+  },
+  async me(): Promise<User> {
+    if (demoMode) return demoUser;
+    return (await request<{ user: User }>("/api/auth/me")).user;
+  },
+  async login(email: string, password: string): Promise<User> {
+    if (demoMode) return { ...demoUser, email };
+    await request("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password, tenantSlug }),
+    });
+    return this.me();
+  },
+  async logout(): Promise<void> {
+    if (!demoMode) await request("/api/auth/logout", { method: "POST" });
+  },
+  async dashboard(days = 30, filters: DashboardFilters = {}, signal?: AbortSignal): Promise<DashboardData> {
+    if (demoMode) return { ...demoDashboard, periodDays: days };
+    return request<DashboardData>(`/api/dashboard?${new URLSearchParams({ days: String(days), ...filters })}`, { signal });
+  },
+  async mentions(): Promise<Mention[]> {
+    if (demoMode) return demoMentions;
+    return (await request<{ items: Mention[] }>("/api/mentions")).items;
+  },
+  async classifyMention(mentionId: string): Promise<void> {
+    if (!demoMode) {
+      await request("/api/ai/classify", { method: "POST", body: JSON.stringify({ mentionId }) });
+    }
+  },
+  async classificationPolicy(): Promise<ClassificationPolicy> {
+    if (demoMode) {
+      return {
+        version: "complaint-v1",
+        name: "Norma de classificação de manifestações v1",
+        severities: [
+          { code: "P1", label: "Crítico", description: "Risco à saúde, ao meio ambiente ou a serviço essencial.", slaMinutes: 30 },
+          { code: "P2", label: "Alto", description: "Impacto coletivo, interrupção relevante ou forte concentração.", slaMinutes: 120 },
+          { code: "P3", label: "Médio", description: "Problema localizado, recorrente ou com impacto moderado.", slaMinutes: 480 },
+          { code: "P4", label: "Baixo", description: "Baixo impacto, dúvida ou manifestação individual.", slaMinutes: 1440 },
+        ],
+        pressureThresholds: {
+          watch: "3 autores distintos em até 2 horas",
+          alert: "5 autores em 2 horas ou 10 manifestações em 6 horas",
+          crisis: "10 autores em 1 hora, 20 em 6 horas ou 10 manifestações em 3 fontes",
+        },
+        categories: [],
+      };
+    }
+    return request("/api/classification/policy");
+  },
+  async municipalities(): Promise<MunicipalityReference[]> {
+    if (demoMode) return [];
+    return (await request<{ items: MunicipalityReference[] }>("/api/municipalities")).items;
+  },
+  async sources(): Promise<Source[]> {
+    if (demoMode) return demoSources;
+    return (await request<{ items: Source[] }>("/api/sources")).items;
+  },
+  async webDiscoveries(status = 'pending'): Promise<Array<{ id: string; canonical_url: string; title: string; source_name: string; status: string; automatic?:number; reading_state?:string; reading_error?:string }>> {
+    if (demoMode) return [];
+    return (await request<{ items: Array<{ id: string; canonical_url: string; title: string; source_name: string; status: string }> }>(`/api/web-discoveries?status=${encodeURIComponent(status)}`)).items;
+  },
+  async reviewWebDiscovery(id: string, input: { action: 'accept' | 'dismiss'; title?: string; content?: string; confirmed?: boolean }) {
+    if (!demoMode) await request(`/api/web-discoveries/${id}/review`, { method: 'POST', body: JSON.stringify(input) });
+  },
+  async collectionUsage(): Promise<CollectionUsageSummary> {
+    if (demoMode) return {
+      days: 30,
+      totals: { requestCount: 12_460, providerCredits: 284_700, itemsFound: 4_892, itemsCreated: 1_248 },
+      providers: [
+        { provider: "scrapfly", request_count: 9_210, provider_credits: 284_700, items_found: 2_940, items_created: 730 },
+        { provider: "google", request_count: 930, provider_credits: 0, items_found: 1_180, items_created: 324 },
+        { provider: "rss", request_count: 2_320, provider_credits: 0, items_found: 772, items_created: 194 },
+      ],
+    };
+    return request("/api/collection/usage?days=30");
+  },
+  async createSource(input: {
+    type: string;
+    provider: string;
+    name: string;
+    baseUrl?: string;
+    territory?: string;
+    scope?: string;
+    priority?: string;
+    config?: Record<string, unknown>;
+  }): Promise<{ id: string; status: string }> {
+    if (demoMode) {
+      return {
+        id: crypto.randomUUID(),
+        status: ["meta", "scrapfly", "google"].includes(input.provider) ? "pending_credentials" : "active",
+      };
+    }
+    return request("/api/sources", { method: "POST", body: JSON.stringify(input) });
+  },
+  async monitoringTerms(): Promise<MonitoringTerm[]> {
+    if (demoMode) return demoMonitoringTerms;
+    return (await request<{ items: MonitoringTerm[] }>("/api/monitoring-terms")).items;
+  },
+  async createMonitoringTerm(input: {
+    term: string;
+    action: string;
+    matchType: string;
+    channels: string[];
+    priority: string;
+    municipality?: string;
+    territory?: string;
+  }): Promise<{ id: string; status: "active" }> {
+    if (demoMode) return { id: crypto.randomUUID(), status: "active" };
+    return request("/api/monitoring-terms", { method: "POST", body: JSON.stringify(input) });
+  },
+  async updateMonitoringTerm(termId: string, input: { status?: string; priority?: string }): Promise<void> {
+    if (!demoMode) await request(`/api/monitoring-terms/${termId}`, { method: "PATCH", body: JSON.stringify(input) });
+  },
+  async saveSourceCredentials(
+    sourceId: string,
+    input: { label?: string; credentials: Record<string, string> },
+  ): Promise<{ configured: boolean; status: string }> {
+    if (demoMode) return { configured: true, status: "configured" };
+    return request(`/api/sources/${sourceId}/credentials`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  async runCollection(sourceId?: string): Promise<{ runId: string; status: string; sourceCount?: number; dispatch?: { sent: number; deferred: number } }> {
+    if (demoMode) return { runId: crypto.randomUUID(), status: "queued" };
+    return request("/api/collection/run" + (sourceId ? '?sourceId=' + encodeURIComponent(sourceId) : ''), { method: "POST" });
+  },
+};

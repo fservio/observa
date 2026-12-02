@@ -67,7 +67,7 @@ it('exposes the CMS source and discovery routes with authentication and validate
     env.WEB_ORIGIN = 'http://localhost';
     const token = await createSession(env, 'user-a');
     const call = (path: string, body?: unknown, cookie = token) => worker.fetch(new Request(`http://localhost${path}`, {
-      method: body ? 'POST' : 'GET', headers: { Cookie: `observa_session=${cookie}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
+      method: body ? 'POST' : 'GET', headers: { Origin: env.WEB_ORIGIN, Cookie: `observa_session=${cookie}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
     }), env);
     expect((await call('/api/web-discoveries', undefined, 'invalid')).status).toBe(401);
     expect((await call('/api/web-discoveries')).status).toBe(200);

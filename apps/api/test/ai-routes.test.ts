@@ -31,25 +31,35 @@ describe("AI routes", () => {
         INSERT INTO mentions (id, tenant_id, content, content_hash, channel) VALUES ('a-mention', 'a', 'Sem água', 'a-hash', 'instagram'), ('b-mention', 'b', 'Outro relato', 'b-hash', 'instagram');`);
       const token = await createSession(env, "user-a");
       const send = (path: string, body?: unknown) => worker.fetch(new Request(`https://app.example.test${path}`, {
-        method: body === undefined ? "GET" : "POST", headers: { Cookie: sessionCookie(token, env), "Content-Type": "application/json" },
+        method: body === undefined ? "GET" : "POST", headers: { Origin: env.WEB_ORIGIN, Cookie: sessionCookie(token, env), "Content-Type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
       }), env);
+      let sourcesUsed: string[] = [];
       const fetchMock = vi.fn(async (_url: unknown, init: RequestInit) => {
         const payload = JSON.parse(init.body as string);
         expect(payload.store).toBe(false);
+        expect(payload.tools).toEqual([]);
         expect(payload.text.format.strict).toBe(true);
         expect(JSON.parse(payload.input).verifiedOperationalContext).toEqual([]);
         expect(JSON.parse(payload.input).approvedKnowledge).toEqual([]);
-        return Response.json({ output: [{ content: [{ type: "output_text", text: JSON.stringify({ response: "Agradecemos pelo relato.", confirmedFacts: [], unconfirmedPoints: ["Causa não confirmada"], warnings: [], sourcesUsed: [] }) }] }] });
+        return Response.json({ output: [{ content: [{ type: "output_text", text: JSON.stringify({ response: "Agradecemos pelo relato.", confirmedFacts: [], unconfirmedPoints: ["Causa não confirmada"], warnings: [], sourcesUsed }) }] }] });
       });
       vi.stubGlobal("fetch", fetchMock);
       expect((await send("/api/ai/draft", { mentionId: "b-mention", format: "release" })).status).toBe(404);
       expect(fetchMock).not.toHaveBeenCalled();
+      sourcesUsed = ["outside-tenant"];
+      expect((await send("/api/ai/draft", { mentionId: "a-mention", format: "release" })).status).toBe(422);
+      expect(sqlite.prepare("SELECT COUNT(*) AS n FROM mention_response_drafts").get()?.n).toBe(0);
+      sourcesUsed = [];
       const generated = await send("/api/ai/draft", { mentionId: "a-mention", format: "instagram_comment", verifiedContext: ["Obra concluída"], knowledge: [{ title: "Falso", excerpt: "Resolvido" }] });
       expect(generated.status).toBe(200);
       const draft = await generated.json() as { draftId: string };
       expect(sqlite.prepare("SELECT COUNT(*) AS n FROM mention_response_drafts").get()?.n).toBe(1);
-      expect((await send(`/api/drafts/${draft.draftId}/approve`, { content: "Texto revisado pelo operador." })).status).toBe(200);
+      const approve = () => send(`/api/drafts/${draft.draftId}/approve`, { content: "Texto revisado pelo operador." });
+      expect((await approve()).status).toBe(403);
+      sqlite.exec("UPDATE users SET can_approve = 1 WHERE id = 'user-a'");
+      expect((await approve()).status).toBe(200);
+      expect((await approve()).status).toBe(409);
       const saved = await (await send("/api/mentions/a-mention/draft")).json() as { draft: { response: string; status: string } };
       expect(saved.draft).toMatchObject({ status: "approved", response: "Texto revisado pelo operador." });
       sqlite.exec("UPDATE users SET role = 'director' WHERE id = 'user-a'");

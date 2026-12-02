@@ -148,7 +148,9 @@ export async function executeJob(env: Env, message: CollectionMessage) {
         WHERE id = ? AND tenant_id = ? AND lease_token = ?`).bind(continueCollection?'pending':'completed',continueCollection?1:0,id, job.tenant_id, token),
     ]);
   } catch (error) {
-    const detail = error instanceof Error ? error.message.slice(0, 500) : "Falha no processamento";
+    const detail = error instanceof ProviderQuotaError
+      ? "Cota de créditos do provedor atingida. Confirme seu saldo ou limite antes de reprocessar."
+      : "Falha no processamento. Consulte os eventos de execução.";
     await env.DB.batch([
       env.DB.prepare(`INSERT INTO work_job_attempts (id, job_id, tenant_id, attempt, outcome, error)
         SELECT ?, id, tenant_id, total_attempts, 'failed', ? FROM work_jobs WHERE id = ? AND lease_token = ? AND state = 'processing'`)

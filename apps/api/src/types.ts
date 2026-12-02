@@ -11,6 +11,9 @@ export interface Env {
   COLLECTION_QUEUE: Queue<CollectionMessage>;
   APP_ENV: string;
   COLLECTION_ENABLED?: string;
+  SHIELD_RATE_SECRET?: string;
+  SHIELD_CLOUDFLARE_INGRESS?: string;
+  SHIELD_BOOTSTRAP_ENABLED?: string;
   SENTINEL_ENABLED?: string;
   SENTINEL_RECORDED_PRESSURE_ENABLED?: string;
   WEB_ORIGIN: string;

@@ -12,12 +12,15 @@
     "directory": "../web/dist",
     "not_found_handling": "single-page-application",
     "run_worker_first": [
+      "/api",
       "/api/*"
     ]
   },
   "vars": {
     "APP_ENV": "staging",
     "WEB_ORIGIN": "http://127.0.0.1:8789",
+    "SHIELD_BOOTSTRAP_ENABLED": "false",
+    "SHIELD_CLOUDFLARE_INGRESS": "false",
     "COLLECTION_ENABLED": "false",
     "SENTINEL_ENABLED": "false",
     "SENTINEL_RECORDED_PRESSURE_ENABLED": "false",
@@ -33,7 +36,8 @@
   ],
   "triggers": {
     "crons": [
-      "*/5 * * * *"
+      "*/5 * * * *",
+      "17 * * * *"
     ]
   }
 }

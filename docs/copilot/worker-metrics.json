@@ -1,0 +1,9 @@
+{
+  "requests": 12,
+  "p50Ms": 94.92,
+  "p95Ms": 102.06,
+  "leaseAttempts": 9,
+  "leaseAccepted": 1,
+  "realProviderCalls": 0,
+  "realProviderCostUsd": 0
+}

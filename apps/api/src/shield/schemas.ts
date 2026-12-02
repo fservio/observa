@@ -33,6 +33,7 @@ const incident = {
   validUntil: nullable(text(64)), confirmed: boolean,
 };
 const schemas: Schema[] = [
+  ["POST", /^\/api\/copilot\/ask$/, {mode:id,question:text(1600),municipality:text(7),nonce:text(36),sessionRevision:text(64),useSemantic:boolean}],
   ["POST", /^\/api\/semantic\/search$/, {query:text(2000),mode:id,municipalityCode:text(7),nonce:text(36)}],
   ["POST", /^\/api\/semantic\/index$/, {chunkId:id,nonce:text(36)}],
   ["POST", /^\/api\/semantic\/reconcile$/, {requestId:text(64),amount:integer,reference:id}],

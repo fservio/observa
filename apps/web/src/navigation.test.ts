@@ -41,3 +41,10 @@ it("resolves Atlas deep links only with the server capability outside demo mode"
   expect(resolvePage("atlas", "director", true, false, false, false, true)).toBe("dashboard");
   expect(resolvePage("atlas", "director", false, false, false, false, true)).toBe("atlas");
 });
+
+it("resolves Copilot only for an available authenticated workspace", () => {
+  expect(pageFromHash("#/copilot")).toBe("copilot");
+  expect(resolvePage("copilot","tenant_admin")).toBe("dashboard");
+  expect(resolvePage("copilot","tenant_admin",false,false,false,false,false,true)).toBe("copilot");
+  expect(resolvePage("copilot","tenant_admin",true,false,false,false,false,true)).toBe("dashboard");
+});

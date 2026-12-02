@@ -1,3 +1,5 @@
+import { copilotRoute } from "./copilot/route";
+import { copilotFlags } from "./copilot/access";
 import { semanticAvailable, semanticRoute } from "./semantic/routes";
 import { atlasAvailable, atlasRoute } from "./atlas/routes";
 import { memoryAvailable, memoryRoute } from "./memory/routes";
@@ -542,6 +544,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (atlas) return atlas;
   const semantic = await semanticRoute(request,env,user,path);
   if (semantic) return semantic;
+  const copilot = await copilotRoute(request,env,user,path,(action,id,metadata)=>audit(env,user,user.tenantId,action,"copilot",id,metadata));
+  if (copilot) return copilot;
   const offsetValue = Number(url.searchParams.get('offset') ?? 0);
   const offset = Number.isSafeInteger(offsetValue) && offsetValue >= 0 ? Math.min(offsetValue, 100000) : 0;
   if (path === '/api/incidents' && request.method === 'GET') return json(await listIncidents(env, user.tenantId, (url.searchParams.get('search') ?? '').slice(0, 200), url.searchParams.get('status') ?? '', url.searchParams.get('city') ?? '', offset), 200, corsHeaders(request, env));
@@ -656,7 +660,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     );
   }
   if (request.method === "GET" && path === "/api/auth/me") {
-    return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user), aiCoreAvailable: pilotAvailable(env, user), radarAvailable:radarAvailable(env,user), memoryAvailable:memoryAvailable(env), atlasAvailable:atlasAvailable(env), semanticAvailable:semanticAvailable(env) } }, 200, corsHeaders(request, env));
+    return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user), aiCoreAvailable: pilotAvailable(env, user), radarAvailable:radarAvailable(env,user), memoryAvailable:memoryAvailable(env), atlasAvailable:atlasAvailable(env), semanticAvailable:semanticAvailable(env), copilotAvailable:copilotFlags(env).available } }, 200, corsHeaders(request, env));
   }
   if (request.method === "GET" && path === "/api/reports") {
     return json(await generateReport(env,user.tenantId,url.searchParams.get('days'),url.searchParams.get('kind')),200,{...corsHeaders(request,env),'Cache-Control':'no-store'});

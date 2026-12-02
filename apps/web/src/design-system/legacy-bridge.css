@@ -11,7 +11,7 @@
   --page: var(--obs-page);
   --shadow: var(--obs-shadow);
 }
-[data-observa-design="v1"] :is(.app-shell, .bi-standalone) {
+[data-observa-design="v1"] :is(.obs-shell, .bi-standalone) {
   font-size: var(--obs-body-size);
   line-height: 1.5;
 }
@@ -33,19 +33,19 @@
 [data-observa-design="v1"] .sidebar-user strong { font-size: 13px; }
 [data-observa-design="v1"] .topbar { background: var(--obs-surface); }
 [data-observa-design="v1"] .workspace-context { font-size: 13px; }
-[data-observa-design="v1"] :is(.app-shell,.bi-standalone) .page-header h1 { font-size: clamp(24px, 2.3vw, 32px); line-height: 1.2; }
-[data-observa-design="v1"] :is(.app-shell,.bi-standalone) .page-header p { font-size: 14px; }
-[data-observa-design="v1"] :is(.app-shell,.bi-standalone) .eyebrow { color: var(--obs-accent); font-size: 11px; }
-[data-observa-design="v1"] :is(.app-shell,.bi-standalone) :is(.panel,.kpi-card) {
+[data-observa-design="v1"] :is(.obs-shell,.bi-standalone) .page-header h1 { font-size: clamp(24px, 2.3vw, 32px); line-height: 1.2; }
+[data-observa-design="v1"] :is(.obs-shell,.bi-standalone) .page-header p { font-size: 14px; }
+[data-observa-design="v1"] :is(.obs-shell,.bi-standalone) .eyebrow { color: var(--obs-accent); font-size: 11px; }
+[data-observa-design="v1"] :is(.obs-shell,.bi-standalone) :is(.panel,.kpi-card) {
   background: var(--obs-surface); border-color: var(--obs-border);
   border-radius: var(--obs-radius-lg); box-shadow: var(--obs-shadow);
 }
-[data-observa-design="v1"] :is(.app-shell,.bi-standalone) .panel-heading h2 { font-size: 15px; }
-[data-observa-design="v1"] :is(.app-shell,.bi-standalone) :is(.panel-heading p,.kpi-card small,.kpi-card p,.chart-legend) { font-size: 12px; color: var(--obs-muted); }
-[data-observa-design="v1"] :is(.app-shell,.bi-standalone) .kpi-card strong { font-size: 28px; font-variant-numeric: tabular-nums; }
-[data-observa-design="v1"] :is(.app-shell,.bi-standalone) :is(.primary-button,.secondary-button) { font-size: 13px; min-height: 40px; border-radius: var(--obs-radius-sm); }
-[data-observa-design="v1"] :is(.app-shell,.bi-standalone) .secondary-button { color: var(--obs-text); border-color: var(--obs-control-border); }
-[data-observa-design="v1"] :is(.app-shell,.bi-standalone) .severity { font-size: 12px; height: auto; min-height: 24px; }
+[data-observa-design="v1"] :is(.obs-shell,.bi-standalone) .panel-heading h2 { font-size: 15px; }
+[data-observa-design="v1"] :is(.obs-shell,.bi-standalone) :is(.panel-heading p,.kpi-card small,.kpi-card p,.chart-legend) { font-size: 12px; color: var(--obs-muted); }
+[data-observa-design="v1"] :is(.obs-shell,.bi-standalone) .kpi-card strong { font-size: 28px; font-variant-numeric: tabular-nums; }
+[data-observa-design="v1"] :is(.obs-shell,.bi-standalone) :is(.primary-button,.secondary-button) { font-size: 13px; min-height: 40px; border-radius: var(--obs-radius-sm); }
+[data-observa-design="v1"] :is(.obs-shell,.bi-standalone) .secondary-button { color: var(--obs-text); border-color: var(--obs-control-border); }
+[data-observa-design="v1"] :is(.obs-shell,.bi-standalone) .severity { font-size: 12px; height: auto; min-height: 24px; }
 [data-observa-design="v1"] .severity-p1 { color: var(--obs-danger); background: var(--obs-danger-soft); }
 [data-observa-design="v1"] .severity-p2 { color: var(--obs-high); background: var(--obs-high-soft); }
 [data-observa-design="v1"] .severity-p3 { color: var(--obs-warning); background: var(--obs-warning-soft); }
@@ -60,7 +60,7 @@
 }
 @media (max-width: 620px) {
   [data-observa-design="v1"] .kpi-card { min-height: 0; }
-  [data-observa-design="v1"] :is(.app-shell,.bi-standalone) .primary-button { white-space: normal; }
+  [data-observa-design="v1"] :is(.obs-shell,.bi-standalone) .primary-button { white-space: normal; }
 }
 
 /* Keep installation colors in the login and existing branded controls. */

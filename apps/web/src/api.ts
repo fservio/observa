@@ -29,11 +29,22 @@ export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) { super(message); }
 }
 
+let sessionContext: string | null = null;
+
+export function setSessionContext(user: Pick<User, "id" | "tenantId"> | null) {
+  sessionContext = user ? encodeURIComponent(JSON.stringify([user.tenantId, user.id])) : null;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${apiUrl}${path}`, {
+  const headers = new Headers(init?.headers);
+  if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  if (sessionContext && !["/api/auth/login", "/api/auth/me"].includes(path)) {
+    headers.set("X-Observa-Context", sessionContext);
+  }
+  const response = await fetch(apiUrl + path, {
     ...init,
     credentials: "include",
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    headers,
   });
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { message?: string; error?: string } | null;

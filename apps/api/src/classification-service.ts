@@ -131,12 +131,12 @@ async function linkCase(
   const caseId = linked.id;
 
   await env.DB.prepare(`UPDATE cases SET
-    severity = COALESCE((SELECT MIN(m.severity) FROM case_mentions cm JOIN mentions m ON m.id = cm.mention_id WHERE cm.case_id = cases.id), severity),
-    confidence = (SELECT AVG(m.confidence) FROM case_mentions cm JOIN mentions m ON m.id = cm.mention_id WHERE cm.case_id = cases.id),
-    mention_count = (SELECT COUNT(*) FROM case_mentions WHERE case_id = cases.id),
-    unique_author_count = (SELECT COUNT(DISTINCT m.channel || ':' || lower(NULLIF(trim(m.author_handle), ''))) FROM case_mentions cm JOIN mentions m ON m.id = cm.mention_id WHERE cm.case_id = cases.id),
-    source_count = (SELECT COUNT(DISTINCT m.source_id) FROM case_mentions cm JOIN mentions m ON m.id = cm.mention_id WHERE cm.case_id = cases.id),
-    last_mention_at = (SELECT MAX(datetime(m.captured_at)) FROM case_mentions cm JOIN mentions m ON m.id = cm.mention_id WHERE cm.case_id = cases.id),
+    severity = COALESCE((SELECT MIN(m.severity) FROM case_mentions cm JOIN mentions m ON m.id = cm.mention_id WHERE cm.case_id = cases.id AND m.tenant_id = cases.tenant_id), severity),
+    confidence = (SELECT AVG(m.confidence) FROM case_mentions cm JOIN mentions m ON m.id = cm.mention_id WHERE cm.case_id = cases.id AND m.tenant_id = cases.tenant_id),
+    mention_count = (SELECT COUNT(*) FROM case_mentions cm JOIN mentions m ON m.id = cm.mention_id WHERE cm.case_id = cases.id AND m.tenant_id = cases.tenant_id),
+    unique_author_count = (SELECT COUNT(DISTINCT m.channel || ':' || lower(NULLIF(trim(m.author_handle), ''))) FROM case_mentions cm JOIN mentions m ON m.id = cm.mention_id WHERE cm.case_id = cases.id AND m.tenant_id = cases.tenant_id),
+    source_count = (SELECT COUNT(DISTINCT m.source_id) FROM case_mentions cm JOIN mentions m ON m.id = cm.mention_id WHERE cm.case_id = cases.id AND m.tenant_id = cases.tenant_id),
+    last_mention_at = (SELECT MAX(datetime(m.captured_at)) FROM case_mentions cm JOIN mentions m ON m.id = cm.mention_id WHERE cm.case_id = cases.id AND m.tenant_id = cases.tenant_id),
     pressure_level = ?, pressure_score = ?, velocity_6h = ?, baseline_ratio = ?, classification_policy_version = ?,
     sla_due_at = CASE WHEN sla_due_at IS NULL THEN datetime(created_at, ?)
       ELSE min(datetime(sla_due_at), datetime(created_at, ?)) END,

@@ -507,6 +507,8 @@ async function runDraft(request: Request, env: Env, user: AuthUser): Promise<Res
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/$/u, "") || "/";
+  // Assets and /bi are served by the asset binding before this handler.
+  if (path !== "/api" && !path.startsWith("/api/")) return new Response(null, { status: 404 });
 
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request, env) });
   if (request.method === "GET" && path === "/api/health") {
@@ -516,6 +518,10 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (request.method === "POST" && path === "/api/auth/login") return login(request, env);
 
   const user = await requireUser(request, env);
+  const expectedContext = request.headers.get("X-Observa-Context");
+  if (expectedContext !== null && expectedContext !== encodeURIComponent(JSON.stringify([user.tenantId, user.id]))) {
+    throw new HttpError(403, "A sessão mudou. Reabra o Observa para continuar.", "session_context_changed");
+  }
   const sentinel = await sentinelRoute(request, env, user, path);
   if (sentinel) return sentinel;
   const nexus = await nexusRoute(request, env, user, path);

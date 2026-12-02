@@ -4,7 +4,7 @@ import { LoadingState } from "./design-system";
 import { branding } from "./branding";
 import { SentinelBell, SentinelProvider } from "./sentinel/SentinelProvider";
 import { ApplicationShell } from "./shell/ApplicationShell";
-import { api } from "./api";
+import { api, setSessionContext } from "./api";
 import { LoginPage } from "./pages/LoginPage";
 import type { PageId, User } from "./types";
 import { canAccessPage, pageFromHash, pageHash, resolvePage } from "./navigation";
@@ -40,8 +40,13 @@ export function App() {
   const [hash, setHash] = useState(() => window.location.hash);
   const requestedPage = pageFromHash(hash);
 
+  function updateSession(next: User | null) {
+    setSessionContext(next);
+    setUser(next);
+  }
+
   useEffect(() => {
-    api.me().then(setUser).catch(() => setUser(null)).finally(() => setLoading(false));
+    api.me().then(updateSession).catch(() => updateSession(null)).finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -65,7 +70,7 @@ export function App() {
     setLogoutError(false);
     try {
       await api.logout();
-      setUser(null);
+      updateSession(null);
     } catch {
       setLogoutError(true);
     } finally {
@@ -77,7 +82,7 @@ export function App() {
   if (loading) {
     return <div className="app-loading"><div className="loading-mark">{branding.symbol}</div><p>Preparando o monitoramento…</p></div>;
   }
-  if (!user) return <LoginPage onAuthenticated={setUser} />;
+  if (!user) return <LoginPage onAuthenticated={updateSession} />;
   const page = resolvePage(requestedPage, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable);
 
   const pageContent = {

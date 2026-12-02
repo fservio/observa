@@ -100,21 +100,34 @@ export async function executeJob(env: Env, message: CollectionMessage) {
   // Import old, already-enqueued messages into the same idempotency ledger.
   const id = message.jobId ?? (message.kind === "collect_source" ? `${message.runId}:${message.sourceId}` : `classify:${message.mentionId}`);
   if (!message.jobId) {
-    await env.DB.prepare(`INSERT OR IGNORE INTO work_jobs (id, tenant_id, kind, run_id, source_id, mention_id, trigger_type)
-      VALUES (?, ?, ?, ?, ?, ?, ?)`).bind(id, message.tenantId, message.kind,
-      message.kind === "collect_source" ? message.runId : null, message.kind === "collect_source" ? message.sourceId : null,
-      message.kind === "classify_mention" ? message.mentionId : null, message.kind === "collect_source" ? message.triggerType : "scheduled").run();
+    // Legacy deliveries have no persisted job ID. Import only records with tenant-owned parents.
+    if (message.kind === "collect_source") {
+      await env.DB.prepare(`INSERT OR IGNORE INTO work_jobs (id, tenant_id, kind, run_id, source_id, trigger_type)
+        SELECT ?, s.tenant_id, 'collect_source', r.id, s.id, ?
+        FROM sources s JOIN collection_runs r ON r.tenant_id = s.tenant_id AND r.id = ?
+        WHERE s.id = ? AND s.tenant_id = ?`).bind(id, message.triggerType, message.runId, message.sourceId, message.tenantId).run();
+    } else {
+      await env.DB.prepare(`INSERT OR IGNORE INTO work_jobs (id, tenant_id, kind, mention_id, trigger_type)
+        SELECT ?, tenant_id, 'classify_mention', id, 'scheduled' FROM mentions WHERE id = ? AND tenant_id = ?`)
+        .bind(id, message.mentionId, message.tenantId).run();
+    }
   }
-  if(message.kind==='collect_source'){
-    const removed=await env.DB.prepare('SELECT id FROM sources WHERE id=? AND tenant_id=? AND deleted_at IS NOT NULL').bind(message.sourceId,message.tenantId).first();
-    if(removed){
-      await env.DB.prepare("UPDATE work_jobs SET state='completed',lease_token=NULL,lease_until=NULL,last_error='Coleta cancelada: fonte excluída.' WHERE id=? AND tenant_id=?").bind(id,message.tenantId).run();
-      await refreshRun(env,message.runId,message.tenantId);return;
+  const stored = await env.DB.prepare("SELECT * FROM work_jobs WHERE id = ? AND tenant_id = ?")
+    .bind(id, message.tenantId).first<WorkJob>();
+  if (!stored) return;
+  if (stored.kind === "collect_source") {
+    const removed = await env.DB.prepare("SELECT id FROM sources WHERE id = ? AND tenant_id = ? AND deleted_at IS NOT NULL")
+      .bind(stored.source_id, stored.tenant_id).first();
+    if (removed) {
+      await env.DB.prepare(`UPDATE work_jobs SET state = 'completed', lease_token = NULL, lease_until = NULL,
+        last_error = 'Coleta cancelada: fonte excluída.' WHERE id = ? AND tenant_id = ?
+        AND state IN ('pending','dispatched','processing')`).bind(stored.id, stored.tenant_id).run();
+      if (stored.run_id) await refreshRun(env, stored.run_id, stored.tenant_id);
+      return;
     }
   }
   const token = crypto.randomUUID();
-  const stored = await env.DB.prepare("SELECT kind FROM work_jobs WHERE id = ? AND tenant_id = ?").bind(id, message.tenantId).first<{ kind: string }>();
-  if (stored?.kind === 'classify_mention') {
+  if (stored.kind === 'classify_mention') {
     const settings = await getAISettings(env, message.tenantId);
     if (!settings.enabled || !settings.configured) return;
   }

@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "modules": [
+    {
+      "id": "OBS-001",
+      "name": "Navigation Foundation",
+      "artifact": "OBS-001-navigation.patch",
+      "sha256": "2d391fca106606fa6048721a3098a4c2ab1fbc3caa13f5d090cbdcef44d1553f",
+      "paths": [
+        "apps/web/src/App.tsx",
+        "apps/web/src/navigation.ts",
+        "apps/web/src/navigation.test.ts"
+      ],
+      "migration_markers": []
+    },
+    {
+      "id": "OBS-002",
+      "name": "Design System",
+      "artifact": "OBS-002-design-system.zip",
+      "sha256": "653bd05252fb7d75fea5f2a53b9b554fa41729564822c5408bd9e7a2724f0426",
+      "paths": [
+        "apps/web/src/design-system/components.css",
+        "apps/web/src/design-system/components.tsx",
+        "apps/web/src/design-system/index.ts",
+        "apps/web/src/design-system/legacy-bridge.css",
+        "apps/web/src/design-system/semantics.test.ts",
+        "apps/web/src/design-system/semantics.ts",
+        "apps/web/src/design-system/tokens.css"
+      ],
+      "migration_markers": []
+    },
+    {
+      "id": "OBS-003",
+      "name": "Application Shell",
+      "artifact": "OBS-003-application-shell.zip",
+      "sha256": "fab6d1e7d1630f854a8ad2dd04699f3d0bc277d104f66b8a5b3fc4abfb5e5b38",
+      "paths": [
+        "apps/web/src/shell/ApplicationShell.tsx",
+        "apps/web/src/shell/commands.test.ts",
+        "apps/web/src/shell/commands.ts",
+        "apps/web/src/shell/shell.css"
+      ],
+      "migration_markers": []
+    },
+    {
+      "id": "OBS-004",
+      "name": "Command Center",
+      "artifact": "OBS-004-command-center.zip",
+      "sha256": "6011357e4d735467718e40f039961c6e18e0f436f49dd75b71028b77baeb6793",
+      "paths": [
+        "apps/web/src/command-center/CommandCenter.tsx",
+        "apps/web/src/command-center/command-center.css",
+        "apps/web/src/command-center/geo.ts",
+        "apps/web/src/command-center/model.test.ts",
+        "apps/web/src/command-center/model.ts"
+      ],
+      "migration_markers": []
+    },
+    {
+      "id": "OBS-005",
+      "name": "Sentinel",
+      "artifact": "OBS-005-sentinel.zip",
+      "sha256": "ae3493dff5928ba2eb5487b211b3440dcf81b3f1fc027caeb38ec9a82c68b3fb",
+      "paths": [
+        "apps/api/src/sentinel/routes.ts",
+        "apps/api/src/sentinel/service.ts",
+        "apps/api/src/sentinel/sql.ts",
+        "apps/web/src/sentinel/SentinelInbox.tsx",
+        "apps/web/src/sentinel/sentinel.css"
+      ],
+      "migration_markers": [
+        "sentinel"
+      ]
+    },
+    {
+      "id": "OBS-006",
+      "name": "Shield",
+      "artifact": "OBS-006-shield.zip",
+      "sha256": "1872aaa2690993d5122ed14247fed9dddcc8b567615cf59084dfd4e62f71ed3b",
+      "paths": [
+        "apps/api/src/shield/audit.ts",
+        "apps/api/src/shield/governance.ts",
+        "apps/api/src/shield/perimeter.ts",
+        "apps/api/src/shield/rate-limit.ts",
+        "apps/api/src/shield/worker.ts"
+      ],
+      "migration_markers": [
+        "shield"
+      ]
+    },
+    {
+      "id": "OBS-007",
+      "name": "Nexus",
+      "artifact": "OBS-007-nexus.zip",
+      "sha256": "3a97efbdb6c24ea30c9ec453bc5c329ec9734dec8579d2f1d14c0cbf9b30ba71",
+      "paths": [
+        "apps/api/src/nexus/adapter.ts",
+        "apps/api/src/nexus/coverage.ts",
+        "apps/api/src/nexus/engine.ts"
+      ],
+      "migration_markers": []
+    },
+    {
+      "id": "OBS-008",
+      "name": "AI Core",
+      "artifact": "OBS-008-ai-core.zip",
+      "sha256": "1b7a2820035fe9d8824f72df16fa69fc863bcc45d3dd82b20b20582728b302ff",
+      "paths": [
+        "apps/api/src/ai-core/core.ts",
+        "apps/api/src/ai-core/ledger.ts",
+        "apps/api/src/ai-core/openai-provider.ts",
+        "apps/api/src/ai-core/retrieval.ts"
+      ],
+      "migration_markers": [
+        "ai_core"
+      ]
+    }
+  ]
+}

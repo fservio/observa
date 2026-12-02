@@ -32,8 +32,8 @@ export async function caseDetail(env: Env, tenantId: string, caseId: string) {
     WHERE c.id = ? AND c.tenant_id = ?`).bind(caseId, tenantId).first<CaseRow>();
   if (!item) throw new HttpError(404, "Caso não encontrado.", "case_not_found");
   const [events, mentions] = await Promise.all([
-    env.DB.prepare(`SELECT e.id, e.event_type, e.note, e.before_json, e.after_json, e.created_at, u.name AS actor_name
-      FROM case_events e JOIN users u ON u.id = e.actor_id WHERE e.case_id = ? AND e.tenant_id = ? ORDER BY e.created_at DESC, e.rowid DESC LIMIT 100`)
+    env.DB.prepare(`SELECT e.id, e.event_type, e.note, e.before_json, e.after_json, e.created_at, COALESCE(u.name, 'Usuário indisponível') AS actor_name
+      FROM case_events e LEFT JOIN users u ON u.id = e.actor_id AND u.tenant_id = e.tenant_id WHERE e.case_id = ? AND e.tenant_id = ? ORDER BY e.created_at DESC, e.rowid DESC LIMIT 100`)
       .bind(caseId, tenantId).all(),
     env.DB.prepare(`SELECT m.id, m.title, m.content, m.channel, m.canonical_url, m.published_at FROM mentions m
       JOIN case_mentions cm ON cm.mention_id = m.id WHERE cm.case_id = ? AND m.tenant_id = ? ORDER BY m.captured_at DESC LIMIT 100`)

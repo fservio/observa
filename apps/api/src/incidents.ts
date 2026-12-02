@@ -35,7 +35,7 @@ export async function listIncidents(env: Env, tenant: string, search = '', statu
 export async function incidentDetail(env: Env, tenant: string, id: string) {
   const item = await env.DB.prepare('SELECT * FROM operational_incidents WHERE id = ? AND tenant_id = ?').bind(id, tenant).first<Incident>();
   if (!item) throw new HttpError(404, 'Incidente não encontrado.');
-  const events = await env.DB.prepare(`SELECT e.*, u.name AS actor_name FROM incident_events e JOIN users u ON u.id = e.actor_id
+  const events = await env.DB.prepare(`SELECT e.*, COALESCE(u.name, 'Usuário indisponível') AS actor_name FROM incident_events e LEFT JOIN users u ON u.id = e.actor_id AND u.tenant_id = e.tenant_id
     WHERE e.incident_id = ? AND e.tenant_id = ? ORDER BY e.created_at DESC, e.rowid DESC LIMIT 100`).bind(id, tenant).all();
   return { item, events: events.results };
 }
@@ -94,7 +94,7 @@ export async function mentionIncident(env: Env, tenant: string, mentionId: strin
   if (!await env.DB.prepare('SELECT id FROM mentions WHERE id = ? AND tenant_id = ?').bind(mentionId, tenant).first()) throw new HttpError(404, 'Menção não encontrada.');
   const link = await env.DB.prepare('SELECT incident_id, version FROM mention_incident_links WHERE mention_id = ? AND tenant_id = ?').bind(mentionId, tenant).first<{ incident_id: string | null; version: number }>();
   const incident = link?.incident_id ? (await incidentDetail(env, tenant, link.incident_id)).item : null;
-  const history = await env.DB.prepare(`SELECT e.note, e.created_at, u.name AS actor_name FROM incident_link_events e JOIN users u ON u.id = e.actor_id
+  const history = await env.DB.prepare(`SELECT e.note, e.created_at, COALESCE(u.name, 'Usuário indisponível') AS actor_name FROM incident_link_events e LEFT JOIN users u ON u.id = e.actor_id AND u.tenant_id = e.tenant_id
     WHERE e.mention_id = ? AND e.tenant_id = ? ORDER BY e.created_at DESC, e.rowid DESC LIMIT 20`).bind(mentionId, tenant).all();
   return { version: link?.version ?? 0, incident, usable: (await operationalContext(env, tenant, mentionId)).length > 0, events: history.results };
 }

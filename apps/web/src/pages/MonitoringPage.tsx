@@ -148,7 +148,7 @@ export function MonitoringPage({ user }: { user: User }) {
 
   return (
     <div>
-      <section className="page-header compact-header"><div><span className="eyebrow">Central operacional</span><h1>Monitoramento</h1><p>Menções coletadas, classificadas e priorizadas para análise humana.</p></div><button className="primary-button"><Sparkles />Analisar conteúdo manual</button></section>
+      <section className="page-header compact-header"><div><span className="eyebrow">Central operacional</span><h1>Monitoramento</h1><p>Menções coletadas, classificadas e priorizadas para análise humana.</p></div></section>
       {notice && <div className="inline-notice" role="status">{notice}</div>}
       <section className="monitor-toolbar">
         <label className="search-field"><Search /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar menção, município ou assunto" /></label>

@@ -10,6 +10,7 @@ import type { PageId, User } from "./types";
 import { canAccessPage, pageFromHash, pageHash, resolvePage } from "./navigation";
 
 const RadarPage = lazy(() => import('./pages/RadarPage').then(module => ({ default:module.RadarPage })));
+const CopilotWorkspace = lazy(() => import("./copilot/CopilotWorkspace").then(module => ({default:module.CopilotWorkspace})));
 const AtlasPage = lazy(() => import("./pages/AtlasPage").then(module => ({ default: module.AtlasPage })));
 const AICorePage = lazy(() => import("./pages/AICorePage").then(module => ({ default: module.AICorePage })));
 const NexusPage = lazy(() => import("./pages/NexusPage").then((module) => ({ default: module.NexusPage })));
@@ -60,7 +61,7 @@ export function App() {
   }, []);
 
   function navigate(next: PageId) {
-    if (!user || !canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable)) return;
+    if (!user || !canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable)) return;
     setHash(pageHash(next));
     if (window.location.hash !== pageHash(next)) window.location.hash = pageHash(next);
   }
@@ -85,7 +86,7 @@ export function App() {
     return <div className="app-loading"><div className="loading-mark">{branding.symbol}</div><p>Preparando o monitoramento…</p></div>;
   }
   if (!user) return <LoginPage onAuthenticated={updateSession} />;
-  const page = resolvePage(requestedPage, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable);
+  const page = resolvePage(requestedPage, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable);
 
   const pageContent = {
     dashboard: <DashboardPage key={user.tenantId + ":" + user.id} tenantId={user.tenantId} tenantName={user.tenantName} atlasAvailable={user.atlasAvailable} />,
@@ -96,6 +97,7 @@ export function App() {
     reports: <ReportsPage />,
     settings: <SettingsPage user={user} />,
     cases: <CasesPage key={hash} user={user} initialCaseId={new URLSearchParams(hash.split("?")[1]).get("case") ?? undefined} />,
+    copilot: <CopilotWorkspace key={user.tenantId + ":" + user.id} />,
     atlas: <AtlasPage key={user.tenantId + ":" + user.id + hash} semanticAvailable={user.semanticAvailable} />,
     radar: <RadarPage key={user.tenantId + ':' + user.id} contextualPreparation={user.atlasAvailable && user.semanticAvailable} />,
     aiCore: <AICorePage key={user.tenantId + ":" + user.id} user={user} />,
@@ -124,7 +126,7 @@ export function App() {
       user={user}
       page={page}
       demoMode={api.demoMode}
-      canAccess={(next) => canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable)}
+      canAccess={(next) => canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable)}
       onNavigate={navigate}
       onLogout={logout}
       logoutPending={logoutPending}

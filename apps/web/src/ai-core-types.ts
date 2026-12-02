@@ -11,7 +11,7 @@ export interface PilotConfig {
   memoryEgress?: boolean;
   semanticEgress?: boolean;
 }
-type EvidenceKind = "approved_fact" | "public_report" | "institutional_reference";
+type EvidenceKind = "approved_fact" | "public_report" | "institutional_reference" | "observed_record";
 export interface SourceEvidence {
   id: string;
   version: string;
@@ -29,7 +29,7 @@ export interface CoreResult {
   estimatedMicroUsd: number;
   requiresHumanReview: true;
   answer: {
-    claims: Array<{ kind: "reported" | "confirmed" | "hypothesis" | "institutional_reference"; text: string; refs: Array<{ id: string; version: string; quote: string }> }>;
+    claims: Array<{ kind: "reported" | "confirmed" | "hypothesis" | "institutional_reference" | "observed_record"; text: string; refs: Array<{ id: string; version: string; quote: string }> }>;
     nextSteps: string[];
     gaps: string[];
     draft: string;

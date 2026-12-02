@@ -63,7 +63,7 @@ export function searchHybrid(env:Env,user:AuthUser,city:string|null,nonce:string
   return {get:retrieval.searchDetailed,repo};
 }
 
-export function semanticCore(env:Env,user:AuthUser,nonce:string,checkSession:()=>Promise<AuthUser>) {
-  const {space}=embeddingConfig(env), repo=new MemoryRepository(env.DB,user,space);
+export function semanticCore(env:Env,user:AuthUser,nonce:string,checkSession:()=>Promise<AuthUser>,city:string|null=null) {
+  const {space}=embeddingConfig(env), repo=new MemoryRepository(env.DB,user,space,city);
   return coreRetrieval(repo,space,semanticQuery(env,user,repo,nonce,true,checkSession,"ai"));
 }

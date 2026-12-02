@@ -109,6 +109,7 @@ export async function deleteSession(request: Request, env: Env): Promise<void> {
 }
 
 interface AuthRow {
+  session_id:string;
   id: string;
   tenant_id: string;
   tenant_name: string;
@@ -118,12 +119,12 @@ interface AuthRow {
   can_approve: number;
 }
 
-export async function requireUser(request: Request, env: Env): Promise<AuthUser> {
+export async function requireSession(request: Request, env: Env): Promise<{user:AuthUser;sessionId:string}> {
   const token = readCookie(request, SESSION_COOKIE);
   if (!token) throw new HttpError(401, "Faça login para continuar.", "unauthorized");
 
   const row = await env.DB.prepare(
-    `SELECT u.id, u.tenant_id, t.name AS tenant_name, u.name, u.email, u.role, u.can_approve
+     `SELECT s.id AS session_id,u.id, u.tenant_id, t.name AS tenant_name, u.name, u.email, u.role, u.can_approve
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      JOIN tenants t ON t.id = u.tenant_id
@@ -134,7 +135,7 @@ export async function requireUser(request: Request, env: Env): Promise<AuthUser>
     .first<AuthRow>();
 
   if (!row) throw new HttpError(401, "Sua sessão expirou.", "session_expired");
-  return {
+  return {sessionId:row.session_id,user:{
     id: row.id,
     tenantId: row.tenant_id,
     tenantName: row.tenant_name,
@@ -142,7 +143,11 @@ export async function requireUser(request: Request, env: Env): Promise<AuthUser>
     email: row.email,
     role: row.role,
     canApprove: row.can_approve === 1,
-  };
+  }};
+}
+
+export async function requireUser(request:Request,env:Env):Promise<AuthUser> {
+  return (await requireSession(request,env)).user;
 }
 
 export function requireRole(user: AuthUser, roles: UserRole[]): void {

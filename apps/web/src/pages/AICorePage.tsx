@@ -6,7 +6,7 @@ import type { Mention, User } from "../types";
 import "./ai-core.css";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD", maximumFractionDigits: 6 });
-const label = { reported: "Relato", confirmed: "Trecho operacional aprovado na origem", hypothesis: "Hipótese", institutional_reference: "Referência institucional" };
+const label = { reported: "Relato", confirmed: "Trecho operacional aprovado na origem", hypothesis: "Hipótese", institutional_reference: "Referência institucional", observed_record:"Registro do sistema" };
 
 function List({ heading, items }: { heading: string; items: string[] }) {
   return <section className="panel ai-core-panel"><h2>{heading}</h2>

@@ -3,9 +3,9 @@ import { COMMANDS, initials, searchCommands, visibleCommands } from "./commands"
 import { canAccessPage } from "../navigation";
 
 describe("application shell command registry", () => {
-  it("covers the fourteen pages exactly once", () => {
-    expect(COMMANDS).toHaveLength(14);
-    expect(new Set(COMMANDS.map(c => c.id)).size).toBe(14);
+  it("covers the fifteen pages exactly once", () => {
+    expect(COMMANDS).toHaveLength(15);
+    expect(new Set(COMMANDS.map(c => c.id)).size).toBe(15);
   });
   it("matches accents, case and multiple words", () => {
     expect(searchCommands(COMMANDS, "  CONFIGURACOES IA ").map(c => c.id)).toEqual(["settings"]);

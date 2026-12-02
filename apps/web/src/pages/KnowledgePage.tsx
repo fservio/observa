@@ -15,12 +15,12 @@ export function KnowledgePage({ user }: { user: User }) {
   return <div className="obs-knowledge">
     <PageHeader eyebrow="Base institucional" title="Conhecimento" />
     {user.semanticAvailable && <SemanticSearch territorial={!!user.atlasAvailable} />}
-    {user.memoryAvailable ? <Memory user={user} /> :
+    {user.memoryAvailable ? <Memory user={user} showBasicSearch={!user.semanticAvailable} /> :
       <EmptyState title="Base documental indisponível" description="O Observa Memory está desabilitado neste ambiente." />}
   </div>;
 }
 
-function Memory({ user }: { user: User }) {
+function Memory({ user,showBasicSearch }: { user: User; showBasicSearch:boolean }) {
   const [library,setLibrary] = useState<Library>();
   const [detail,setDetail] = useState<DocumentDetail>();
   const [preview,setPreview] = useState<{id:string; chunks:Excerpt[]}>();
@@ -32,7 +32,11 @@ function Memory({ user }: { user: User }) {
   const detailHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    void run(async signal => setLibrary(await request<Library>(base,{signal})));
+    void run(async signal => {
+      setLibrary(await request<Library>(base,{signal}));
+      const documentId=new URLSearchParams(window.location.hash.split("?")[1]).get("documento");
+      if (documentId && /^[A-Za-z0-9_.:-]{1,128}$/u.test(documentId)) await loadDocument(documentId,signal);
+    });
     return () => { running.current?.abort(); running.current=null; };
   }, []);
 
@@ -154,7 +158,7 @@ function Memory({ user }: { user: User }) {
   }
 
   return <div className="memory-center">
-    <section className="panel memory-panel">
+    {showBasicSearch && <section className="panel memory-panel">
       <h2>Buscar conteúdo</h2>
       <form className="memory-search" onSubmit={search}><label>Termos da busca<input name="query" required maxLength={300} /></label>
         <button className="primary-button" disabled={pending}>Buscar</button>
@@ -165,7 +169,7 @@ function Memory({ user }: { user: User }) {
         <p>{hit.locator} · {date(hit.validUntil)}</p><blockquote>{hit.text}</blockquote>
         <button className="secondary-button" disabled={pending} onClick={()=>void run(signal=>loadDocument(hit.documentId,signal))}>Abrir documento</button>
       </article>)}
-    </section>
+    </section>}
     {pending && <LoadingState label="Processando solicitação documental…" />}
     {error && <p className="form-error" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}

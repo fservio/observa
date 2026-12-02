@@ -95,8 +95,9 @@ export function SemanticSearch({territorial}:{territorial:boolean}) {
         ?"Os registros autorizados consultados não contêm trechos correspondentes.":"A leitura parcial pode deixar trechos relevantes de fora."} />}
       {result.results.map((hit,i)=><article className="semantic-hit" key={hit.chunkId}>
         <div className="semantic-hit-title"><h3>{hit.title}</h3><span>Posição {i+1} de {result.results.length}</span></div>
-        <p>{hit.locator} · Versão {hit.version ?? hit.versionId}{hit.validUntil ? " · Vigência até "+date.format(hit.validUntil):""}</p>
+        <p>{hit.locator} · Versão {hit.version ?? status?.samples.find(item=>item.versionId===hit.versionId)?.version ?? hit.versionId}{hit.validUntil ? " · Vigência até "+date.format(hit.validUntil):""}</p>
         <blockquote>{hit.text}</blockquote>
+        <a href={`#/conhecimento?documento=${encodeURIComponent(hit.documentId)}`}>Abrir documento</a>
       </article>)}
       {!!result.results.length&&<small>Posição é relevância relativa dentro desta consulta. As referências institucionais exigem revisão.</small>}
     </div>}

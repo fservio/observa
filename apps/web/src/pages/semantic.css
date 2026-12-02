@@ -18,3 +18,7 @@
 .semantic-inventory { max-height:22rem; overflow:auto; padding-inline-start:0; }
 .semantic-inventory li { display:flex; align-items:center; flex-wrap:wrap; gap:12px; border-block-start:1px solid var(--obs-border); padding:8px; }
 .semantic-panel details summary { font-weight:650; cursor:pointer; }
+
+.semantic-panel {margin-block-end:var(--obs-space-4);}
+.semantic-hit a {justify-self:start;}
+@media (max-width:520px) {.semantic-form button {grid-column:1/-1;}}

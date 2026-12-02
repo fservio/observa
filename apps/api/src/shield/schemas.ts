@@ -33,6 +33,7 @@ const incident = {
   validUntil: nullable(text(64)), confirmed: boolean,
 };
 const schemas: Schema[] = [
+  ["POST", /^\/api\/nexus\/analysis$/, { days: integer, expectedUser: id, expectedTenant: id }],
   ["POST", /^\/api\/auth\/login$/, { email: text(320), password: text(4096), tenantSlug: id }],
   ["POST", /^\/api\/auth\/bootstrap$/, { tenantName: label, name: label, tenantSlug: id, email: text(320), password: text(4096) }],
   ["POST", /^\/api\/sources$/, { type: id, provider: id, name: label, baseUrl: text(4000), municipality: label, territory: label, scope: id, priority: id, schedule: id, config }],

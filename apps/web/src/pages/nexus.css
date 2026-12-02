@@ -1,0 +1,20 @@
+.nexus-page, .nexus-results { display: grid; gap: 1rem; }
+.nexus-controls, .nexus-links, .nexus-reasons {
+  display: flex; flex-wrap: wrap; gap: .75rem; align-items: end;
+}
+.nexus-controls label { display: grid; gap: .375rem; }
+.nexus-controls select { max-inline-size: 100%; min-block-size: 2.5rem; }
+.nexus-sample, .nexus-edge { margin: 0; padding: clamp(.75rem, 2vw, 1.25rem); min-inline-size: 0; }
+.nexus-sample h2, .nexus-edge h2 { margin: 0 0 .5rem; font-size: 1.125rem; }
+.nexus-reasons { padding-inline-start: 1.125rem; column-gap: 1.625rem; }
+.nexus-evidence, .nexus-meta {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem;
+}
+.nexus-evidence > *, .nexus-meta > *, .nexus-territories li { min-inline-size: 0; overflow-wrap: anywhere; }
+.nexus-meta dt { font-weight: 600; }
+.nexus-meta dd { margin: .2rem 0 0; }
+.nexus-territories { display: grid; gap: .5rem; padding-inline-start: 1.125rem; }
+.nexus-territories span { display: block; }
+@media (max-width: 700px) {
+  .nexus-evidence { grid-template-columns: minmax(0, 1fr); }
+}

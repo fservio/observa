@@ -9,6 +9,7 @@ import { LoginPage } from "./pages/LoginPage";
 import type { PageId, User } from "./types";
 import { canAccessPage, pageFromHash, pageHash, resolvePage } from "./navigation";
 
+const NexusPage = lazy(() => import("./pages/NexusPage").then((module) => ({ default: module.NexusPage })));
 const DashboardPage = lazy(() => import("./pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
 const MonitoringPage = lazy(() => import("./pages/MonitoringPage").then((module) => ({ default: module.MonitoringPage })));
 const SourcesPage = lazy(() => import("./pages/SourcesPage").then((module) => ({ default: module.SourcesPage })));
@@ -35,7 +36,8 @@ export function App() {
   const [logoutPending, setLogoutPending] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
   const logoutInFlight = useRef(false);
-  const [requestedPage, setRequestedPage] = useState<PageId>(() => pageFromHash(window.location.hash));
+  const [hash, setHash] = useState(() => window.location.hash);
+  const requestedPage = pageFromHash(hash);
 
   useEffect(() => {
     api.me().then(setUser).catch(() => setUser(null)).finally(() => setLoading(false));
@@ -43,15 +45,15 @@ export function App() {
 
   useEffect(() => {
     const syncPage = () => {
-      setRequestedPage(pageFromHash(window.location.hash));
+      setHash(window.location.hash);
     };
     window.addEventListener("hashchange", syncPage);
     return () => window.removeEventListener("hashchange", syncPage);
   }, []);
 
   function navigate(next: PageId) {
-    if (!user || !canAccessPage(next, user.role, api.demoMode)) return;
-    setRequestedPage(next);
+    if (!user || !canAccessPage(next, user.role, api.demoMode, user.nexusAvailable)) return;
+    setHash(pageHash(next));
     if (window.location.hash !== pageHash(next)) window.location.hash = pageHash(next);
   }
 
@@ -75,7 +77,7 @@ export function App() {
     return <div className="app-loading"><div className="loading-mark">{branding.symbol}</div><p>Preparando o monitoramento…</p></div>;
   }
   if (!user) return <LoginPage onAuthenticated={setUser} />;
-  const page = resolvePage(requestedPage, user.role, api.demoMode);
+  const page = resolvePage(requestedPage, user.role, api.demoMode, user.nexusAvailable);
 
   const pageContent = {
     dashboard: <DashboardPage key={user.tenantId + ":" + user.id} tenantId={user.tenantId} tenantName={user.tenantName} />,
@@ -85,7 +87,8 @@ export function App() {
     knowledge: <KnowledgePage />,
     reports: <ReportsPage />,
     settings: <SettingsPage user={user} />,
-    cases: <CasesPage user={user} />,
+    cases: <CasesPage key={hash} user={user} initialCaseId={new URLSearchParams(hash.split("?")[1]).get("case") ?? undefined} />,
+    nexus: <NexusPage key={user.tenantId + ":" + user.id} user={user} />,
     incidents: <IncidentsPage user={user} />,
     operations: <OperationsPage user={user} />,
   }[page];
@@ -110,7 +113,7 @@ export function App() {
       user={user}
       page={page}
       demoMode={api.demoMode}
-      canAccess={(next) => canAccessPage(next, user.role, api.demoMode)}
+      canAccess={(next) => canAccessPage(next, user.role, api.demoMode, user.nexusAvailable)}
       onNavigate={navigate}
       onLogout={logout}
       logoutPending={logoutPending}

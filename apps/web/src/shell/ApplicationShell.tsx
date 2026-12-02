@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type KeyboardEvent } from "react";
-import { Activity, BarChart3, Bell, BookOpenText, ClipboardList, FileChartColumn, ListFilter, LogOut, Menu, MessageSquareWarning, RadioTower, Search, Settings2, X } from "lucide-react";
+import { Activity, BarChart3, Bell, BookOpenText, ClipboardList, FileChartColumn, ListFilter, LogOut, Menu, Network, MessageSquareWarning, RadioTower, Search, Settings2, X } from "lucide-react";
 import type { PageId, User } from "../types";
 import { branding } from "../branding";
 import { GROUPS, initials, searchCommands, visibleCommands, type ShellCommand } from "./commands";
@@ -7,7 +7,7 @@ import { SentinelBell } from "../sentinel/SentinelProvider";
 import "./shell.css";
 
 const ICONS = {
-  dashboard: BarChart3, monitoring: MessageSquareWarning, cases: ClipboardList,
+  nexus: Network, dashboard: BarChart3, monitoring: MessageSquareWarning, cases: ClipboardList,
   incidents: Bell, operations: Activity, sources: RadioTower, terms: ListFilter,
   knowledge: BookOpenText, reports: FileChartColumn, settings: Settings2,
 };

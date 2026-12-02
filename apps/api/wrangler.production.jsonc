@@ -24,6 +24,7 @@
     "SHIELD_CLOUDFLARE_INGRESS": "true",
     "COLLECTION_ENABLED": "false",
     "SENTINEL_ENABLED": "false",
+    "NEXUS_ENABLED": "false",
     "SENTINEL_RECORDED_PRESSURE_ENABLED": "false"
   },
   "d1_databases": [

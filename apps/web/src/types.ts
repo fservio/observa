@@ -1,4 +1,4 @@
-export type PageId = "aiCore" | "nexus" | "dashboard" | "monitoring" | "sources" | "terms" | "knowledge" | "reports" | "settings" | "cases" | "operations" | "incidents";
+export type PageId = "radar" | "aiCore" | "nexus" | "dashboard" | "monitoring" | "sources" | "terms" | "knowledge" | "reports" | "settings" | "cases" | "operations" | "incidents";
 export interface Incident {
   id: string; version: number; title: string; incident_type: string; municipality: string; municipality_code: string;
   affected_areas_json: string; public_message: string; status: string; started_at: string;
@@ -43,6 +43,7 @@ export type Severity = "P1" | "P2" | "P3" | "P4";
 export interface User {
   nexusAvailable?: boolean;
   aiCoreAvailable?: boolean;
+  radarAvailable?: boolean;
   id: string;
   tenantId: string;
   tenantName: string;

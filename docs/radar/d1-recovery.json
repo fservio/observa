@@ -1,0 +1,38 @@
+{
+  "commit": "745f37aad45fc643f1ad0713a341bf9990438dbd",
+  "scope": "wrangler_d1_local",
+  "migrations": [
+    "0001_initial.sql",
+    "0002_integration_credentials.sql",
+    "0003_hybrid_collection.sql",
+    "0004_classification_pressure.sql",
+    "0005_openai_settings.sql",
+    "0006_mention_drafts.sql",
+    "0007_operational_workflow.sql",
+    "0008_case_review.sql",
+    "0009_incident_confirmation.sql",
+    "0010_web_discoveries.sql",
+    "0011_instagram_backlog.sql",
+    "0012_web_backlog.sql",
+    "0013_web_usage_lookup.sql",
+    "0014_source_deletion.sql",
+    "0015_sentinel.sql",
+    "0016_shield.sql",
+    "0017_ai_core.sql",
+    "0018_radar.sql"
+  ],
+  "snapshot_sha256": "a70608c5a019c09f23d8b48d45d812376a68ed639177edbb2d9671f7fcf8318f",
+  "integrity": "ok",
+  "foreign_key_violations": 0,
+  "synthetic_records_preserved": true,
+  "upgrade_from": 17,
+  "upgrade_to": 18,
+  "metrics": {
+    "previous_from_empty_seconds": 18.389,
+    "upgrade_seconds": 2.952,
+    "idempotent_reapply_seconds": 1.901,
+    "full_blank_seconds": 15.277,
+    "restore_seconds": 0.045,
+    "upgrade_after_restore_seconds": 2.438
+  }
+}

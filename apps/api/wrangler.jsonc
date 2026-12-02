@@ -16,6 +16,10 @@
     "SENTINEL_ENABLED": "false",
     "NEXUS_ENABLED": "false",
     "AI_CORE_ENABLED": "false",
+    "RADAR_ENABLED": "false",
+    "RADAR_DISCOVERY_ENABLED": "false",
+    "RADAR_PREVIEW_ENABLED": "false",
+    "RADAR_RELEASE_APPROVED": "false",
     "SENTINEL_RECORDED_PRESSURE_ENABLED": "false"
   },
   "d1_databases": [

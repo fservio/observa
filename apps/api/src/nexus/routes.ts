@@ -1,3 +1,5 @@
+import { territorialCoverage } from "../radar/coverage";
+import { radarExecutionAllowed } from "../radar/gateway";
 import { requireRole } from "../auth";
 import { corsHeaders, HttpError, json, readJson } from "../http";
 import { enforceRequestRate } from "../shield/worker";
@@ -29,11 +31,14 @@ export async function nexusRoute(request: Request, env: Env, user: AuthUser, pat
   const now = Date.now();
   const end = new Date(now).toISOString();
   const { municipalities, ...analysis } = await inspectMentions(env.DB, user.tenantId, new Date(now - days * DAY).toISOString(), end);
+  const expected = env.RADAR_PREVIEW_ENABLED === "true" || radarExecutionAllowed(env)
+    ? await territorialCoverage(env,user.tenantId,municipalities.map(city => ({ code:city.code,signals:city.sampledMentions })),now)
+    : [];
+  const byCode = new Map(expected.map(city => [city.municipalityCode,city]));
   return json({
     ...analysis,
-    // The source registry has no verified expected-source mapping or historical coverage by municipality.
     territorialCoverage: municipalities.map(({ code, name, sampledMentions }) => ({
-      name, ...coverage({ municipalityCode: code, expectedSourceIds: null, signals: sampledMentions }, [], end),
+      name, ...(byCode.get(code) ?? coverage({ municipalityCode: code, expectedSourceIds: null, signals: sampledMentions }, [], end)),
     })),
     anomaly: territorialAnomaly([], end),
   }, 200, corsHeaders(request, env));

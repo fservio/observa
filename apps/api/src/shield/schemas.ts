@@ -33,6 +33,11 @@ const incident = {
   validUntil: nullable(text(64)), confirmed: boolean,
 };
 const schemas: Schema[] = [
+  ["POST", /^\/api\/radar\/queries$/, { municipalityCode: text(7), topics: array(5, text(16)), execute: boolean }],
+  ["PUT", /^\/api\/radar\/budget$/, { dailyMicros: integer }],
+  ["PUT", /^\/api\/radar\/coverage$/, { sourceId: id, municipalityCode: text(7), expected: boolean }],
+  ["POST", /^\/api\/radar\/reconcile$/, { jobId: id, amount: integer, reference: id }],
+  ["PATCH", /^\/api\/radar\/candidates\/[^/]+$/, { decision: text(16), note: long }],
   ["POST", /^\/api\/ai-core\/generate$/, { task: id, query: text(2000), mentionId: id, nonce: text(36), expectedTenant: id, expectedUser: id }],
   ["PUT", /^\/api\/ai-core\/settings$/, { enabled: boolean, dailyMicroUsd: integer, routineModel: id, strategicModel: id }],
   ["POST", /^\/api\/ai-core\/reconcile$/, { requestId: text(64), amount: integer, providerReference: id }],

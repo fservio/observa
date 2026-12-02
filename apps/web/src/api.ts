@@ -1,3 +1,4 @@
+import type { RadarOverview, RadarTopic } from "./radar-types";
 import type { CoreResult, PilotSettings, PilotConfig, SourceEvidence } from "./ai-core-types";
 import type { NexusAnalysis } from "./nexus-types";
 import type { SentinelFeed } from "./sentinel/types";
@@ -55,6 +56,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   demoMode,
+  radarOverview(signal?: AbortSignal) {
+    return request<RadarOverview>("/api/radar/overview",{signal});
+  },
+  radarQueries(municipalityCode:string, topics:RadarTopic[], execute:boolean) {
+    return request<{ queries?:string[] }>("/api/radar/queries",{method:"POST",body:JSON.stringify({municipalityCode,topics,execute})});
+  },
+  radarExpected(sourceId:string, municipalityCode:string, expected:boolean) {
+    return request("/api/radar/coverage",{method:"PUT",body:JSON.stringify({sourceId,municipalityCode,expected})});
+  },
+  radarReview(id:string, decision:"approved"|"rejected", note:string) {
+    return request("/api/radar/candidates/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({decision,note})});
+  },
   pilotConfig(signal?: AbortSignal) {
     return request<PilotConfig>("/api/ai-core/settings", { signal });
   },

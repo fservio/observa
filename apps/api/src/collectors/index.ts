@@ -1,3 +1,4 @@
+import { collectRadar } from "../radar/collector";
 import { loadSourceCredentials } from "../credentials";
 import type { CollectionResult, CollectionSource, Env, MonitoringTerm } from "../types";
 import { sha256, parseConfig } from "./common";
@@ -119,12 +120,13 @@ export async function collectSource(
   const started = Date.now();
   const source = await loadSource(env, tenantId, sourceId);
   const terms = await loadTerms(env, tenantId);
-  const result = await collect(env, source, terms, runId);
+  const radar = job?.id.startsWith("radar:") === true;
+  const result = radar ? await collectRadar(env,source,terms,job!.id) : await collect(env, source, terms, runId);
   if (job) {
     const owner = await env.DB.prepare("SELECT id FROM work_jobs WHERE id = ? AND lease_token = ? AND state = 'processing'").bind(job.id, job.token).first();
     if (!owner) throw new Error("Trabalho assumido por outro processamento.");
   }
-  const persisted = await persistItems(env, source, result, job);
+  const persisted = await persistItems(env, radar ? { ...source, municipality:null, territory:null } : source, result, job);
   if (source.provider === 'direct' || source.provider === 'openai') await env.DB.prepare(`UPDATE web_backlog SET state='processed',item_json=NULL,updated_at=CURRENT_TIMESTAMP
     WHERE tenant_id=? AND source_id=? AND state='ready' AND EXISTS(SELECT 1 FROM mentions m WHERE m.tenant_id=web_backlog.tenant_id AND m.canonical_url=web_backlog.url)`)
     .bind(tenantId,sourceId).run();
@@ -160,6 +162,11 @@ export async function collectSource(
        updated_at = CURRENT_TIMESTAMP WHERE id = ? AND tenant_id = ?`,
     ).bind(Array.isArray(result.metadata?.warnings) && result.metadata.warnings.length ? result.metadata.warnings.join(' ').slice(0, 1000) : null, sourceId, tenantId),
   ]);
+  if (radar) {
+    const attempt = Number(result.metadata?.radarAttemptMs);
+    await env.DB.prepare(`UPDATE radar_source_policy SET last_success_ms=?,failures=0,blocked_until_ms=NULL
+      WHERE tenant_id=? AND source_id=? AND last_attempt_ms=?`).bind(attempt,tenantId,sourceId,attempt).run();
+  }
   if (job) await env.DB.prepare(`UPDATE work_jobs SET found = ${['direct','openai'].includes(source.provider)?'found + ':''}?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND lease_token = ?`).bind(result.items.length, job.id, job.token).run();
   return { found: result.items.length, created: persisted.created, createdIds: persisted.createdIds, pending:['direct','openai'].includes(source.provider)?Number(result.metadata?.pending??0):0 };
 }

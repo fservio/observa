@@ -14,7 +14,10 @@ export async function collectRss(source: CollectionSource, terms: MonitoringTerm
   if (!source.base_url) throw new Error('Configure o endereço do feed RSS.');
   const response = await fetch(source.base_url, { signal: AbortSignal.timeout(20_000), headers: { Accept: "application/rss+xml, application/atom+xml, text/xml" } });
   if (!response.ok) throw new Error(`RSS respondeu ${response.status}`);
-  const xml = await response.text();
+  return parseRssFeed(await response.text(), source, terms);
+}
+
+export function parseRssFeed(xml: string, source: CollectionSource, terms: MonitoringTerm[]): CollectionResult {
   const blocks = [...xml.matchAll(/<(?:item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/(?:item|entry)>/giu)].map((match) => match[1] ?? "");
   const items = blocks.slice(0, 50).flatMap((block) => {
     const title = stripHtml(tag(block, ["title"]));

@@ -5,6 +5,7 @@ const SLUGS = {
   monitoring: "monitoramento",
   nexus: "nexus",
   aiCore: "ia-core",
+  radar: "radar",
   cases: "casos",
   incidents: "incidentes",
   operations: "operacoes",
@@ -25,12 +26,13 @@ export function pageFromHash(hash: string): PageId {
 }
 
 // UI policy only. The API remains responsible for authorization.
-export function canAccessPage(page: PageId, role: User["role"], demoMode = false, nexusAvailable = false, aiCoreAvailable = false): boolean {
+export function canAccessPage(page: PageId, role: User["role"], demoMode = false, nexusAvailable = false, aiCoreAvailable = false, radarAvailable = false): boolean {
+  if (page === "radar") return !demoMode && radarAvailable && ["platform_admin", "tenant_admin", "technician"].includes(role);
   if (page === "aiCore") return !demoMode && aiCoreAvailable && ["platform_admin", "tenant_admin", "operator"].includes(role);
   if (page === "nexus") return !demoMode && nexusAvailable && (role === "platform_admin" || role === "tenant_admin");
   return page !== "settings" || demoMode || role === "platform_admin" || role === "tenant_admin" || role === "technician";
 }
 
-export function resolvePage(page: PageId, role: User["role"], demoMode = false, nexusAvailable = false, aiCoreAvailable = false): PageId {
-  return canAccessPage(page, role, demoMode, nexusAvailable, aiCoreAvailable) ? page : "dashboard";
+export function resolvePage(page: PageId, role: User["role"], demoMode = false, nexusAvailable = false, aiCoreAvailable = false, radarAvailable = false): PageId {
+  return canAccessPage(page, role, demoMode, nexusAvailable, aiCoreAvailable, radarAvailable) ? page : "dashboard";
 }

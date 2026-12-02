@@ -19,7 +19,9 @@
     "APP_ENV": "production",
     "WEB_ORIGIN": "https://observa.fabioservio.workers.dev",
     "OPENAI_MODEL": "gpt-5.4-mini",
-    "COLLECTION_ENABLED": "false"
+    "COLLECTION_ENABLED": "false",
+    "SENTINEL_ENABLED": "false",
+    "SENTINEL_RECORDED_PRESSURE_ENABLED": "false"
   },
   "d1_databases": [
     {

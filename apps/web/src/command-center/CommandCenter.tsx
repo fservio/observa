@@ -2,6 +2,7 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import type { DashboardData, PressureCluster, MunicipalityPressure } from "../types";
 import { buildInsights, countLabel, dateLabel, municipalityLevel, number, PRESSURE_LABEL, rankCases, rankMunicipalities, sourceRatio, timestamp } from "./model";
 import { LoadingState } from "../design-system";
+import { SentinelSummary } from "../sentinel/SentinelProvider";
 import "./command-center.css";
 
 type Props = {
@@ -68,6 +69,7 @@ export function CommandCenter({ data, demo, updating, failed }:Props) {
       <Metric label="Alertas de concentração" value={number(data.kpis.pressureAlerts)} note={`${countLabel(data.kpis.activeClusters, "agrupamento ativo", "agrupamentos ativos")}`}/>
       <Metric label="Tempo médio de resposta" value={data.kpis.averageResponseMinutes==null?"—":number(data.kpis.averageResponseMinutes,1)==="—"?"—":`${number(data.kpis.averageResponseMinutes,1)} min`} note="Casos com primeira resposta registrada"/>
     </div>
+    <SentinelSummary />
     <div className="occ-grid">
       <section className="occ-panel"><header><h2>Briefing executivo</h2><p>Resumo por regras a partir desta leitura do painel.</p></header>
         {insights.map(i=><article className="occ-insight" data-tone={i.tone} key={i.title}><h3>{i.title}</h3><p>{i.evidence}</p><small>Próximo passo: {i.action}</small></article>)}

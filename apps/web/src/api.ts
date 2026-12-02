@@ -1,3 +1,4 @@
+import type { SentinelFeed } from "./sentinel/types";
 import type { ReportData, ReportKind } from './reports';
 import { demoDashboard, demoMentions, demoMonitoringTerms, demoSources, demoUser } from "./demo-data";
 import type {
@@ -23,7 +24,7 @@ const apiUrl = import.meta.env.VITE_API_URL ?? "";
 const tenantSlug = import.meta.env.VITE_TENANT_SLUG ?? "observa";
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
+  constructor(message: string, readonly status: number, readonly code?: string) { super(message); }
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -33,14 +34,24 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
   if (!response.ok) {
-    const body = await response.json().catch(() => null) as { message?: string } | null;
-    throw new ApiError(body?.message ?? "Não foi possível concluir a solicitação.", response.status);
+    const body = await response.json().catch(() => null) as { message?: string; error?: string } | null;
+    throw new ApiError(body?.message ?? "Não foi possível concluir a solicitação.", response.status, body?.error);
   }
   return await response.json() as T;
 }
 
 export const api = {
   demoMode,
+  sentinelInbox(user: Pick<User, "id" | "tenantId">, signal: AbortSignal) {
+    const query = new URLSearchParams({ expectedTenant: user.tenantId, expectedUser: user.id });
+    return request<SentinelFeed>(`/api/sentinel/inbox?${query}`, { signal, cache: "no-store" });
+  },
+  acknowledgeSentinel(user: Pick<User, "id" | "tenantId">, alertId: string, signal: AbortSignal) {
+    const query = new URLSearchParams({ expectedTenant: user.tenantId, expectedUser: user.id });
+    return request<{ acknowledgedAt: string }>(`/api/sentinel/alerts/${encodeURIComponent(alertId)}/ack?${query}`, {
+      method: "POST", signal, cache: "no-store",
+    });
+  },
   async deleteSource(id:string):Promise<{deleted:boolean}> {
     if(demoMode)throw new Error('Exclusão exige acesso ao ambiente conectado.');
     return request(`/api/sources/${encodeURIComponent(id)}`,{method:'DELETE'});

@@ -12,6 +12,7 @@
     "directory": "../web/dist",
     "not_found_handling": "single-page-application",
     "run_worker_first": [
+      "/api",
       "/api/*"
     ]
   },
@@ -19,6 +20,8 @@
     "APP_ENV": "production",
     "WEB_ORIGIN": "https://observa.fabioservio.workers.dev",
     "OPENAI_MODEL": "gpt-5.4-mini",
+    "SHIELD_BOOTSTRAP_ENABLED": "false",
+    "SHIELD_CLOUDFLARE_INGRESS": "true",
     "COLLECTION_ENABLED": "false",
     "SENTINEL_ENABLED": "false",
     "SENTINEL_RECORDED_PRESSURE_ENABLED": "false"
@@ -50,7 +53,7 @@
     ]
   },
   "triggers": {
-    "crons": []
+    "crons": ["17 * * * *"]
   }
 }
 

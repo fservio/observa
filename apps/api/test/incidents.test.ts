@@ -9,7 +9,7 @@ const input = () => ({ title: 'Manutenção localizada', incidentType: 'works', 
   publicMessage: 'Manutenção em execução apenas no bairro Centro.', status: 'confirmed', startedAt: new Date(Date.now() - 3600000).toISOString(),
   validUntil: new Date(Date.now() + 86400000).toISOString(), confirmationSource: 'Boletim interno 123 / setor operacional', note: 'Confirmado com a operação.', confirmed: true });
 function seed(sqlite: ReturnType<typeof testDatabase>['sqlite']) {
-  sqlite.exec(`UPDATE users SET role = 'operator'; INSERT INTO mentions (id, tenant_id, content, content_hash, channel, municipality_code)
+  sqlite.exec(`UPDATE users SET role = 'operator', can_approve = 1; INSERT INTO mentions (id, tenant_id, content, content_hash, channel, municipality_code)
     VALUES ('m', 'a', 'Sem água', 'm', 'instagram', '2211001'), ('other', 'b', 'Outra empresa', 'other', 'rss', '2211001'), ('unknown', 'a', 'Sem local', 'unknown', 'rss', NULL);`);
 }
 afterEach(() => vi.unstubAllGlobals());
@@ -76,12 +76,12 @@ describe('operational incidents', () => {
     try {
       const token = await createSession(env, user.id);
       const send = (path: string, method = 'GET', body?: unknown) => worker.fetch(new Request(`https://app.test${path}`, { method,
-        headers: { Cookie: sessionCookie(token, env), 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }), env);
+        headers: { Origin: env.WEB_ORIGIN, Cookie: sessionCookie(token, env), 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }), env);
       expect((await worker.fetch(new Request('https://app.test/api/incidents'), env)).status).toBe(401);
       sqlite.exec("UPDATE users SET role = 'director'");
       expect((await send('/api/incidents', 'POST', input())).status).toBe(403);
       expect((await send('/api/incidents')).status).toBe(200);
-      sqlite.exec("UPDATE users SET role = 'operator'");
+      sqlite.exec("UPDATE users SET role = 'operator', can_approve = 1");
       const created = await send('/api/incidents', 'POST', input()); expect(created.status).toBe(201);
       const { item } = await created.json() as { item: { id: string } };
       expect((await send('/api/mentions/m/incident', 'POST', { version: 0, incidentId: item.id, incidentVersion: 0, note: 'Conferido.' })).status).toBe(200);

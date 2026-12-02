@@ -289,7 +289,9 @@ export async function classifyStoredMention(
       .bind(mentionId, tenantId, claimToken)]);
     return { ...classification, aiRunId: runId };
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Falha desconhecida na classificação";
+    const message = error instanceof HttpError && error.code === "ai_provider_error"
+      ? "Falha de comunicação com o provedor de IA."
+      : "Falha na classificação. Consulte os eventos de execução.";
     await env.DB.batch([
       env.DB.prepare(
         `UPDATE mentions SET classification_status = 'failed', classification_error = ?

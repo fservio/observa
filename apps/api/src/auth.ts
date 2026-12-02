@@ -66,7 +66,10 @@ function readCookie(request: Request, name: string): string | null {
   const cookies = request.headers.get("Cookie") ?? "";
   for (const part of cookies.split(";")) {
     const [key, ...value] = part.trim().split("=");
-    if (key === name) return decodeURIComponent(value.join("="));
+    if (key === name) {
+      const token = value.join("=");
+      return /^[A-Za-z0-9_-]{43}$/u.test(token) ? token : null;
+    }
   }
   return null;
 }
@@ -83,13 +86,17 @@ export async function createSession(env: Env, userId: string): Promise<string> {
   return token;
 }
 
+function secureCookieFlag(env: Env): string {
+  return env.APP_ENV === "production" || (env.APP_ENV === "staging" && env.WEB_ORIGIN?.startsWith("https://")) ? "; Secure" : "";
+}
+
 export function sessionCookie(token: string, env: Env): string {
-  const secure = env.APP_ENV === "production" ? "; Secure" : "";
+  const secure = secureCookieFlag(env);
   return `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_DURATION_SECONDS}${secure}`;
 }
 
 export function clearSessionCookie(env: Env): string {
-  const secure = env.APP_ENV === "production" ? "; Secure" : "";
+  const secure = secureCookieFlag(env);
   return `${SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secure}`;
 }
 

@@ -7,7 +7,7 @@ it('restricts portal reconfiguration to administrators and the current tenant, p
   env.WEB_ORIGIN='https://app.example.test';
   sqlite.exec("INSERT INTO sources(id,tenant_id,type,provider,name) VALUES('own','a','rss','rss','Conecta'),('other','b','rss','rss','Outro'); INSERT INTO monitoring_terms(id,tenant_id,term,channels_json) VALUES('term','a','sem água','[\"instagram\"]');");
   const token=await createSession(env,'user-a');
-  const send=(path:string,method:string,body:unknown)=>worker.fetch(new Request('https://app.example.test'+path,{method,headers:{Cookie:sessionCookie(token,env),'Content-Type':'application/json'},body:JSON.stringify(body)}),env);
+  const send=(path:string,method:string,body:unknown)=>worker.fetch(new Request('https://app.example.test'+path,{method,headers:{Origin:env.WEB_ORIGIN,Cookie:sessionCookie(token,env),'Content-Type':'application/json'},body:JSON.stringify(body)}),env);
   const body={baseUrl:'https://portal.example/',config:{wordpress:true}};
   expect((await send('/api/sources/other/direct','PUT',body)).status).toBe(404);
   expect((await send('/api/sources/own/direct','PUT',{baseUrl:'http://127.0.0.1/'})).status).toBe(400);

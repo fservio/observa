@@ -1,3 +1,6 @@
+import { cleanupRateWindows, enforceRequestRate, shieldFetch } from "./shield/worker";
+import { assertTenant, validateEvidenceReferences } from "./shield/governance";
+import { ShieldError } from "./shield/perimeter";
 import { sentinelRoute } from "./sentinel/routes";
 import { scanSentinel, SENTINEL_CRON } from "./sentinel/service";
 import { deleteSource } from './source-deletion';
@@ -75,7 +78,7 @@ async function bootstrap(request: Request, env: Env): Promise<Response> {
     throw new HttpError(403, "Token de inicialização inválido.", "invalid_bootstrap_token");
   }
 
-  const existing = await env.DB.prepare("SELECT COUNT(*) AS total FROM users").first<{ total: number }>();
+  const existing = await env.DB.prepare("SELECT EXISTS(SELECT 1 FROM users) OR EXISTS(SELECT 1 FROM shield_bootstrap_state) AS total").first<{ total: number }>();
   if (Number(existing?.total ?? 0) > 0) {
     throw new HttpError(409, "A plataforma já possui um usuário administrador.", "already_bootstrapped");
   }
@@ -103,17 +106,19 @@ async function bootstrap(request: Request, env: Env): Promise<Response> {
 
   const tenantId = crypto.randomUUID();
   const userId = crypto.randomUUID();
-  await env.DB.batch([
-    env.DB.prepare("INSERT INTO tenants (id, slug, name) VALUES (?, ?, ?)").bind(
+  const result = await env.DB.batch([
+    env.DB.prepare("INSERT INTO tenants (id, slug, name) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM users) AND NOT EXISTS (SELECT 1 FROM shield_bootstrap_state)").bind(
       tenantId,
       tenantSlug,
       tenantName,
     ),
     env.DB.prepare(
       `INSERT INTO users (id, tenant_id, name, email, password_hash, role, can_approve)
-       VALUES (?, ?, ?, ?, ?, 'tenant_admin', 1)`,
-    ).bind(userId, tenantId, name, email, await hashPassword(password)),
+       SELECT ?, ?, ?, ?, ?, 'tenant_admin', 1 WHERE EXISTS (SELECT 1 FROM tenants WHERE id = ?)`,
+    ).bind(userId, tenantId, name, email, await hashPassword(password), tenantId),
+    env.DB.prepare("INSERT INTO shield_bootstrap_state(singleton) SELECT 1 WHERE EXISTS (SELECT 1 FROM users WHERE id=?)").bind(userId),
   ]);
+  if (!result[1].meta.changes) throw new HttpError(409, "A plataforma já foi inicializada.", "already_bootstrapped");
   await audit(env, null, tenantId, "platform.bootstrapped", "tenant", tenantId);
   return json({ tenantId, userId }, 201, corsHeaders(request, env));
 }
@@ -122,6 +127,7 @@ async function login(request: Request, env: Env): Promise<Response> {
   const body = await readJson<{ email?: string; password?: string; tenantSlug?: string }>(request);
   const email = normalizeEmail(body.email ?? "");
   const tenantSlug = (body.tenantSlug ?? "observa").trim();
+  await enforceRequestRate(request, env, "login_account_ip", 12, [tenantSlug, email]);
   const row = await env.DB.prepare(
     `SELECT u.id, u.password_hash, u.status, u.tenant_id
      FROM users u JOIN tenants t ON t.id = u.tenant_id
@@ -241,7 +247,7 @@ async function configureDirectSource(request: Request, env: Env, user: AuthUser,
   if(!url || !['active','paused','error'].includes(body.status??'active')) throw new HttpError(400,'Endereço ou situação inválidos.');
   await env.DB.prepare("UPDATE sources SET type='news_portal',provider='direct',base_url=?,config_json=?,status=?,last_error=CASE WHEN ?='error' THEN last_error ELSE NULL END WHERE id=? AND tenant_id=?")
     .bind(url,JSON.stringify(body.config??{}),body.status??'active',body.status??'active',sourceId,user.tenantId).run();
-  await audit(env,user,user.tenantId,'source.direct_configured','source',sourceId,{baseUrl:url,status:body.status??'active'});
+  await audit(env,user,user.tenantId,'source.direct_configured','source',sourceId,{status:body.status??'active'});
   return json({id:sourceId,status:body.status??'active'},200,corsHeaders(request,env));
 }
 
@@ -448,11 +454,13 @@ async function runDraft(request: Request, env: Env, user: AuthUser): Promise<Res
   if (typeof body.mentionId !== "string" || !["instagram_comment", "press_note", "release"].includes(body.format ?? "")) {
     throw new HttpError(400, "Informe o conteúdo e o formato da resposta.", "invalid_draft_request");
   }
-  const mention = await env.DB.prepare("SELECT content FROM mentions WHERE id = ? AND tenant_id = ?")
-    .bind(body.mentionId, user.tenantId).first<{ content: string }>();
+  const mention = await env.DB.prepare("SELECT content, tenant_id FROM mentions WHERE id = ? AND tenant_id = ?")
+    .bind(body.mentionId, user.tenantId).first<{ content: string; tenant_id: string }>();
   if (!mention) throw new HttpError(404, "Menção não encontrada.", "mention_not_found");
   const started = Date.now();
+  assertTenant(user, mention.tenant_id);
   const context = await operationalContext(env, user.tenantId, body.mentionId);
+  const evidence = context.map(item => ({ id: String(item.id), tenantId: user.tenantId, text: String(item.public_message), status: "verified" as const }));
   const result = await draftResponse(await resolveAIEnv(env, user.tenantId), await createSafetyIdentifier(user.tenantId, user.id), {
     mention: mention.content,
     format: body.format!,
@@ -461,6 +469,17 @@ async function runDraft(request: Request, env: Env, user: AuthUser): Promise<Res
     knowledge: [],
   });
   const runId = crypto.randomUUID();
+  const output = result.data;
+  const lists = [output?.confirmedFacts, output?.unconfirmedPoints, output?.warnings, output?.sourcesUsed];
+  if (typeof output?.response !== "string" || !output.response.trim() || output.response.length > 20_000 ||
+      lists.some(values => !Array.isArray(values) || values.length > 20 || values.some(value => typeof value !== "string" || value.length > 4000))) {
+    throw new ShieldError(422, "invalid_ai_output");
+  }
+  const references = output.sourcesUsed;
+  if (references.length === 0 && output.confirmedFacts.length > 0) {
+    throw new ShieldError(422, "invalid_references");
+  }
+  if (references.length) validateEvidenceReferences(user, references, evidence);
   const draftId = crypto.randomUUID();
   await env.DB.batch([env.DB.prepare(
     `INSERT INTO ai_runs
@@ -572,11 +591,15 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (typeof body.content !== "string" || !body.content.trim() || body.content.length > 20_000) {
       throw new HttpError(400, "Revise um texto entre 1 e 20.000 caracteres.", "invalid_draft_content");
     }
-    const draft = await env.DB.prepare("SELECT id FROM mention_response_drafts WHERE id = ? AND tenant_id = ?")
-      .bind(approveDraftMatch[1], user.tenantId).first();
+    const draft = await env.DB.prepare("SELECT content, status FROM mention_response_drafts WHERE id = ? AND tenant_id = ?")
+      .bind(approveDraftMatch[1], user.tenantId).first<{ content: string; status: string }>();
     if (!draft) throw new HttpError(404, "Rascunho não encontrado.", "draft_not_found");
+    if (!user.canApprove) throw new ShieldError(403, "approval_required");
     const approved = await env.DB.prepare(`UPDATE mention_response_drafts SET content = ?, status = 'approved', approved_by = ?, approved_at = CURRENT_TIMESTAMP
-      WHERE id = ? AND tenant_id = ? AND ${draftContextValidSQL('mention_response_drafts')}`).bind(body.content.trim(), user.id, approveDraftMatch[1], user.tenantId).run();
+      WHERE id = ? AND tenant_id = ? AND content = ? AND status = ? AND status = 'draft'
+        AND EXISTS (SELECT 1 FROM users WHERE id = ? AND tenant_id = mention_response_drafts.tenant_id
+          AND status = 'active' AND can_approve = 1 AND role IN ('platform_admin','tenant_admin','operator'))
+        AND ${draftContextValidSQL('mention_response_drafts')}`).bind(body.content.trim(), user.id, approveDraftMatch[1], user.tenantId, draft.content, draft.status, user.id).run();
     if (!approved.meta.changes) throw new HttpError(409, 'O contexto operacional mudou ou venceu. Gere uma nova sugestão antes de aprovar.');
     await audit(env, user, user.tenantId, "draft.approved", "draft", approveDraftMatch[1], {});
     return json({ status: "approved", content: body.content.trim() }, 200, corsHeaders(request, env));
@@ -695,13 +718,17 @@ async function scheduleCollections(env: Env, collect = true): Promise<void> {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    try {
-      return await route(request, env);
-    } catch (error) {
-      return handleError(error, request, env);
-    }
+    return shieldFetch(request, env, route, handleError);
   },
   async scheduled(_controller: ScheduledController, env: Env, context: ExecutionContext): Promise<void> {
+    if (_controller.cron === "17 * * * *") {
+      if (env.SHIELD_CLOUDFLARE_INGRESS !== "true") return;
+      context.waitUntil(cleanupRateWindows(env).catch(() => {
+        console.error("shield.cleanup_failed");
+        throw new Error("Falha ao limpar contadores expirados.");
+      }));
+      return;
+    }
     context.waitUntil(scheduleCollections(env, _controller.cron !== "*/5 * * * *"));
     if (env.SENTINEL_ENABLED === "true" && _controller.cron === SENTINEL_CRON) {
       context.waitUntil(scanSentinel(env));

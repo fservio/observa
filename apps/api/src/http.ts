@@ -1,3 +1,5 @@
+import { readBoundedJson, apiPath } from "./shield/perimeter";
+import { validateBody } from "./shield/schemas";
 import type { Env } from "./types";
 
 export class HttpError extends Error {
@@ -35,16 +37,11 @@ export function json(
 }
 
 export async function readJson<T>(request: Request): Promise<T> {
-  const contentType = request.headers.get("content-type") ?? "";
-  if (!contentType.includes("application/json")) {
-    throw new HttpError(415, "Envie o corpo como JSON.", "invalid_content_type");
-  }
-
-  try {
-    return (await request.json()) as T;
-  } catch {
-    throw new HttpError(400, "O JSON enviado é inválido.", "invalid_json");
-  }
+  const path = apiPath(request);
+  const maxBytes = path === "/api/auth/login" || path === "/api/auth/bootstrap" ? 8192 : 262144;
+  const body = await readBoundedJson<Record<string, unknown>>(request, maxBytes);
+  validateBody(path, request.method, body);
+  return body as T;
 }
 
 export function handleError(error: unknown, request: Request, env: Env): Response {
@@ -53,7 +50,6 @@ export function handleError(error: unknown, request: Request, env: Env): Respons
     return json({ error: error.code, message: error.message }, error.status, headers);
   }
 
-  console.error(error);
   return json(
     { error: "internal_error", message: "Não foi possível concluir a solicitação." },
     500,

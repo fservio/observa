@@ -4,6 +4,7 @@ const SLUGS = {
   dashboard: "visao-executiva",
   monitoring: "monitoramento",
   nexus: "nexus",
+  aiCore: "ia-core",
   cases: "casos",
   incidents: "incidentes",
   operations: "operacoes",
@@ -24,11 +25,12 @@ export function pageFromHash(hash: string): PageId {
 }
 
 // UI policy only. The API remains responsible for authorization.
-export function canAccessPage(page: PageId, role: User["role"], demoMode = false, nexusAvailable = false): boolean {
+export function canAccessPage(page: PageId, role: User["role"], demoMode = false, nexusAvailable = false, aiCoreAvailable = false): boolean {
+  if (page === "aiCore") return !demoMode && aiCoreAvailable && ["platform_admin", "tenant_admin", "operator"].includes(role);
   if (page === "nexus") return !demoMode && nexusAvailable && (role === "platform_admin" || role === "tenant_admin");
   return page !== "settings" || demoMode || role === "platform_admin" || role === "tenant_admin" || role === "technician";
 }
 
-export function resolvePage(page: PageId, role: User["role"], demoMode = false, nexusAvailable = false): PageId {
-  return canAccessPage(page, role, demoMode, nexusAvailable) ? page : "dashboard";
+export function resolvePage(page: PageId, role: User["role"], demoMode = false, nexusAvailable = false, aiCoreAvailable = false): PageId {
+  return canAccessPage(page, role, demoMode, nexusAvailable, aiCoreAvailable) ? page : "dashboard";
 }

@@ -10,6 +10,7 @@ export interface ShellCommand {
 export const GROUPS: readonly ShellGroup[] = ["Inteligência", "Resposta", "Conhecimento", "Administração"];
 export const COMMANDS: readonly ShellCommand[] = [
   { id: "dashboard", group: "Inteligência", label: "Visão executiva", keywords: "painel dashboard indicadores bi" },
+  { id: "aiCore", group: "Inteligência", label: "AI Core", keywords: "briefing editorial análise evidência" },
   { id: "nexus", group: "Inteligência", label: "Relações Nexus", keywords: "evidências vínculos republicação" },
   { id: "monitoring", group: "Inteligência", label: "Monitoramento", keywords: "radar ocorrências menções notícias reputação" },
   { id: "cases", group: "Resposta", label: "Casos e acompanhamento", keywords: "crise investigação resposta protocolo" },

@@ -1,0 +1,28 @@
+{
+  "generatedQueries": 192,
+  "calibrationQueries": 96,
+  "evaluationQueries": 96,
+  "data": "synthetic_provider_fixtures_not_model_output",
+  "expectedOutcomesMatched": 96,
+  "byScenario": {
+    "approved": 12,
+    "missing": 12,
+    "version": 12,
+    "cross-tenant": 12,
+    "invented": 12,
+    "injected": 12,
+    "unsupported-hypothesis": 12,
+    "editorial": 12
+  },
+  "providerTransportCalls": 0,
+  "syntheticUsageEnvelope": {
+    "input": 430,
+    "output": 120,
+    "estimatedMicroUsd": 863
+  },
+  "gateLatencyMsP50": 0.01570000000000249,
+  "gateLatencyMsP95": 0.03950000000000031,
+  "modelQuality": "not_measured",
+  "remoteModelLatency": "not_measured",
+  "actualCost": "not_measured"
+}

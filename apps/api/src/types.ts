@@ -16,6 +16,7 @@ export interface Env {
   SHIELD_BOOTSTRAP_ENABLED?: string;
   SENTINEL_ENABLED?: string;
   NEXUS_ENABLED?: string;
+  AI_CORE_ENABLED?: string;
   SENTINEL_RECORDED_PRESSURE_ENABLED?: string;
   WEB_ORIGIN: string;
   OPENAI_MODEL: string;

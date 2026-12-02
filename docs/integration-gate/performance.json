@@ -1,0 +1,100 @@
+{
+  "bundle": {
+    "baseline": {
+      "commit": "967d76dd554a402f3a466a5a667bf084ad462b84",
+      "webFiles": 31,
+      "webBytes": 1383621.0,
+      "workerBytes": 464267,
+      "workerGzipBytes": 121589
+    },
+    "candidate": {
+      "commit": "3cfba868dde7e820c53c4749e0cdb0dacf2011ac",
+      "webFiles": 31,
+      "webBytes": 1383735.0,
+      "workerBytes": 466284,
+      "workerGzipBytes": 121834
+    }
+  },
+  "d1CandidateAllLocalSpans": {
+    "columns": [
+      "name",
+      "n",
+      "avg_ms"
+    ],
+    "rows": [
+      [
+        "d1_all",
+        916,
+        25.23
+      ],
+      [
+        "d1_batch",
+        90,
+        6.1
+      ],
+      [
+        "d1_first",
+        854,
+        11.24
+      ],
+      [
+        "d1_run",
+        54,
+        5.13
+      ]
+    ]
+  },
+  "workerdUnmatchedRunsCumulative": [
+    {
+      "port": "8793",
+      "cpuSec": 2.031,
+      "rssBytes": 39747584,
+      "peakBytes": 58167296
+    },
+    {
+      "port": "8793",
+      "cpuSec": 8.422,
+      "rssBytes": 106115072,
+      "peakBytes": 112111616
+    },
+    {
+      "port": "8794",
+      "cpuSec": 3.938,
+      "rssBytes": 66752512,
+      "peakBytes": 66752512
+    },
+    {
+      "port": "8794",
+      "cpuSec": 15.094,
+      "rssBytes": 150245376,
+      "peakBytes": 150245376
+    }
+  ],
+  "localMapFeatureCount": 224,
+  "defaultFlags": {
+    "wrangler.jsonc": {
+      "collection": "false",
+      "sentinel": "false",
+      "nexus": "false",
+      "aiCore": "false",
+      "bootstrap": "false",
+      "recordedPressure": "false"
+    },
+    "wrangler.production.jsonc": {
+      "collection": "false",
+      "sentinel": "false",
+      "nexus": "false",
+      "aiCore": "false",
+      "bootstrap": "false",
+      "recordedPressure": "false"
+    },
+    "wrangler.sentinel.staging.jsonc": {
+      "collection": "false",
+      "sentinel": "false",
+      "nexus": "false",
+      "aiCore": "false",
+      "bootstrap": "false",
+      "recordedPressure": "false"
+    }
+  }
+}

@@ -193,9 +193,11 @@ export async function listMentions(env: Env, tenantId: string, limitValue: strin
             c.mention_count AS case_mention_count, c.unique_author_count, c.source_count,
             c.velocity_6h, c.baseline_ratio
      FROM mentions m
-     LEFT JOIN sources s ON s.id = m.source_id
-     LEFT JOIN case_mentions cm ON cm.mention_id = m.id
-     LEFT JOIN cases c ON c.id = cm.case_id
+     LEFT JOIN sources s ON s.id = m.source_id AND s.tenant_id = m.tenant_id
+     LEFT JOIN cases c ON c.tenant_id = m.tenant_id AND c.id = (
+       SELECT cm.case_id FROM case_mentions cm JOIN cases own ON own.id = cm.case_id AND own.tenant_id = m.tenant_id
+       WHERE cm.mention_id = m.id ORDER BY cm.created_at DESC, cm.case_id LIMIT 1
+     )
      WHERE m.tenant_id = ? AND m.status <> 'dismissed' ORDER BY m.captured_at DESC LIMIT ?`,
   )
     .bind(tenantId, limit)

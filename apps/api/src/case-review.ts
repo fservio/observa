@@ -39,12 +39,12 @@ async function snapshot(env: Env, tenant: string, id: string) {
 const gate = 'EXISTS (SELECT 1 FROM case_events WHERE id = ?)';
 function refresh(env: Env, tenant: string, id: string, eventId: string) {
   return env.DB.prepare(`UPDATE cases SET grouping_mode = 'manual', version = version + 1, updated_at = CURRENT_TIMESTAMP,
-    mention_count = (SELECT COUNT(*) FROM case_mentions WHERE case_id = cases.id),
-    severity = COALESCE((SELECT MIN(m.severity) FROM mentions m JOIN case_mentions cm ON cm.mention_id = m.id WHERE cm.case_id = cases.id), severity),
-    confidence = (SELECT AVG(m.confidence) FROM mentions m JOIN case_mentions cm ON cm.mention_id = m.id WHERE cm.case_id = cases.id),
-    unique_author_count = (SELECT COUNT(DISTINCT m.channel || ':' || lower(NULLIF(trim(m.author_handle), ''))) FROM mentions m JOIN case_mentions cm ON cm.mention_id = m.id WHERE cm.case_id = cases.id),
-    source_count = (SELECT COUNT(DISTINCT m.source_id) FROM mentions m JOIN case_mentions cm ON cm.mention_id = m.id WHERE cm.case_id = cases.id),
-    last_mention_at = (SELECT MAX(datetime(m.captured_at)) FROM mentions m JOIN case_mentions cm ON cm.mention_id = m.id WHERE cm.case_id = cases.id),
+    mention_count = (SELECT COUNT(*) FROM case_mentions cm JOIN mentions m ON m.id = cm.mention_id WHERE cm.case_id = cases.id AND m.tenant_id = cases.tenant_id),
+    severity = COALESCE((SELECT MIN(m.severity) FROM mentions m JOIN case_mentions cm ON cm.mention_id = m.id WHERE cm.case_id = cases.id AND m.tenant_id = cases.tenant_id), severity),
+    confidence = (SELECT AVG(m.confidence) FROM mentions m JOIN case_mentions cm ON cm.mention_id = m.id WHERE cm.case_id = cases.id AND m.tenant_id = cases.tenant_id),
+    unique_author_count = (SELECT COUNT(DISTINCT m.channel || ':' || lower(NULLIF(trim(m.author_handle), ''))) FROM mentions m JOIN case_mentions cm ON cm.mention_id = m.id WHERE cm.case_id = cases.id AND m.tenant_id = cases.tenant_id),
+    source_count = (SELECT COUNT(DISTINCT m.source_id) FROM mentions m JOIN case_mentions cm ON cm.mention_id = m.id WHERE cm.case_id = cases.id AND m.tenant_id = cases.tenant_id),
+    last_mention_at = (SELECT MAX(datetime(m.captured_at)) FROM mentions m JOIN case_mentions cm ON cm.mention_id = m.id WHERE cm.case_id = cases.id AND m.tenant_id = cases.tenant_id),
     pressure_level = 'normal', pressure_score = 0, velocity_6h = 0, baseline_ratio = 0
     WHERE id = ? AND tenant_id = ? AND ${gate}`).bind(id, tenant, eventId);
 }
@@ -72,7 +72,7 @@ export async function reviewCase(env: Env, user: AuthUser, id: string, input: In
     env.DB.prepare(`INSERT INTO case_events (id, tenant_id, case_id, actor_id, event_type, note, before_json, after_json)
       SELECT ?, tenant_id, id, ?, 'classification_reviewed', ?, ?, ? FROM cases
       WHERE id = ? AND tenant_id = ? AND version = ? AND ${idle}
-      AND (SELECT COUNT(*) FROM case_mentions WHERE case_id = cases.id) = ?`)
+      AND (SELECT COUNT(*) FROM case_mentions cm JOIN mentions m ON m.id = cm.mention_id WHERE cm.case_id = cases.id AND m.tenant_id = cases.tenant_id) = ?`)
       .bind(eventId, user.id, (input.note as string).trim(), JSON.stringify({ case: previous, mentions }),
         JSON.stringify({ categoryCode: input.categoryCode, municipalityCode: input.municipalityCode, severity: severity.code, affectedMentions: mentions.length }), id, user.tenantId, previous.version, mentions.length),
     env.DB.prepare(`UPDATE mentions SET category = ?, category_code = ?, municipality = ?, municipality_code = ?, municipality_key = ?, territory = ?, severity = ?,
@@ -104,9 +104,9 @@ export async function mergeCases(env: Env, user: AuthUser, id: string, input: In
   await env.DB.batch([
     env.DB.prepare(`INSERT INTO case_events (id, tenant_id, case_id, actor_id, event_type, note, before_json, after_json)
       SELECT ?, tenant_id, id, ?, 'merged_out', ?, ?, ? FROM cases WHERE id = ? AND tenant_id = ? AND version = ? AND ${idle}
-      AND (SELECT COUNT(*) FROM case_mentions WHERE case_id = cases.id) = ?
+      AND (SELECT COUNT(*) FROM case_mentions cm JOIN mentions m ON m.id = cm.mention_id WHERE cm.case_id = cases.id AND m.tenant_id = cases.tenant_id) = ?
       AND EXISTS (SELECT 1 FROM cases WHERE id = ? AND tenant_id = ? AND version = ? AND ${idle}
-        AND (SELECT COUNT(*) FROM case_mentions WHERE case_id = cases.id) = ?)`)
+        AND (SELECT COUNT(*) FROM case_mentions cm JOIN mentions m ON m.id = cm.mention_id WHERE cm.case_id = cases.id AND m.tenant_id = cases.tenant_id) = ?)`)
       .bind(eventId, user.id, (input.note as string).trim(), JSON.stringify({ source, target, mentionIds: members.map((m) => m.id) }),
         JSON.stringify({ mergedInto: target.id }), id, user.tenantId, source.version, members.length, target.id, user.tenantId, target.version, targetMembers.length),
     env.DB.prepare(`INSERT INTO case_events (id, tenant_id, case_id, actor_id, event_type, note, before_json, after_json)
@@ -137,7 +137,7 @@ export async function splitCase(env: Env, user: AuthUser, id: string, input: Inp
   await env.DB.batch([
     env.DB.prepare(`INSERT INTO case_events (id, tenant_id, case_id, actor_id, event_type, note, before_json, after_json)
       SELECT ?, tenant_id, id, ?, 'split_out', ?, ?, ? FROM cases WHERE id = ? AND tenant_id = ? AND version = ? AND ${idle}
-      AND (SELECT COUNT(*) FROM case_mentions WHERE case_id = cases.id) = ?`)
+      AND (SELECT COUNT(*) FROM case_mentions cm JOIN mentions m ON m.id = cm.mention_id WHERE cm.case_id = cases.id AND m.tenant_id = cases.tenant_id) = ?`)
       .bind(eventId, user.id, (input.note as string).trim(), JSON.stringify({ source, mentionIds: ids }), JSON.stringify({ newCaseId: newId }), id, user.tenantId, source.version, members.length),
     env.DB.prepare(`INSERT INTO cases (id, tenant_id, title, summary, category, category_code, severity, municipality, municipality_code,
       municipality_key, territory, status, assigned_to, sla_due_at, classification_policy_version, grouping_mode)

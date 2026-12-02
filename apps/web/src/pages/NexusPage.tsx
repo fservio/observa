@@ -110,6 +110,14 @@ export function NexusPage({ user }: { user: User }) {
           {result.omittedEdges ? `${result.omittedEdges} relações além do limite de exibição.` : ""}
         </p>}
       </section>
+      {result.semanticReview && <section className="panel nexus-panel">
+        <h2>Sugestões por similaridade textual</h2>
+        <p>Candidatos do mesmo município e tema em até 48 horas. Cada par exige revisão.</p>
+        {!result.semanticReview.complete && <p>Amostra parcial.</p>}
+        {result.semanticReview.suggestions.length ? <ul>{result.semanticReview.suggestions.map(pair=>
+          <li key={pair.from+"-"+pair.to}>{result.mentions.find(item=>item.id===pair.from)?.title ?? "Menção selecionada"} ⇄ {result.mentions.find(item=>item.id===pair.to)?.title ?? "Menção selecionada"}</li>)}</ul>
+          : <p>Nenhum par no recorte disponível.</p>}
+      </section>}
       {!result.edges.length && <EmptyState title="Nenhuma relação na amostra" description="As menções analisadas ficaram abaixo dos critérios de associação." />}
       {result.edges.slice(0, shown).map(edge => {
         const first = byId.get(edge.from), second = byId.get(edge.to);

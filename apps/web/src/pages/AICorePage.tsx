@@ -42,6 +42,7 @@ export function AICorePage({ user }: { user: User }) {
   const [mentionId, setMentionId] = useState("");
   const [query, setQuery] = useState("");
   const [includeMemory, setIncludeMemory] = useState(false);
+  const [useSemantic, setUseSemantic] = useState(false);
   const [result, setResult] = useState<{ mentionId: string; value: CoreResult } | null>(null);
   const [source, setSource] = useState<SourceEvidence | null>(null);
   const [failure, setFailure] = useState("");
@@ -81,7 +82,7 @@ export function AICorePage({ user }: { user: User }) {
     inspection.current?.abort();
     setBusy(true); setResult(null); setFailure(""); setSource(null); setSourceFailure(""); setSourcePending(false);
     try {
-      const value = await api.generatePilot({ task, mentionId, query, includeMemory: Boolean(config?.memoryEgress && includeMemory) }, user, controller.signal);
+      const value = await api.generatePilot({ task, mentionId, query, includeMemory: Boolean(config?.memoryEgress && includeMemory), useSemantic: Boolean(config?.semanticEgress && includeMemory && useSemantic) }, user, controller.signal);
       if (!controller.signal.aborted) setResult({ mentionId, value });
     } catch (error) {
       if (!controller.signal.aborted) setFailure(error instanceof Error ? error.message : "Falha na geração.");
@@ -120,6 +121,7 @@ export function AICorePage({ user }: { user: User }) {
       </select></label>
       <label>Tema da análise<input value={query} maxLength={250} required disabled={busy} onChange={event => setQuery(event.target.value)} /></label>
       {config.memoryEgress && <label className="ai-core-toggle"><input type="checkbox" checked={includeMemory} disabled={busy} onChange={event => setIncludeMemory(event.target.checked)} /> Consultar documentos institucionais autorizados para envio</label>}
+      {config.semanticEgress && includeMemory && <label className="ai-core-toggle"><input type="checkbox" checked={useSemantic} disabled={busy} onChange={event => setUseSemantic(event.target.checked)} /> Usar recuperação híbrida com consulta minimizada ao provedor</label>}
       <p className="workflow-help">O Observa usa o tema para localizar evidências. O modelo recebe somente os trechos autorizados.</p>
       <button className="primary-button" disabled={busy || saving || !mentionId || !query.trim()}>Gerar análise</button>
     </form>}

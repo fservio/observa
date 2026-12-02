@@ -1,0 +1,24 @@
+.semantic-panel,.semantic-results,.semantic-hit { display:grid; min-width:0; gap:var(--obs-space-3); }
+.semantic-panel { padding:var(--obs-space-5); }
+.semantic-panel :is(h2,h3,p,blockquote) { margin:0; }
+.semantic-panel h2 { font-size:1.24rem; }
+.semantic-panel h3 { font-size:1rem; }
+.semantic-header p,.semantic-hit p,.semantic-hit-title span,.semantic-inventory small { color:var(--obs-muted); font-size:.85rem; }
+.semantic-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr)); align-items:end; gap:var(--obs-space-3); }
+.semantic-form label { display:grid; gap:5px; min-width:0; font-weight:600; font-size:.85rem; }
+.semantic-form :is(input,select) { width:100%; min-width:0; min-height:40px; padding:8px;
+  border:1px solid var(--obs-control-border); border-radius:var(--obs-radius-sm); background:var(--obs-surface); color:var(--obs-text); font:inherit; }
+.semantic-coverage { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--obs-space-2);
+  padding:var(--obs-space-3); background:var(--obs-page); border:1px solid var(--obs-border); border-radius:var(--obs-radius-sm); font-size:.88rem; }
+.semantic-coverage div,.semantic-inventory li > span:first-child { display:grid; gap:4px; }
+.semantic-hit { border-block-start:1px solid var(--obs-border); padding-block:var(--obs-space-3); overflow-wrap:anywhere; }
+.semantic-hit-title { display:flex; justify-content:space-between; gap:6px 16px; flex-wrap:wrap; }
+.semantic-hit blockquote,.semantic-note { padding:var(--obs-space-2) var(--obs-space-3); border-inline-start:3px solid var(--obs-control-border); }
+.semantic-hit blockquote { white-space:pre-wrap; }
+.semantic-inventory { max-height:22rem; overflow:auto; padding-inline-start:0; }
+.semantic-inventory li { display:flex; align-items:center; flex-wrap:wrap; gap:12px; border-block-start:1px solid var(--obs-border); padding:8px; }
+.semantic-panel details summary { font-weight:650; cursor:pointer; }
+
+.semantic-panel {margin-block-end:var(--obs-space-4);}
+.semantic-hit a {justify-self:start;}
+@media (max-width:520px) {.semantic-form button {grid-column:1/-1;}}

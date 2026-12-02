@@ -46,6 +46,7 @@ export interface User {
   radarAvailable?: boolean;
   atlasAvailable?: boolean;
   memoryAvailable?: boolean;
+  semanticAvailable?: boolean;
   id: string;
   tenantId: string;
   tenantName: string;

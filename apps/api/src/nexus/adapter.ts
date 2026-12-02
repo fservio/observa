@@ -1,3 +1,4 @@
+import { nexusSuggestions } from "../semantic/relations";
 import { canonicalUrl, correlate, evidenceSummary, parseTime, type Signal } from "./engine";
 
 interface Statement {
@@ -63,7 +64,7 @@ function safeEvidenceUrl(value: string | null) {
   return value && canonicalUrl(value) ? value : null;
 }
 
-export async function inspectMentions(db: Database, tenantId: string, since: string, until: string) {
+export async function inspectMentions(db: Database, tenantId: string, since: string, until: string, semantic = false) {
   const start = parseTime(since), end = parseTime(until);
   if (!tenantId || !Number.isFinite(start) || !Number.isFinite(end) || start >= end || end - start > 7 * 86_400_000) {
     throw new Error("invalid scope");
@@ -84,10 +85,12 @@ export async function inspectMentions(db: Database, tenantId: string, since: str
     url: row.canonical_url,
   }));
   const result = correlate(tenantId, signals, { maxHours: limits.maxHours, maxSignals: limits.signals, maxEdges: limits.edges });
-  const used = new Set(result.edges.flatMap(edge => [edge.from, edge.to]));
+  const semanticReview=semantic?nexusSuggestions(tenantId,signals):null;
+  const used = new Set([...result.edges,...(semanticReview?.suggestions??[])].flatMap(edge => [edge.from, edge.to]));
   const textTruncated = rows.filter(row => row.text_cut).length;
   return {
     ...result,
+    ...(semanticReview?{semanticReview:{...semanticReview,complete:semanticReview.complete && !scanTruncated && !sampleTruncated}}:{}),
     complete: result.complete && !scanTruncated && !sampleTruncated && !textTruncated,
     scanTruncated, sampleTruncated, textTruncated, window, limits,
     evidence: evidenceSummary(tenantId, signals),

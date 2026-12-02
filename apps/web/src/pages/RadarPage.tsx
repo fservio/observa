@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Radar as RadarIcon } from "lucide-react";
-import { api } from "../api";
+import { api,request } from "../api";
 import { EmptyState, ErrorState, LoadingState, MetricCard, PageHeader } from "../design-system";
 import type { RadarOverview, RadarTopic } from "../radar-types";
 import "./radar.css";
@@ -17,7 +17,7 @@ function date(value: number | string | null | undefined) {
 }
 const usd = (value: number) => new Intl.NumberFormat("pt-BR",{style:"currency",currency:"USD",maximumFractionDigits:6}).format(value/1_000_000);
 
-export function RadarPage() {
+export function RadarPage({contextualPreparation=false}:{contextualPreparation?:boolean}) {
   const [info,setInfo]=useState<RadarOverview|null>(null);
   const [city,setCity]=useState("");
   const [sourceId,setSourceId]=useState("");
@@ -42,7 +42,7 @@ export function RadarPage() {
   }
   function submitQueries(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void act(async () => {const result=await api.radarQueries(city,[topic],false);setQueries(result.queries ?? []);});
+    void act(async()=>{const result=await api.radarQueries(city,[topic],false);setQueries(result.queries??[]);});
   }
   function discover() {
     void act(async () => {
@@ -88,6 +88,11 @@ export function RadarPage() {
       </section>
       {info.canReview && <section className="panel radar-panel">
         <h2>Consultas contextuais</h2><p>As expressões combinam o município selecionado e termos públicos do catálogo de saneamento.</p>
+        {contextualPreparation && <button className="secondary-button" disabled={!canSearch} onClick={()=>void act(async()=>{
+          const plan=await request<{queries:string[]}>("/api/semantic/radar-context?municipalityCode="+encodeURIComponent(city)+"&topic="+encodeURIComponent(topic));
+          setQueries(plan.queries);
+          setNotice("Plano contextual do Atlas preparado para revisão.");
+        })}>Preparar com Atlas</button>}
         <form className="radar-actions" onSubmit={submitQueries}>
           <label>Tema<select value={topic} onChange={event=>{setTopic(event.target.value as RadarTopic);setQueries([]);}}>
             {Object.entries(topicLabels).map(([value,label])=><option value={value} key={value}>{label}</option>)}

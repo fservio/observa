@@ -2,6 +2,8 @@ import { resolveAIEnv } from "../ai-settings";
 import { requireRole, requireUser } from "../auth";
 import { corsHeaders, HttpError, json, readJson } from "../http";
 import { enforceRequestRate } from "../shield/worker";
+import { semanticCore } from "../semantic/service";
+import { policy as semanticPolicy } from "../semantic/config";
 import { memoryEgress } from "../memory/routes";
 import { context, readMemoryEvidence } from "../memory/documents";
 import { coreRetrieval } from "../memory/repository";
@@ -27,7 +29,7 @@ const errors: Record<string, [number, string]> = {
 };
 
 type Audit = (action: string, id: string, meta: Record<string, unknown>) => Promise<void>;
-type GenerationInput = { task?: Task; query?: string; mentionId?: string; nonce?: string; expectedUser?: string; expectedTenant?: string; includeMemory?: boolean };
+type GenerationInput = { task?: Task; query?: string; mentionId?: string; nonce?: string; expectedUser?: string; expectedTenant?: string; includeMemory?: boolean; useSemantic?: boolean };
 
 async function mentionAvailable(env: Env, user: AuthUser, id: string) {
   return env.DB.prepare("SELECT 1 FROM mentions WHERE id=? AND tenant_id=? AND status<>'dismissed'").bind(id,user.tenantId).first();
@@ -40,7 +42,7 @@ export async function aiCoreRoute(request: Request, env: Env, user: AuthUser, pa
   const { method } = request;
   const headers = corsHeaders(request, env);
   if (path === "/api/ai-core/settings" && method === "GET") {
-    return json({ settings: await readPilotSettings(env, user.tenantId), models: MODELS, canManage: user.role === "platform_admin", memoryEgress: memoryEgress(env) }, 200, headers);
+    return json({ settings: await readPilotSettings(env, user.tenantId), models: MODELS, canManage: user.role === "platform_admin", memoryEgress: memoryEgress(env), semanticEgress: memoryEgress(env) && (await semanticPolicy(env,user)).queryAllowed }, 200, headers);
   }
   if (path === "/api/ai-core/settings" && method === "PUT") {
     requireRole(user, ["platform_admin"]);
@@ -95,12 +97,23 @@ export async function aiCoreRoute(request: Request, env: Env, user: AuthUser, pa
     throw new HttpError(403, "Uso de referências institucionais indisponível.", "memory_egress_denied");
   }
   const operational = new OperationalRetrieval(env,user,mentionId);
-  const memory = coreRetrieval(env.DB,context(user));
+  if (input.useSemantic===true && (!include || !(await semanticPolicy(env,user)).queryAllowed))
+    throw new HttpError(403,"Busca híbrida indisponível para esta análise.","semantic_egress_denied");
+  const memory = input.useSemantic===true
+    ? semanticCore(env,user,nonce,async()=>{
+        const active=await requireUser(request,env);
+        if (active.id!==user.id || active.tenantId!==user.tenantId || !pilotAvailable(env,active) ||
+            !await mentionAvailable(env,active,mentionId)) throw new HttpError(409,"A sessão ou a menção mudou.");
+        return active;
+      })
+    : coreRetrieval(env.DB,context(user));
   async function validateSnapshot(sources: readonly Pick<Evidence,"id"|"kind"|"version">[]) {
     const active = await requireUser(request,env);
     if (active.id !== user.id || active.tenantId !== user.tenantId || !pilotAvailable(env,active) ||
         !(await readPilotSettings(env,user.tenantId)).enabled)
       throw new HttpError(409,"A sessão mudou durante a análise.","ai_core_stale_snapshot");
+    if (input.useSemantic===true && !(await semanticPolicy(env,active)).queryAllowed)
+      throw new HttpError(409,"A autorização de busca híbrida mudou.","semantic_egress_denied");
     const current = await evidenceForMention(env,active,mentionId!);
     for (const source of sources) {
       const allowed = source.kind === "institutional_reference"
@@ -126,12 +139,14 @@ export async function aiCoreRoute(request: Request, env: Env, user: AuthUser, pa
         } catch (error) {
           if (error instanceof Error && error.message === "candidate_limit_refine_query")
             throw new HttpError(422,"Refine o tema. O limite de candidatos do Memory foi excedido.","memory_query_too_broad");
+          if (error instanceof Error && error.message === "incomplete_retrieval")
+            throw new HttpError(422,"A cobertura vetorial incompleta impediu a geração.","semantic_incomplete");
           throw error;
         }
       }
     } : operational, id: () => requestId,
     beforeGenerate: include ? validateSnapshot : undefined,
-    // Free-form topics are used solely for local retrieval.
+    // The generation prompt receives a fixed question, including after optional embedding retrieval.
     providerQuestion: task === "briefing" ? "Elabore um briefing interno com esta fonte." : "Elabore um rascunho sujeito a revisão com esta fonte.",
   };
   try {

@@ -1,3 +1,4 @@
+import { flags as semanticFlags } from "../semantic/config";
 import { territorialCoverage } from "../radar/coverage";
 import { radarExecutionAllowed } from "../radar/gateway";
 import { requireRole } from "../auth";
@@ -30,7 +31,7 @@ export async function nexusRoute(request: Request, env: Env, user: AuthUser, pat
   await enforceRequestRate(request, env, "nexus_analysis", 6, [user.tenantId, user.id]);
   const now = Date.now();
   const end = new Date(now).toISOString();
-  const { municipalities, ...analysis } = await inspectMentions(env.DB, user.tenantId, new Date(now - days * DAY).toISOString(), end);
+  const { municipalities, ...analysis } = await inspectMentions(env.DB, user.tenantId, new Date(now - days * DAY).toISOString(), end, semanticFlags(env).available);
   const expected = env.RADAR_PREVIEW_ENABLED === "true" || radarExecutionAllowed(env)
     ? await territorialCoverage(env,user.tenantId,municipalities.map(city => ({ code:city.code,signals:city.sampledMentions })),now)
     : [];

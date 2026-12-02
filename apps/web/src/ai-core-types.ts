@@ -9,6 +9,7 @@ export interface PilotConfig {
   models: Array<{ id: string; inputUsdPerMillion: number; outputUsdPerMillion: number; maxOutput: number }>;
   canManage: boolean;
   memoryEgress?: boolean;
+  semanticEgress?: boolean;
 }
 type EvidenceKind = "approved_fact" | "public_report" | "institutional_reference";
 export interface SourceEvidence {

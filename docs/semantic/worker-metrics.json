@@ -1,0 +1,9 @@
+{
+  "lexicalSamples": 12,
+  "p50Ms": 32.36,
+  "p95Ms": 47.95,
+  "concurrentD1Reservations": 12,
+  "accepted": 1,
+  "externalCalls": 0,
+  "measuredExternalUsd": 0
+}

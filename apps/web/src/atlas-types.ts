@@ -1,0 +1,21 @@
+export type AtlasCount = {value:number; complete:boolean};
+export type AtlasSource = {label:string;url:string;revision:string;sha256:string;retrieved:string};
+export type AtlasWindow = {startMs:number;endMs:number};
+export type AtlasTerritory = {id:string;name:string};
+export type AtlasCity = {code:string;name:string;territoryId:string|null;aliases?:string[];
+  population:number|null; signals:AtlasCount|null; cases:AtlasCount|null; incidents:AtlasCount|null; radarStatus:string|null};
+export type AtlasMetric = "signals"|"cases"|"incidents";
+type RegionMetric = {observedSubtotal:number|null;total:number|null;expectedMunicipalities:number;reportedMunicipalities:number;completeMunicipalities:number};
+export type AtlasOverview = {window:AtlasWindow;generatedAt:number;sources:Record<string,AtlasSource>;territories:AtlasTerritory[];
+  municipalities:AtlasCity[];regions:({territoryId:string}&Record<AtlasMetric,RegionMetric>)[]};
+type Evidence = {sourceId:string;revision:string;observedAtMs:number};
+type List<T> = {items:T[];truncated:boolean} | null;
+export type AtlasDetail = Record<AtlasMetric,(AtlasCount&{evidence:Evidence})|null> & {
+  municipality:Pick<AtlasCity,"code"|"name">;territory:AtlasTerritory|null;window:AtlasWindow;generatedAt:number;operationalAvailable:boolean;
+  population:{value:number;year:number;evidence:Evidence}|null;
+  coverage:{expected:number;healthy:number;comparableThroughoutWindow:false;evidence:Evidence}|null;coverageStatus:string;
+  events:List<{kind:string;occurredAt:string;status:string}>;
+  sentinel:List<{kind:string;priority:number;openedAt:string;closed:number}>;
+  nexus:{count:number;complete:boolean;window:AtlasWindow;observedAt:number}|null;
+  memory:List<{title:string;version:number;validUntil:number|null}>;
+};

@@ -1,3 +1,4 @@
+import type { NexusAnalysis } from "./nexus-types";
 import type { SentinelFeed } from "./sentinel/types";
 import type { ReportData, ReportKind } from './reports';
 import { demoDashboard, demoMentions, demoMonitoringTerms, demoSources, demoUser } from "./demo-data";
@@ -42,6 +43,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   demoMode,
+  nexusAnalysis(user: Pick<User, "id" | "tenantId">, days: number, signal: AbortSignal) {
+    return request<NexusAnalysis>("/api/nexus/analysis", { method: "POST", signal, cache: "no-store",
+      body: JSON.stringify({ days, expectedUser: user.id, expectedTenant: user.tenantId }),
+    });
+  },
   sentinelInbox(user: Pick<User, "id" | "tenantId">, signal: AbortSignal) {
     const query = new URLSearchParams({ expectedTenant: user.tenantId, expectedUser: user.id });
     return request<SentinelFeed>(`/api/sentinel/inbox?${query}`, { signal, cache: "no-store" });

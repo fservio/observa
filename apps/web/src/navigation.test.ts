@@ -26,3 +26,11 @@ describe("navigation", () => {
     expect(resolvePage("settings", "operator", true)).toBe("settings");
   });
 });
+
+it("hides Nexus without the server capability and resolves case deep links", () => {
+  expect(pageFromHash("#/casos?case=example")).toBe("cases");
+  expect(resolvePage("nexus", "tenant_admin")).toBe("dashboard");
+  expect(resolvePage("nexus", "director", false, true)).toBe("dashboard");
+  expect(resolvePage("nexus", "tenant_admin", true, true)).toBe("dashboard");
+  expect(resolvePage("nexus", "tenant_admin", false, true)).toBe("nexus");
+});

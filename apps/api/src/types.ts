@@ -15,6 +15,7 @@ export interface Env {
   SHIELD_CLOUDFLARE_INGRESS?: string;
   SHIELD_BOOTSTRAP_ENABLED?: string;
   SENTINEL_ENABLED?: string;
+  NEXUS_ENABLED?: string;
   SENTINEL_RECORDED_PRESSURE_ENABLED?: string;
   WEB_ORIGIN: string;
   OPENAI_MODEL: string;

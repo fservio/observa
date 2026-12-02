@@ -7,7 +7,7 @@ import type { CaseDetail, OperationalCase, User } from "../types";
 const statuses: Record<string, string> = { open: 'Aberto', monitoring: 'Em acompanhamento', awaiting_information: 'Aguardando informações', responded: 'Respondido', resolved: 'Resolvido', dismissed: 'Descartado' };
 function date(value?: string) { return value ? new Date(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`).toLocaleString('pt-BR') : '—'; }
 
-export function CasesPage({ user }: { user: User }) {
+export function CasesPage({ user, initialCaseId }: { user: User; initialCaseId?: string }) {
   const canEdit = !api.demoMode && ['platform_admin', 'tenant_admin', 'operator'].includes(user.role);
   const [items, setItems] = useState<OperationalCase[]>([]);
   const [status, setStatus] = useState(''); const [search, setSearch] = useState(''); const [offset, setOffset] = useState(0);
@@ -35,6 +35,14 @@ export function CasesPage({ user }: { user: User }) {
     try { const value = await api.caseDetail(id); if (requestId === selection.current) { display(value); setNotice(''); } }
     catch (error) { if (requestId === selection.current) setNotice(error instanceof Error ? error.message : 'Falha ao abrir caso.'); }
   }
+  useEffect(() => {
+    if (!initialCaseId || !/^[A-Za-z0-9_-]{1,128}$/u.test(initialCaseId) || api.demoMode) return;
+    let active = true;
+    const requestId = ++selection.current;
+    api.caseDetail(initialCaseId).then(value => { if (active && selection.current === requestId) display(value); })
+      .catch(() => { if (active && selection.current === requestId) setNotice("Caso indisponível para esta sessão."); });
+    return () => { active = false; };
+  }, [initialCaseId]);
   async function save(event: React.FormEvent) {
     event.preventDefault(); if (!detail || !canEdit) return;
     const requestId = selection.current; setBusy(true); setNotice('');

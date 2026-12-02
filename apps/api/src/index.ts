@@ -1,3 +1,4 @@
+import { nexusAvailable, nexusRoute } from "./nexus/routes";
 import { cleanupRateWindows, enforceRequestRate, shieldFetch } from "./shield/worker";
 import { assertTenant, validateEvidenceReferences } from "./shield/governance";
 import { ShieldError } from "./shield/perimeter";
@@ -515,6 +516,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   const user = await requireUser(request, env);
   const sentinel = await sentinelRoute(request, env, user, path);
   if (sentinel) return sentinel;
+  const nexus = await nexusRoute(request, env, user, path);
+  if (nexus) return nexus;
   const offsetValue = Number(url.searchParams.get('offset') ?? 0);
   const offset = Number.isSafeInteger(offsetValue) && offsetValue >= 0 ? Math.min(offsetValue, 100000) : 0;
   if (path === '/api/incidents' && request.method === 'GET') return json(await listIncidents(env, user.tenantId, (url.searchParams.get('search') ?? '').slice(0, 200), url.searchParams.get('status') ?? '', url.searchParams.get('city') ?? '', offset), 200, corsHeaders(request, env));
@@ -629,7 +632,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     );
   }
   if (request.method === "GET" && path === "/api/auth/me") {
-    return json({ user }, 200, corsHeaders(request, env));
+    return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user) } }, 200, corsHeaders(request, env));
   }
   if (request.method === "GET" && path === "/api/reports") {
     return json(await generateReport(env,user.tenantId,url.searchParams.get('days'),url.searchParams.get('kind')),200,{...corsHeaders(request,env),'Cache-Control':'no-store'});

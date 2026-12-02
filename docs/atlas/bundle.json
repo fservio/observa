@@ -1,0 +1,15 @@
+{
+  "base": {
+    "initial": 83839,
+    "all": 432211,
+    "atlas": 0,
+    "sharedGeometry": 0
+  },
+  "atlas": {
+    "initial": 84147,
+    "all": 439454,
+    "atlas": 6511,
+    "sharedGeometry": 839
+  },
+  "mapBytes": 30320
+}

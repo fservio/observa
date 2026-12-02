@@ -1,0 +1,126 @@
+{
+  "checks": {
+    "roles": 5,
+    "tenants": 2,
+    "isolatedExports": true,
+    "sentinelEpisodes": 2,
+    "cronBatchMs": 107.72,
+    "providerCalls": 0
+  },
+  "baseline": {
+    "api": {
+      "/api/dashboard?days=30": {
+        "n": 15,
+        "p50Ms": 75,
+        "p95Ms": 92.31,
+        "bytes": 1458
+      },
+      "/api/mentions": {
+        "n": 15,
+        "p50Ms": 26.75,
+        "p95Ms": 45.32,
+        "bytes": 45798
+      },
+      "/api/reports?kind=critical": {
+        "n": 15,
+        "p50Ms": 36.85,
+        "p95Ms": 69.63,
+        "bytes": 1592
+      },
+      "/api/sentinel/inbox": {
+        "n": 15,
+        "p50Ms": 18.15,
+        "p95Ms": 32.47,
+        "bytes": 663
+      }
+    },
+    "ui": {
+      "n": 6,
+      "headingP50Ms": 1032.93,
+      "headingP95Ms": 1063.43,
+      "lcpP50Ms": 628,
+      "lcpP95Ms": 828
+    }
+  },
+  "candidate": {
+    "api": {
+      "/api/dashboard?days=30": {
+        "n": 15,
+        "p50Ms": 71.36,
+        "p95Ms": 85.3,
+        "bytes": 1458
+      },
+      "/api/mentions": {
+        "n": 15,
+        "p50Ms": 28.53,
+        "p95Ms": 45.75,
+        "bytes": 45798
+      },
+      "/api/reports?kind=critical": {
+        "n": 15,
+        "p50Ms": 39.39,
+        "p95Ms": 50.86,
+        "bytes": 1592
+      },
+      "/api/sentinel/inbox": {
+        "n": 15,
+        "p50Ms": 21.95,
+        "p95Ms": 31.88,
+        "bytes": 680
+      }
+    },
+    "ui": {
+      "n": 6,
+      "headingP50Ms": 1016.16,
+      "headingP95Ms": 1084.55,
+      "lcpP50Ms": 620,
+      "lcpP95Ms": 676
+    }
+  },
+  "interface": {
+    "views": [
+      {
+        "width": 320,
+        "pages": 12,
+        "overflow": []
+      },
+      {
+        "width": 390,
+        "pages": 12,
+        "overflow": []
+      },
+      {
+        "width": 768,
+        "pages": 12,
+        "overflow": []
+      },
+      {
+        "width": 1024,
+        "pages": 12,
+        "overflow": []
+      },
+      {
+        "width": 1440,
+        "pages": 12,
+        "overflow": []
+      }
+    ],
+    "zoom": {
+      "method": "chromium_css_200_percent",
+      "viewport": 1280,
+      "overflowPx": 0
+    },
+    "reportHeadingContrast": 14.45,
+    "reportAccessibilityTree": true,
+    "keyboard": true,
+    "routeHistory": true,
+    "exports": [
+      "PDF",
+      "CSV"
+    ],
+    "staleTabBlocked": true,
+    "mobileMenuKeyboard": true,
+    "logoutRevokedSession": true,
+    "passwordAccessibleNameIncludesToggle": true
+  }
+}

@@ -91,7 +91,7 @@ export function App() {
     monitoring: <MonitoringPage user={user} />,
     sources: <SourcesPage user={user} />,
     terms: <TermsPage user={user} />,
-    knowledge: <KnowledgePage />,
+    knowledge: <KnowledgePage key={user.tenantId + ":" + user.id} user={user} />,
     reports: <ReportsPage />,
     settings: <SettingsPage user={user} />,
     cases: <CasesPage key={hash} user={user} initialCaseId={new URLSearchParams(hash.split("?")[1]).get("case") ?? undefined} />,

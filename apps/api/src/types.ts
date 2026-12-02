@@ -16,6 +16,10 @@ export interface Env {
   SHIELD_BOOTSTRAP_ENABLED?: string;
   SENTINEL_ENABLED?: string;
   NEXUS_ENABLED?: string;
+  MEMORY_ENABLED?: string;
+  MEMORY_RELEASE_APPROVED?: string;
+  MEMORY_AI_EGRESS_ENABLED?: string;
+  MEMORY_PREVIEW_ENABLED?: string;
   RADAR_ENABLED?: string;
   RADAR_DISCOVERY_ENABLED?: string;
   RADAR_PREVIEW_ENABLED?: string;

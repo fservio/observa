@@ -8,14 +8,17 @@ export interface PilotConfig {
   settings: PilotSettings;
   models: Array<{ id: string; inputUsdPerMillion: number; outputUsdPerMillion: number; maxOutput: number }>;
   canManage: boolean;
+  memoryEgress?: boolean;
 }
-type EvidenceKind = "approved_fact" | "public_report";
+type EvidenceKind = "approved_fact" | "public_report" | "institutional_reference";
 export interface SourceEvidence {
   id: string;
   version: string;
   kind: EvidenceKind;
   text: string;
-  validUntil: string;
+  validUntil: string | null;
+  title?: string;
+  locator?: string;
 }
 export interface CoreResult {
   model: string;
@@ -25,7 +28,7 @@ export interface CoreResult {
   estimatedMicroUsd: number;
   requiresHumanReview: true;
   answer: {
-    claims: Array<{ kind: "reported" | "confirmed" | "hypothesis"; text: string; refs: Array<{ id: string; version: string; quote: string }> }>;
+    claims: Array<{ kind: "reported" | "confirmed" | "hypothesis" | "institutional_reference"; text: string; refs: Array<{ id: string; version: string; quote: string }> }>;
     nextSteps: string[];
     gaps: string[];
     draft: string;

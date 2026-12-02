@@ -6,7 +6,7 @@ import type { Mention, User } from "../types";
 import "./ai-core.css";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD", maximumFractionDigits: 6 });
-const label = { reported: "Relato", confirmed: "Trecho operacional aprovado na origem", hypothesis: "Hipótese" };
+const label = { reported: "Relato", confirmed: "Trecho operacional aprovado na origem", hypothesis: "Hipótese", institutional_reference: "Referência institucional" };
 
 function List({ heading, items }: { heading: string; items: string[] }) {
   return <section className="panel ai-core-panel"><h2>{heading}</h2>
@@ -41,6 +41,7 @@ export function AICorePage({ user }: { user: User }) {
   const [task, setTask] = useState<"briefing" | "editorial">("briefing");
   const [mentionId, setMentionId] = useState("");
   const [query, setQuery] = useState("");
+  const [includeMemory, setIncludeMemory] = useState(false);
   const [result, setResult] = useState<{ mentionId: string; value: CoreResult } | null>(null);
   const [source, setSource] = useState<SourceEvidence | null>(null);
   const [failure, setFailure] = useState("");
@@ -80,7 +81,7 @@ export function AICorePage({ user }: { user: User }) {
     inspection.current?.abort();
     setBusy(true); setResult(null); setFailure(""); setSource(null); setSourceFailure(""); setSourcePending(false);
     try {
-      const value = await api.generatePilot({ task, mentionId, query }, user, controller.signal);
+      const value = await api.generatePilot({ task, mentionId, query, includeMemory: Boolean(config?.memoryEgress && includeMemory) }, user, controller.signal);
       if (!controller.signal.aborted) setResult({ mentionId, value });
     } catch (error) {
       if (!controller.signal.aborted) setFailure(error instanceof Error ? error.message : "Falha na geração.");
@@ -118,7 +119,8 @@ export function AICorePage({ user }: { user: User }) {
         {mentions.map(mention => <option key={mention.id} value={mention.id}>{mention.title || mention.id} · {mention.municipality || "Município não identificado"}</option>)}
       </select></label>
       <label>Tema da análise<input value={query} maxLength={250} required disabled={busy} onChange={event => setQuery(event.target.value)} /></label>
-      <p className="workflow-help">O tema é usado no Observa para localizar a evidência. O modelo recebe a mensagem operacional autorizada.</p>
+      {config.memoryEgress && <label className="ai-core-toggle"><input type="checkbox" checked={includeMemory} disabled={busy} onChange={event => setIncludeMemory(event.target.checked)} /> Consultar documentos institucionais autorizados para envio</label>}
+      <p className="workflow-help">O Observa usa o tema para localizar evidências. O modelo recebe somente os trechos autorizados.</p>
       <button className="primary-button" disabled={busy || saving || !mentionId || !query.trim()}>Gerar análise</button>
     </form>}
     {(!config && !failure || busy) && <LoadingState label={busy ? "Gerando análise com evidências…" : "Carregando configurações…"} />}
@@ -139,7 +141,7 @@ export function AICorePage({ user }: { user: User }) {
         </li>)}</ul></details>
         {sourcePending && <p role="status">Verificando a versão da fonte…</p>}
         {sourceFailure && <p role="alert" className="form-error">{sourceFailure}</p>}
-        {source && <div className="ai-core-claim"><h3>Fonte vigente · versão {source.version}</h3><p>{source.text}</p></div>}
+        {source && <div className="ai-core-claim"><h3>Fonte vigente · versão {source.version}</h3>{source.title && <p>{source.title} · {source.locator}</p>}<p>{source.text}</p></div>}
       </section>
       <List heading="Lacunas informacionais" items={value.answer.gaps} />
       <List heading="Recomendações para revisão" items={value.answer.nextSteps} />

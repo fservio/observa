@@ -44,6 +44,7 @@ export interface User {
   nexusAvailable?: boolean;
   aiCoreAvailable?: boolean;
   radarAvailable?: boolean;
+  memoryAvailable?: boolean;
   id: string;
   tenantId: string;
   tenantName: string;

@@ -1,7 +1,5 @@
-@import url("https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap");
-
 :root {
-  font-family: "Lato", Arial, sans-serif;
+  font-family: system-ui, sans-serif;
   color: #17213c;
   background: #f3f6fb;
   font-synthesis: none;

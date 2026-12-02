@@ -1,5 +1,25 @@
-import { BookOpenText, FileCheck2, FileClock, Plus, Search, UploadCloud } from "lucide-react";
+import { EmptyState, EvidenceCard, MetricCard, PageHeader } from "../design-system";
 
 export function KnowledgePage() {
-  return <div><section className="page-header compact-header"><div><span className="eyebrow">Base institucional</span><h1>Conhecimento</h1><p>Documentos aprovados que fundamentam classificações e respostas da IA.</p></div><button className="primary-button"><Plus />Adicionar documento</button></section><section className="source-summary-grid"><article><span className="summary-icon blue"><FileCheck2 /></span><div><strong>0</strong><span>documentos aprovados</span></div></article><article><span className="summary-icon amber"><FileClock /></span><div><strong>0</strong><span>aguardando revisão</span></div></article><article><span className="summary-icon aqua"><BookOpenText /></span><div><strong>—</strong><span>última indexação</span></div></article></section><section className="empty-state panel"><span><UploadCloud /></span><h2>A base está pronta para receber conteúdo</h2><p>Adicione serviços, procedimentos, comunicados, normas e soluções anteriores. Todo documento terá versão, vigência e aprovação.</p><button className="primary-button"><Plus />Cadastrar primeiro documento</button><div className="empty-search"><Search />PDF, DOCX, texto e páginas validadas</div></section></div>;
+  return (
+    <div className="obs-knowledge">
+      <PageHeader eyebrow="Base institucional" title="Conhecimento" />
+      <div className="obs-metric-grid">
+        <MetricCard label="Documentos aprovados" value="—" detail="Indisponível" />
+        <MetricCard label="Aguardando revisão" value="—" detail="Indisponível" />
+        <MetricCard label="Última indexação" value="—" detail="Indisponível" />
+      </div>
+      <EmptyState
+        title="Base documental em preparação"
+        description="O cadastro e a indexação de documentos ainda não estão disponíveis."
+      />
+      <EvidenceCard
+        title="Evidência documental"
+        status="unavailable"
+        source="Indisponível"
+      >
+        <p>A integração documental é necessária para consultar fontes e datas de referência neste módulo.</p>
+      </EvidenceCard>
+    </div>
+  );
 }

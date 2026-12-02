@@ -1,0 +1,37 @@
+/* OBS-002 · Observa Design Language v1.0. Light workspace, dark navigation. */
+:root[data-observa-design="v1"] {
+  --obs-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --obs-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --obs-midnight: #0b1220;
+  --obs-graphite: #142236;
+  --obs-page: #f1f5f9;
+  --obs-surface: #ffffff;
+  --obs-text: #172334;
+  --obs-muted: #526276;
+  --obs-border: #d5dee8;
+  --obs-control-border: #78889c;
+  --obs-accent: #0f766e;
+  --obs-accent-hover: #115e59;
+  --obs-accent-soft: #ccfbf1;
+  --obs-focus: #0f766e;
+  --obs-nav-text: #e2e8f0;
+  --obs-nav-muted: #aab9cb;
+  --obs-nav-accent: #5eead4;
+  --obs-danger: #991b1b; --obs-danger-soft: #fee2e2;
+  --obs-high: #9a3412; --obs-high-soft: #ffedd5;
+  --obs-warning: #92400e; --obs-warning-soft: #fef3c7;
+  --obs-success: #166534; --obs-success-soft: #dcfce7;
+  --obs-info: #1e40af; --obs-info-soft: #dbeafe;
+  --obs-neutral: #475569; --obs-neutral-soft: #e2e8f0;
+  --obs-space-1: 4px; --obs-space-2: 8px; --obs-space-3: 12px;
+  --obs-space-4: 16px; --obs-space-5: 20px; --obs-space-6: 24px;
+  --obs-space-8: 32px;
+  --obs-radius-sm: 6px; --obs-radius-md: 10px; --obs-radius-lg: 14px;
+  --obs-shadow: 0 1px 3px rgb(15 23 42 / 0.06);
+  --obs-body-size: 14px; --obs-caption-size: 12px;
+  --obs-motion: 150ms;
+  color-scheme: light;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-observa-design="v1"] { --obs-motion: 0ms; }
+}

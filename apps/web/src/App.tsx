@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   BarChart3,
   ClipboardList,
@@ -15,6 +15,7 @@ import {
   Settings2,
   X,
 } from "lucide-react";
+import { LoadingState } from "./design-system";
 import { branding } from "./branding";
 import { api } from "./api";
 import { LoginPage } from "./pages/LoginPage";
@@ -59,6 +60,29 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [requestedPage, setRequestedPage] = useState<PageId>(() => pageFromHash(window.location.hash));
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const closeMenuButton = useRef<HTMLButtonElement>(null);
+
+  function closeMenu() {
+    setSidebarOpen(false);
+    requestAnimationFrame(() => menuButton.current?.focus());
+  }
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    closeMenuButton.current?.focus();
+    const mobile = window.matchMedia("(max-width: 860px)");
+    const closeOnDesktop = () => { if (!mobile.matches) setSidebarOpen(false); };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && mobile.matches) closeMenu();
+    };
+    mobile.addEventListener("change", closeOnDesktop);
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      mobile.removeEventListener("change", closeOnDesktop);
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [sidebarOpen]);
 
   useEffect(() => {
     api.me().then(setUser).catch(() => setUser(null)).finally(() => setLoading(false));
@@ -76,7 +100,7 @@ export function App() {
   function navigate(next: PageId) {
     if (!user || !canAccessPage(next, user.role, api.demoMode)) return;
     setRequestedPage(next);
-    setSidebarOpen(false);
+    if (sidebarOpen) closeMenu();
     if (window.location.hash !== pageHash(next)) window.location.hash = pageHash(next);
   }
 
@@ -110,7 +134,7 @@ export function App() {
         <a className="secondary-button" href="/">Abrir monitoramento</a>
         <button className="icon-button" onClick={logout} aria-label="Sair"><LogOut /></button>
       </header>
-      <main className="bi-content"><Suspense fallback={<div className="page-loading">Carregando BI…</div>}><DashboardPage tenantName={user.tenantName} standalone /></Suspense></main>
+      <main className="bi-content"><Suspense fallback={<LoadingState label="Carregando BI…" />}><DashboardPage tenantName={user.tenantName} standalone /></Suspense></main>
     </div>
   );
 
@@ -119,7 +143,7 @@ export function App() {
       <aside id="app-sidebar" className={`sidebar ${sidebarOpen ? "is-open" : ""}`}>
         <div className="sidebar-head">
           <Brand />
-          <button className="icon-button sidebar-close" aria-label="Fechar menu" onClick={() => setSidebarOpen(false)}><X /></button>
+          <button ref={closeMenuButton} className="icon-button sidebar-close" aria-label="Fechar menu" onClick={closeMenu}><X /></button>
         </div>
         <nav className="main-nav" aria-label="Navegação principal">
           <p className="nav-section-label">Análise e operação</p>
@@ -149,11 +173,11 @@ export function App() {
         </button>
       </aside>
 
-      {sidebarOpen && <button className="sidebar-backdrop" aria-label="Fechar menu" onClick={() => setSidebarOpen(false)} />}
+      {sidebarOpen && <button className="sidebar-backdrop" tabIndex={-1} aria-label="Fechar menu" onClick={closeMenu} />}
 
-      <section className="workspace">
+      <section className="workspace" inert={sidebarOpen}>
         <header className="topbar">
-          <button className="icon-button mobile-menu" aria-label="Abrir menu" aria-controls="app-sidebar" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(true)}><Menu /></button>
+          <button ref={menuButton} className="icon-button mobile-menu" aria-label="Abrir menu" aria-controls="app-sidebar" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(true)}><Menu /></button>
           <div className="workspace-context">
             <PanelLeftClose /><span>{navigation.find((item) => item.id === page)?.label}</span>
           </div>
@@ -164,7 +188,7 @@ export function App() {
           </div>
         </header>
         <main className="page-content">
-          <Suspense fallback={<div className="page-loading">Carregando módulo…</div>}>
+          <Suspense fallback={<LoadingState label="Carregando módulo…" />}>
             {pageContent}
           </Suspense>
         </main>

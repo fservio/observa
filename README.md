@@ -30,3 +30,10 @@ Cadastre fontes, termos e credenciais; confirme os limites de consumo. Altere `C
 ## Segurança e isolamento
 
 Não compartilhe banco, filas ou chave de criptografia entre instalações. Cookies de sessão usam o nome `observa_session`. `.local-secrets`, `.dev.vars`, arquivos `.env` privados e artefatos locais estão excluídos do Git. O administrador inicial recebe uma senha nova; usuários e senhas de outras instalações não são importados.
+
+
+## Navegação
+
+Cada módulo tem um endereço como `/#/monitoramento` ou `/#/relatorios`. A página é restaurada ao recarregar, e o histórico do navegador permite voltar e avançar entre módulos. Endereços inválidos e módulos indisponíveis para o perfil exibem a Visão executiva. O painel independente continua disponível em `/bi`.
+
+O menu e o atalho de configurações usam a mesma regra de acesso da interface. A autorização das operações continua no servidor.

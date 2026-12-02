@@ -1,0 +1,22 @@
+.ai-core-page, .ai-core-results { display: grid; gap: 1rem; }
+.ai-core-panel { min-inline-size: 0; padding: clamp(.75rem, 2vw, 1.25rem); overflow-wrap: anywhere; }
+.ai-core-panel h2 { font-size: 1.125rem; margin: 0 0 .75rem; }
+.ai-core-panel summary { cursor: pointer; font-weight: 600; }
+.ai-core-panel select, .ai-core-panel input { max-inline-size: 100%; min-inline-size: 0; }
+.ai-core-panel form { margin-block-start: 1rem; }
+.ai-core-claim { padding: .75rem 0; border-block-start: 1px solid var(--obs-border, #cbd5e1); }
+.ai-core-claim h3 { margin: .375rem 0; font-size: 1rem; }
+.ai-core-claim blockquote { margin: .5rem 0; padding-inline-start: 1rem; }
+.ai-core-claim p, .ai-core-results section > p { white-space: pre-wrap; }
+
+.ai-core-panel select {
+  min-block-size: 2.75rem; padding: .5rem .625rem; font: inherit;
+  background: var(--obs-surface); color: var(--obs-text);
+  border: 1px solid var(--obs-control-border); border-radius: var(--obs-radius-sm);
+}
+.ai-core-panel .ai-core-toggle { display: flex; flex-direction: row; gap: .5rem; align-items: center; }
+.ai-core-panel .ai-core-toggle input { inline-size: 1rem; block-size: 1rem; min-height: 0; margin: 0; }
+@media (min-width: 900px) {
+  .ai-core-panel .ai-core-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ai-core-settings button { grid-column: 1 / -1; justify-self: start; }
+}

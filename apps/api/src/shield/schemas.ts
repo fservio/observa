@@ -33,6 +33,9 @@ const incident = {
   validUntil: nullable(text(64)), confirmed: boolean,
 };
 const schemas: Schema[] = [
+  ["POST", /^\/api\/ai-core\/generate$/, { task: id, query: text(2000), mentionId: id, nonce: text(36), expectedTenant: id, expectedUser: id }],
+  ["PUT", /^\/api\/ai-core\/settings$/, { enabled: boolean, dailyMicroUsd: integer, routineModel: id, strategicModel: id }],
+  ["POST", /^\/api\/ai-core\/reconcile$/, { requestId: text(64), amount: integer, providerReference: id }],
   ["POST", /^\/api\/nexus\/analysis$/, { days: integer, expectedUser: id, expectedTenant: id }],
   ["POST", /^\/api\/auth\/login$/, { email: text(320), password: text(4096), tenantSlug: id }],
   ["POST", /^\/api\/auth\/bootstrap$/, { tenantName: label, name: label, tenantSlug: id, email: text(320), password: text(4096) }],

@@ -15,6 +15,7 @@
     "COLLECTION_ENABLED": "false",
     "SENTINEL_ENABLED": "false",
     "NEXUS_ENABLED": "false",
+    "AI_CORE_ENABLED": "false",
     "SENTINEL_RECORDED_PRESSURE_ENABLED": "false"
   },
   "d1_databases": [

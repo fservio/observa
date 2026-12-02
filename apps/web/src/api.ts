@@ -1,3 +1,4 @@
+import type { CoreResult, PilotSettings, PilotConfig, SourceEvidence } from "./ai-core-types";
 import type { NexusAnalysis } from "./nexus-types";
 import type { SentinelFeed } from "./sentinel/types";
 import type { ReportData, ReportKind } from './reports';
@@ -43,6 +44,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   demoMode,
+  pilotConfig(signal?: AbortSignal) {
+    return request<PilotConfig>("/api/ai-core/settings", { signal });
+  },
+  savePilotConfig(settings: PilotSettings) {
+    return request<PilotSettings>("/api/ai-core/settings", { method: "PUT", body: JSON.stringify(settings) });
+  },
+  generatePilot(input: { task: "briefing" | "editorial"; mentionId: string; query: string }, user: Pick<User, "id" | "tenantId">, signal: AbortSignal) {
+    return request<CoreResult>("/api/ai-core/generate", { method: "POST", signal,
+      body: JSON.stringify({ ...input, nonce: crypto.randomUUID(), expectedUser: user.id, expectedTenant: user.tenantId }),
+    });
+  },
+  pilotEvidence(mentionId: string, id: string, version: string, signal: AbortSignal) {
+    return request<SourceEvidence>(`/api/ai-core/evidence/${encodeURIComponent(mentionId)}/${encodeURIComponent(id)}?version=${encodeURIComponent(version)}`, { signal });
+  },
   nexusAnalysis(user: Pick<User, "id" | "tenantId">, days: number, signal: AbortSignal) {
     return request<NexusAnalysis>("/api/nexus/analysis", { method: "POST", signal, cache: "no-store",
       body: JSON.stringify({ days, expectedUser: user.id, expectedTenant: user.tenantId }),

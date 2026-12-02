@@ -40,6 +40,7 @@ it('normalizes absent labels, excludes merged cases and keeps all municipalities
     const data = await getDashboardSummary(env,'a','30');
     expect(data.municipalities).toHaveLength(14); expect(data.municipalities.find(row=>row.label==='Não identificado')?.mentions).toBe(2);
     expect(data.kpis.activeClusters).toBe(1); expect(data.kpis.criticalOpen).toBe(1);
+    expect(data.municipalities.every(row => !row.hasPressureSignal)).toBe(true);
     expect(data.quality.pendingClassifications).toBe(15);
     expect(data.territories).toEqual([{label:'Não identificado',value:15}]);
     expect((await getDashboardSummary(env,'a','30',{territory:'Não identificado',category:'Não classificado'})).kpis.mentions).toBe(15);
@@ -51,7 +52,10 @@ it('protects the dashboard endpoint, disables shared caching and accepts filters
   try {
     expect((await worker.fetch(new Request('https://app.example/api/dashboard'),env)).status).toBe(401);
     const token=await createSession(env,'user-a');
-    const r=await worker.fetch(new Request('https://app.example/api/dashboard?days=7&channel=instagram',{headers:{Cookie:sessionCookie(token,env)}}),env);
+    const rejected=await worker.fetch(new Request('https://app.example/api/dashboard?expectedTenant=b',{headers:{Cookie:sessionCookie(token,env)}}),env);
+    expect(rejected.status).toBe(403);
+    expect(await rejected.json()).toMatchObject({error:'dashboard_session_changed'});
+    const r=await worker.fetch(new Request('https://app.example/api/dashboard?days=7&channel=instagram&expectedTenant=a',{headers:{Cookie:sessionCookie(token,env)}}),env);
     expect(r.status).toBe(200); expect(r.headers.get('Cache-Control')).toBe('no-store');
     expect(await r.json()).toMatchObject({periodDays:7,filters:{channel:'instagram'},kpis:{mentions:0}});
   } finally {sqlite.close();}

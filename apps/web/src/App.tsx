@@ -77,7 +77,7 @@ export function App() {
   const page = resolvePage(requestedPage, user.role, api.demoMode);
 
   const pageContent = {
-    dashboard: <DashboardPage tenantName={user.tenantName} />,
+    dashboard: <DashboardPage key={user.tenantId + ":" + user.id} tenantId={user.tenantId} tenantName={user.tenantName} />,
     monitoring: <MonitoringPage user={user} />,
     sources: <SourcesPage user={user} />,
     terms: <TermsPage user={user} />,
@@ -95,7 +95,7 @@ export function App() {
         <a className="secondary-button" href="/">Abrir monitoramento</a>
         <button type="button" className="icon-button" onClick={logout} disabled={logoutPending} aria-label={logoutPending ? "Saindo…" : "Sair"}><LogOut aria-hidden="true" /></button>
       </header>
-      <main className="bi-content">{logoutError && <p className="form-error" role="alert">Não foi possível sair. Tente novamente.</p>}<Suspense fallback={<LoadingState label="Carregando BI…" />}><DashboardPage tenantName={user.tenantName} standalone /></Suspense></main>
+      <main className="bi-content">{logoutError && <p className="form-error" role="alert">Não foi possível sair. Tente novamente.</p>}<Suspense fallback={<LoadingState label="Carregando BI…" />}><DashboardPage key={user.tenantId + ":" + user.id} tenantId={user.tenantId} tenantName={user.tenantName} standalone /></Suspense></main>
     </div>
   );
 

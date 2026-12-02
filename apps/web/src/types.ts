@@ -88,6 +88,7 @@ export interface PressureCluster {
   municipality?: string;
   territory?: string;
   pressure_level: PressureLevel;
+  pressure_observed?: boolean;
   pressure_score: number;
   mention_count: number;
   unique_author_count: number;
@@ -108,6 +109,7 @@ export interface MunicipalityPressure {
   complaintsPer10kConnections: number | null;
   pressureScore: number;
   pressureLevel: PressureLevel;
+  hasPressureSignal?: boolean;
 }
 
 export interface Mention {

@@ -22,3 +22,11 @@ describe("AI client", () => {
     }));
   });
 });
+
+it("keeps one fixed demonstration period even if a different one is requested", async () => {
+  vi.stubEnv("VITE_DEMO_MODE", "true");
+  const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock);
+  const { api } = await import("./api");
+  expect(await api.dashboard(7, { channel: "web" })).toEqual(await api.dashboard(365));
+  expect(fetchMock).not.toHaveBeenCalled();
+});

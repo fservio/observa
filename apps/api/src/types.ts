@@ -11,6 +11,8 @@ export interface Env {
   COLLECTION_QUEUE: Queue<CollectionMessage>;
   APP_ENV: string;
   COLLECTION_ENABLED?: string;
+  SENTINEL_ENABLED?: string;
+  SENTINEL_RECORDED_PRESSURE_ENABLED?: string;
   WEB_ORIGIN: string;
   OPENAI_MODEL: string;
   OPENAI_API_KEY?: string;

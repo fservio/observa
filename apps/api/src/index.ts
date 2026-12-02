@@ -1,3 +1,5 @@
+import { sentinelRoute } from "./sentinel/routes";
+import { scanSentinel, SENTINEL_CRON } from "./sentinel/service";
 import { deleteSource } from './source-deletion';
 import { generateReport } from './reports';
 import {
@@ -492,6 +494,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (request.method === "POST" && path === "/api/auth/login") return login(request, env);
 
   const user = await requireUser(request, env);
+  const sentinel = await sentinelRoute(request, env, user, path);
+  if (sentinel) return sentinel;
   const offsetValue = Number(url.searchParams.get('offset') ?? 0);
   const offset = Number.isSafeInteger(offsetValue) && offsetValue >= 0 ? Math.min(offsetValue, 100000) : 0;
   if (path === '/api/incidents' && request.method === 'GET') return json(await listIncidents(env, user.tenantId, (url.searchParams.get('search') ?? '').slice(0, 200), url.searchParams.get('status') ?? '', url.searchParams.get('city') ?? '', offset), 200, corsHeaders(request, env));
@@ -699,6 +703,9 @@ export default {
   },
   async scheduled(_controller: ScheduledController, env: Env, context: ExecutionContext): Promise<void> {
     context.waitUntil(scheduleCollections(env, _controller.cron !== "*/5 * * * *"));
+    if (env.SENTINEL_ENABLED === "true" && _controller.cron === SENTINEL_CRON) {
+      context.waitUntil(scanSentinel(env));
+    }
   },
   async queue(batch: MessageBatch<CollectionMessage>, env: Env): Promise<void> {
     for (const message of batch.messages) {

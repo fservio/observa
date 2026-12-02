@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { LogOut } from "lucide-react";
 import { LoadingState } from "./design-system";
 import { branding } from "./branding";
+import { SentinelBell, SentinelProvider } from "./sentinel/SentinelProvider";
 import { ApplicationShell } from "./shell/ApplicationShell";
 import { api } from "./api";
 import { LoginPage } from "./pages/LoginPage";
@@ -90,16 +91,20 @@ export function App() {
   }[page];
 
   if (window.location.pathname.replace(/\/$/u, '') === '/bi') return (
+    <SentinelProvider key={user.tenantId + ":" + user.id} user={user}>
     <div className="bi-standalone">
       <header className="bi-topbar"><Brand /><div><strong>{user.tenantName}</strong><span>Dashboard executivo</span></div>
         <a className="secondary-button" href="/">Abrir monitoramento</a>
+        <SentinelBell />
         <button type="button" className="icon-button" onClick={logout} disabled={logoutPending} aria-label={logoutPending ? "Saindo…" : "Sair"}><LogOut aria-hidden="true" /></button>
       </header>
       <main className="bi-content">{logoutError && <p className="form-error" role="alert">Não foi possível sair. Tente novamente.</p>}<Suspense fallback={<LoadingState label="Carregando BI…" />}><DashboardPage key={user.tenantId + ":" + user.id} tenantId={user.tenantId} tenantName={user.tenantName} standalone /></Suspense></main>
     </div>
+    </SentinelProvider>
   );
 
   return (
+    <SentinelProvider key={user.tenantId + ":" + user.id} user={user}>
     <ApplicationShell
       key={user.id + ":" + user.tenantId}
       user={user}
@@ -113,5 +118,6 @@ export function App() {
     >
       <Suspense fallback={<LoadingState label="Carregando módulo…" />}>{pageContent}</Suspense>
     </ApplicationShell>
+    </SentinelProvider>
   );
 }

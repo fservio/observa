@@ -1,0 +1,39 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "observa-sentinel-staging",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "vars": {
+    "APP_ENV": "staging",
+    "WEB_ORIGIN": "http://127.0.0.1:8789",
+    "COLLECTION_ENABLED": "false",
+    "SENTINEL_ENABLED": "false",
+    "SENTINEL_RECORDED_PRESSURE_ENABLED": "false",
+    "OPENAI_MODEL": "gpt-5.4-mini"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "observa-sentinel-staging",
+      "database_id": "00000000-0000-4000-8000-000000000005",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "*/5 * * * *"
+    ]
+  }
+}

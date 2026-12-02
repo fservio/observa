@@ -17,3 +17,4 @@ tmp/
 *.tsbuildinfo
 *.sqlite*
 *.db
+/tests/__pycache__/

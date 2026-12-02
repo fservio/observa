@@ -3,6 +3,7 @@ import { Activity, BarChart3, Bell, BookOpenText, ClipboardList, FileChartColumn
 import type { PageId, User } from "../types";
 import { branding } from "../branding";
 import { GROUPS, initials, searchCommands, visibleCommands, type ShellCommand } from "./commands";
+import { SentinelBell } from "../sentinel/SentinelProvider";
 import "./shell.css";
 
 const ICONS = {
@@ -145,6 +146,7 @@ export function ApplicationShell({ user, page, demoMode, canAccess, onNavigate, 
         <div className="obs-shell-context">{current && <span className="obs-shell-area">{current.group}</span>}<small>{user.tenantName}</small><strong>{current?.label ?? "Área de trabalho"}</strong></div>
         {demoMode && <span className="obs-shell-demo">Ambiente demonstrativo</span>}
         <button ref={searchTrigger} type="button" className="obs-shell-search-trigger" aria-haspopup="dialog" aria-controls="obs-command-dialog" aria-keyshortcuts="Control+K Meta+K" onClick={openPalette}><Search size={17} aria-hidden="true"/><span>Buscar comandos</span><kbd>Ctrl/⌘ K</kbd></button>
+        <SentinelBell />
         {canAccess("settings") && <button type="button" className="obs-shell-quick-settings" aria-label="Configurações de IA" onClick={() => navigate("settings")}><Settings2 aria-hidden="true" size={18}/></button>}
       </header>
       <main id="obs-shell-main" ref={main} tabIndex={-1} className="page-content obs-shell-content">{children}</main>

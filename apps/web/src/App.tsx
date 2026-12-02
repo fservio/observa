@@ -9,6 +9,7 @@ import { LoginPage } from "./pages/LoginPage";
 import type { PageId, User } from "./types";
 import { canAccessPage, pageFromHash, pageHash, resolvePage } from "./navigation";
 
+const RadarPage = lazy(() => import('./pages/RadarPage').then(module => ({ default:module.RadarPage })));
 const AICorePage = lazy(() => import("./pages/AICorePage").then(module => ({ default: module.AICorePage })));
 const NexusPage = lazy(() => import("./pages/NexusPage").then((module) => ({ default: module.NexusPage })));
 const DashboardPage = lazy(() => import("./pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
@@ -58,7 +59,7 @@ export function App() {
   }, []);
 
   function navigate(next: PageId) {
-    if (!user || !canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable)) return;
+    if (!user || !canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable)) return;
     setHash(pageHash(next));
     if (window.location.hash !== pageHash(next)) window.location.hash = pageHash(next);
   }
@@ -83,7 +84,7 @@ export function App() {
     return <div className="app-loading"><div className="loading-mark">{branding.symbol}</div><p>Preparando o monitoramento…</p></div>;
   }
   if (!user) return <LoginPage onAuthenticated={updateSession} />;
-  const page = resolvePage(requestedPage, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable);
+  const page = resolvePage(requestedPage, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable);
 
   const pageContent = {
     dashboard: <DashboardPage key={user.tenantId + ":" + user.id} tenantId={user.tenantId} tenantName={user.tenantName} />,
@@ -94,6 +95,7 @@ export function App() {
     reports: <ReportsPage />,
     settings: <SettingsPage user={user} />,
     cases: <CasesPage key={hash} user={user} initialCaseId={new URLSearchParams(hash.split("?")[1]).get("case") ?? undefined} />,
+    radar: <RadarPage key={user.tenantId + ':' + user.id} />,
     aiCore: <AICorePage key={user.tenantId + ":" + user.id} user={user} />,
     nexus: <NexusPage key={user.tenantId + ":" + user.id} user={user} />,
     incidents: <IncidentsPage user={user} />,
@@ -120,7 +122,7 @@ export function App() {
       user={user}
       page={page}
       demoMode={api.demoMode}
-      canAccess={(next) => canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable)}
+      canAccess={(next) => canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable)}
       onNavigate={navigate}
       onLogout={logout}
       logoutPending={logoutPending}

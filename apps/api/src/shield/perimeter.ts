@@ -63,7 +63,7 @@ export function errorResponse(error: ShieldError): Response {
   return Response.json({error: error.code, message: "Solicitação recusada pela política de segurança."},
     {status: error.status, headers});
 }
-export async function readBoundedJson<T>(request: Request, maxBytes = 262_144): Promise<T> {
+export async function readBoundedJson<T>(request: Pick<Request, "headers" | "body">, maxBytes = 262_144): Promise<T> {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) throw new Error("invalid_limit");
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json")
     throw new ShieldError(415, "invalid_content_type");

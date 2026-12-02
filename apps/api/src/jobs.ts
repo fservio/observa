@@ -1,3 +1,4 @@
+import { radarExecutionAllowed } from "./radar/gateway";
 import { collectSource } from "./collectors";
 import { classifyStoredMention } from "./classification-service";
 import { getAISettings } from "./ai-settings";
@@ -14,11 +15,13 @@ export interface WorkJob {
 
 export async function createCollectionRun(env: Env, tenantId: string, actorId: string | null, trigger: "manual" | "scheduled", sourceId?: string) {
   if (env.COLLECTION_ENABLED !== "true") throw new HttpError(503, "As buscas estão desativadas nesta instalação.", "collection_disabled");
+  const managedFilter = env.APP_ENV === "staging" && env.RADAR_ENABLED === "true"
+    ? " AND NOT EXISTS (SELECT 1 FROM radar_source_policy p WHERE p.tenant_id=sources.tenant_id AND p.source_id=sources.id AND p.enabled=1)" : "";
   if (sourceId !== undefined) {
-    const eligible = await env.DB.prepare("SELECT id FROM sources WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL AND status IN ('active', 'error') AND provider <> 'native'").bind(sourceId, tenantId).first();
+    const eligible = await env.DB.prepare(`SELECT id FROM sources WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL AND status IN ('active', 'error') AND provider <> 'native'${managedFilter}`).bind(sourceId, tenantId).first();
     if (!eligible) throw new HttpError(404, 'Fonte não encontrada ou não habilitada para coleta.');
   }
-  const filter = sourceId === undefined ? '' : ' AND id = ?';
+  const filter = managedFilter + (sourceId === undefined ? '' : ' AND id = ?');
   const selection = sourceId === undefined ? [] : [sourceId];
   const runId = crypto.randomUUID();
   await env.DB.batch([
@@ -57,8 +60,8 @@ export async function dispatchJobs(env: Env, tenantId: string, onlyRunId?: strin
   for (const runId of new Set(expired.results.map((job) => job.run_id).filter((id): id is string => Boolean(id)))) await refreshRun(env, runId, tenantId);
   const jobs = await env.DB.prepare(`SELECT * FROM work_jobs WHERE tenant_id = ?
     AND (state = 'pending' OR (state IN ('dispatched', 'processing') AND datetime(lease_until) < CURRENT_TIMESTAMP))
-    AND (kind = 'collect_source' OR ? = 1) AND (? IS NULL OR run_id = ?) ORDER BY created_at, id LIMIT 100`)
-    .bind(tenantId, settings.enabled && settings.configured ? 1 : 0, onlyRunId ?? null, onlyRunId ?? null).all<WorkJob>();
+    AND (kind = 'collect_source' OR ? = 1) AND (id NOT LIKE 'radar:%' OR ? = 1) AND (? IS NULL OR run_id = ?) ORDER BY created_at, id LIMIT 100`)
+    .bind(tenantId, settings.enabled && settings.configured ? 1 : 0, radarExecutionAllowed(env) ? 1 : 0, onlyRunId ?? null, onlyRunId ?? null).all<WorkJob>();
   let sent = 0, deferred = 0;
   for (const job of jobs.results) {
     const token = crypto.randomUUID();
@@ -114,7 +117,7 @@ export async function executeJob(env: Env, message: CollectionMessage) {
   }
   const stored = await env.DB.prepare("SELECT * FROM work_jobs WHERE id = ? AND tenant_id = ?")
     .bind(id, message.tenantId).first<WorkJob>();
-  if (!stored) return;
+  if (!stored || (stored.id.startsWith('radar:') && !radarExecutionAllowed(env))) return;
   if (stored.kind === "collect_source") {
     const removed = await env.DB.prepare("SELECT id FROM sources WHERE id = ? AND tenant_id = ? AND deleted_at IS NOT NULL")
       .bind(stored.source_id, stored.tenant_id).first();
@@ -170,7 +173,7 @@ export async function executeJob(env: Env, message: CollectionMessage) {
         .bind(crypto.randomUUID(), detail, id, token),
       env.DB.prepare(`UPDATE work_jobs SET state = CASE WHEN attempts >= 3 OR ? = 1 THEN 'failed' ELSE 'pending' END,
         lease_token = NULL, lease_until = NULL, last_error = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND tenant_id = ? AND lease_token = ?`)
-        .bind(error instanceof ProviderQuotaError ? 1 : 0, detail, id, job.tenant_id, token),
+        .bind(error instanceof ProviderQuotaError || id.startsWith('radar:') ? 1 : 0, detail, id, job.tenant_id, token),
     ]);
     if (job.source_id) await env.DB.prepare("UPDATE sources SET last_error = ?, status=CASE WHEN status IN ('active','error') THEN 'error' ELSE status END, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND tenant_id = ?")
       .bind(detail, job.source_id, job.tenant_id).run();
@@ -182,7 +185,7 @@ export async function executeJob(env: Env, message: CollectionMessage) {
 
 export async function retryJob(env: Env, tenantId: string, id: string) {
   const job = await env.DB.prepare(`UPDATE work_jobs SET state = 'pending', attempts = 0, lease_token = NULL, lease_until = NULL,
-    updated_at = CURRENT_TIMESTAMP WHERE id = ? AND tenant_id = ? AND state = 'failed' AND (kind<>'collect_source' OR EXISTS(SELECT 1 FROM sources s WHERE s.id=work_jobs.source_id AND s.tenant_id=work_jobs.tenant_id AND s.deleted_at IS NULL)) RETURNING run_id`)
+    updated_at = CURRENT_TIMESTAMP WHERE id = ? AND tenant_id = ? AND state = 'failed' AND id NOT LIKE 'radar:%' AND (kind<>'collect_source' OR EXISTS(SELECT 1 FROM sources s WHERE s.id=work_jobs.source_id AND s.tenant_id=work_jobs.tenant_id AND s.deleted_at IS NULL)) RETURNING run_id`)
     .bind(id, tenantId).first<{ run_id: string | null }>();
   if (!job) throw new HttpError(409, "O trabalho não existe nesta empresa ou não está em falha.", "job_not_retryable");
   if (job.run_id) await refreshRun(env, job.run_id, tenantId);

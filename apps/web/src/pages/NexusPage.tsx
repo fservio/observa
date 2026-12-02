@@ -124,7 +124,7 @@ export function NexusPage({ user }: { user: User }) {
       {shown < result.edges.length && <button className="secondary-button" onClick={() => setShown(value => value + 10)}>Mostrar mais relações</button>}
       <section className="panel nexus-sample" aria-labelledby="nexus-territory">
         <h2 id="nexus-territory">Cobertura territorial</h2>
-        <p>O cadastro de fontes esperadas por município está indisponível. Para avaliar anomalias, são necessários 14 dias anteriores completos com cobertura comparável e um dia de referência completo.</p>
+        <p>A cobertura depende do cadastro de fontes esperadas por município. Para avaliar anomalias, são necessários 14 dias anteriores completos com cobertura comparável e um dia de referência completo.</p>
         <p>Histórico comparável de {result.anomaly.date.split("-").reverse().join("/")}: {result.anomaly.sample} dias válidos.</p>
         {result.territorialCoverage.length > 0 && <ul className="nexus-territories">{result.territorialCoverage.map(city => <li key={city.municipalityCode}>
           <strong>{city.name}</strong><span>{coverage[city.status]} · {city.signals} menções na amostra</span>

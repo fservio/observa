@@ -37,6 +37,7 @@ def inspect(path, count, with_fixture=False):
         names = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
         assert {"users", "tenants", "mentions", "sentinel_alerts", "shield_rate_windows"} <= names
         assert ("ai_core_runs" in names) == (count >= 17)
+        assert ("radar_reservations" in names) == (count >= 18)
         if with_fixture:
             assert conn.execute("SELECT content FROM mentions WHERE id = 'qa-retained'").fetchone() == ("Registro sintético preservado",)
             assert conn.execute("SELECT role FROM users WHERE id = 'qa-user'").fetchone() == ("tenant_admin",)
@@ -53,7 +54,9 @@ def main():
         parser.error("Use an isolated output directory outside the repository")
     output.mkdir(parents=True, exist_ok=False)
     files = sorted((repo / "apps/api/migrations").glob("*.sql"))
-    assert len(files) == 17 and [int(re.match(r"^(\d{4})_", file.name)[1]) for file in files] == list(range(1, 18))
+    latest = len(files)
+    previous = latest - 1
+    assert latest >= 17 and [int(re.match(r"^(\d{4})_", file.name)[1]) for file in files] == list(range(1, latest + 1))
     migrations = output / "migrations"
     migrations.mkdir()
     config = output / "wrangler.qa.json"
@@ -74,18 +77,18 @@ def main():
           INSERT INTO mentions (id,tenant_id,content,content_hash,channel)
             VALUES ('qa-retained','qa','Registro sintético preservado','fixture-sha','rss');
         """)
-    snapshot = output / "schema-0016.sqlite"
+    snapshot = output / f"schema-{previous:04d}.sqlite"
     with closing(sqlite3.connect(target)) as src, closing(sqlite3.connect(snapshot)) as dst:
         src.backup(dst)
-    inspect(snapshot, 16, True)
+    inspect(snapshot, previous, True)
     shutil.copyfile(files[-1], migrations / files[-1].name)
     metrics["upgrade_seconds"] = execute(repo, config, upgrade, "migrations", "apply")
-    upgraded_schema = inspect(target, 17, True)
+    upgraded_schema = inspect(target, latest, True)
     metrics["idempotent_reapply_seconds"] = execute(repo, config, upgrade, "migrations", "apply")
-    assert inspect(target, 17, True) == upgraded_schema
+    assert inspect(target, latest, True) == upgraded_schema
     clean = output / "clean"
     metrics["full_blank_seconds"] = execute(repo, config, clean, "migrations", "apply")
-    assert inspect(database_file(clean), 17) == upgraded_schema
+    assert inspect(database_file(clean), latest) == upgraded_schema
     # Restore to a separate local state directory with the same binding identity.
     restored = output / "restored"
     restored_path = restored / target.relative_to(upgrade)
@@ -93,15 +96,15 @@ def main():
     started = time.monotonic()
     with closing(sqlite3.connect(snapshot)) as src, closing(sqlite3.connect(restored_path)) as dst:
         src.backup(dst)
-    assert inspect(restored_path, 16, True)
+    assert inspect(restored_path, previous, True)
     metrics["restore_seconds"] = round(time.monotonic() - started, 3)
     metrics["upgrade_after_restore_seconds"] = execute(repo, config, restored, "migrations", "apply")
-    assert inspect(restored_path, 17, True) == upgraded_schema
+    assert inspect(restored_path, latest, True) == upgraded_schema
     report = {"commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip(),
               "scope": "wrangler_d1_local", "migrations": [file.name for file in files],
               "snapshot_sha256": hashlib.sha256(snapshot.read_bytes()).hexdigest(),
               "integrity": "ok", "foreign_key_violations": 0, "synthetic_records_preserved": True,
-              "upgrade_from": 16, "upgrade_to": 17, "metrics": metrics}
+              "upgrade_from": previous, "upgrade_to": latest, "metrics": metrics}
     (output / "result.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report))
 

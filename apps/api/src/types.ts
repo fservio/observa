@@ -16,6 +16,12 @@ export interface Env {
   SHIELD_BOOTSTRAP_ENABLED?: string;
   SENTINEL_ENABLED?: string;
   NEXUS_ENABLED?: string;
+  RADAR_ENABLED?: string;
+  RADAR_DISCOVERY_ENABLED?: string;
+  RADAR_PREVIEW_ENABLED?: string;
+  RADAR_RELEASE_APPROVED?: string;
+  RADAR_DISCOVERY_RESERVE_MICROS?: string;
+  RADAR_EGRESS?: Fetcher;
   AI_CORE_ENABLED?: string;
   SENTINEL_RECORDED_PRESSURE_ENABLED?: string;
   WEB_ORIGIN: string;

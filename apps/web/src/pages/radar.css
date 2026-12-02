@@ -1,0 +1,11 @@
+.radar-page { display: grid; gap: 1rem; }
+.radar-panel { padding: clamp(.75rem, 2vw, 1.25rem); min-width: 0; }
+.radar-panel h2 { margin: 0 0 .5rem; font-size: 1.125rem; }
+.radar-actions { display: flex; gap: .75rem; align-items: end; flex-wrap: wrap; }
+.radar-panel label { display: inline-grid; gap: .375rem; max-inline-size: 100%; }
+.radar-panel select, .radar-panel input { min-height: 2.5rem; max-inline-size: 100%; padding: .375rem .625rem; color: var(--obs-text); background: var(--obs-surface); border: 1px solid var(--obs-control-border); border-radius: var(--obs-radius-sm); }
+.radar-list { display: grid; gap: .75rem; padding: 0; margin-block: 1rem 0; list-style: none; }
+.radar-list li { border: 1px solid var(--obs-border); border-radius: var(--obs-radius-sm); padding: .75rem; overflow-wrap: anywhere; }
+.radar-list dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem,100%),1fr)); gap: .75rem; margin-block-end: 0; }
+.radar-list dt { font-weight: 600; }
+.radar-list dd { margin: 0; }

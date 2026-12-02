@@ -16,6 +16,9 @@ export interface Env {
   SHIELD_BOOTSTRAP_ENABLED?: string;
   SENTINEL_ENABLED?: string;
   NEXUS_ENABLED?: string;
+  ATLAS_ENABLED?: string;
+  ATLAS_RELEASE_APPROVED?: string;
+  ATLAS_PREVIEW_ENABLED?: string;
   MEMORY_ENABLED?: string;
   MEMORY_RELEASE_APPROVED?: string;
   MEMORY_AI_EGRESS_ENABLED?: string;

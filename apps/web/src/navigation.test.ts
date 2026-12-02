@@ -34,3 +34,10 @@ it("hides Nexus without the server capability and resolves case deep links", () 
   expect(resolvePage("nexus", "tenant_admin", true, true)).toBe("dashboard");
   expect(resolvePage("nexus", "tenant_admin", false, true)).toBe("nexus");
 });
+
+it("resolves Atlas deep links only with the server capability outside demo mode", () => {
+  expect(pageFromHash("#/atlas?code=2211001&days=7")).toBe("atlas");
+  expect(resolvePage("atlas", "director")).toBe("dashboard");
+  expect(resolvePage("atlas", "director", true, false, false, false, true)).toBe("dashboard");
+  expect(resolvePage("atlas", "director", false, false, false, false, true)).toBe("atlas");
+});

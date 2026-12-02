@@ -1,0 +1,45 @@
+.atlas-page { display:grid; gap:var(--obs-space-4); min-width:0; }
+.atlas-controls,.atlas-section { padding:var(--obs-space-5); min-width:0; }
+.atlas-controls { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) minmax(0,.7fr); gap:var(--obs-space-4); }
+.atlas-controls label,.atlas-map-header label { display:grid; gap:6px; min-width:0; font-size:.85rem; font-weight:650; }
+.atlas-controls :is(input,select),.atlas-map-header select { min-width:0; width:100%; min-height:42px;
+  border:1px solid var(--obs-control-border); border-radius:var(--obs-radius-sm); padding:8px 10px; color:var(--obs-text); background:var(--obs-surface); font:inherit; }
+.atlas-grid { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); align-items:start; gap:var(--obs-space-4); }
+.atlas-map-card { min-width:0; padding:clamp(12px,2vw,26px); background:#111f30; color:#eef7ff;
+  border:1px solid #30465a; border-radius:var(--obs-radius-lg); box-shadow:var(--obs-shadow); }
+.atlas-map-card h2,.atlas-section h2 { margin:0; font-size:1.2rem; }
+.atlas-map-header { display:grid; grid-template-columns:minmax(0,1fr) minmax(120px,1fr); gap:var(--obs-space-3); align-items:end; }
+.atlas-map-header small,.atlas-section-heading { display:flex; align-items:center; gap:7px; font-weight:650; }
+.atlas-map-header small { color:#a1dae4; margin-block-end:4px; }
+.atlas-map { display:block; width:100%; height:min(52vh,450px); margin-block:8px; }
+.atlas-map-target { cursor:pointer; } .atlas-map-target:hover { stroke:#fff; stroke-width:1.6; }
+.atlas-legend { display:flex; flex-wrap:wrap; gap:6px 14px; padding:0; margin:0; list-style:none; font-size:.77rem; color:#e4eef9; }
+.atlas-legend li { display:flex; align-items:center; gap:6px; }
+.atlas-legend i { width:10px; height:10px; border:1px solid #71869b; border-radius:2px; flex:none; }
+.atlas-section { display:grid; gap:var(--obs-space-3); }
+.atlas-section-heading { color:var(--obs-muted); font-size:.85rem; }
+.atlas-muted { color:var(--obs-muted); }
+.atlas-page :is(p,ul,ol,dl){ margin-block:0; }
+.atlas-dna-content,.atlas-history { display:grid; gap:12px; }
+.atlas-facts,.atlas-numbers { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr)); gap:8px; }
+.atlas-facts > div,.atlas-number { display:grid; min-width:0; gap:3px; padding:10px; border:1px solid var(--obs-border); border-radius:var(--obs-radius-sm); }
+.atlas-facts dt,.atlas-number span { color:var(--obs-muted); font-size:.8rem; } .atlas-facts dd { margin:0; font-weight:650; }
+.atlas-number strong { font-size:1rem; }
+.atlas-gap { border-inline-start:3px solid var(--obs-control-border); background:var(--obs-page); padding:9px 11px; font-size:.82rem; }
+.atlas-dna details { border-block-start:1px solid var(--obs-border); padding-block-start:8px; }
+.atlas-dna summary { cursor:pointer; font-weight:650; padding-block:4px; }
+.atlas-history { padding-inline-start:20px; margin-block-start:8px!important; }
+.atlas-history li time,.atlas-sources small { display:block; color:var(--obs-muted); font-size:.82rem; }
+.atlas-table-frame { overflow:auto; max-width:100%; border:1px solid var(--obs-border); border-radius:var(--obs-radius-sm); }
+.atlas-table { width:100%; border-collapse:collapse; min-width:655px; font-size:.84rem; }
+.atlas-table caption { text-align:start; padding:10px 12px; color:var(--obs-muted); }
+.atlas-table :is(th,td) { text-align:start; padding:7px 12px; border-block-end:1px solid var(--obs-border); }
+.atlas-table thead { background:var(--obs-page); }
+.atlas-city-button { display:inline-flex; align-items:center; gap:7px; min-height:36px; cursor:pointer;
+  background:none; border:0; font:inherit; font-weight:650; color:var(--obs-text); text-align:start; padding:0; }
+.atlas-city-button[aria-pressed=true] { text-decoration:underline; }
+.atlas-pagination { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.atlas-sources { display:grid; gap:8px; padding-inline-start:18px; }
+@media(max-width:850px){ .atlas-grid {grid-template-columns:1fr;} }
+@media(max-width:650px){ .atlas-controls {grid-template-columns:1fr;} .atlas-map-header {grid-template-columns:1fr;}
+  .atlas-map {height:min(42vh,360px);} .atlas-legend {gap:5px 10px;} }

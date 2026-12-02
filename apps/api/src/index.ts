@@ -608,6 +608,10 @@ async function route(request: Request, env: Env): Promise<Response> {
     return json(await generateReport(env,user.tenantId,url.searchParams.get('days'),url.searchParams.get('kind')),200,{...corsHeaders(request,env),'Cache-Control':'no-store'});
   }
   if (request.method === "GET" && path === "/api/dashboard") {
+    const expectedTenant = url.searchParams.get("expectedTenant");
+    if (expectedTenant !== null && expectedTenant !== user.tenantId) {
+      throw new HttpError(403, "A organização da sessão mudou. Reabra o Observa para continuar.", "dashboard_session_changed");
+    }
     return json(
       await getDashboardSummary(env, user.tenantId, url.searchParams.get("days"), {
         channel: url.searchParams.get('channel') ?? undefined,

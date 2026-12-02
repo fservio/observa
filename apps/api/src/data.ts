@@ -116,7 +116,7 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
   const currentPressure = new Map(currentGroups.map((group) => [JSON.stringify([group.categoryCode, group.locationKey]), calculatePressure(group)]));
   const liveClusters = pressureClusters.results.map((cluster) => {
     const pressure = currentPressure.get(JSON.stringify([cluster.category_code, cluster.municipality_key]));
-    return { ...cluster, municipality_key: cluster.municipality_key, pressure_level: pressure?.level ?? "normal", pressure_score: pressure?.score ?? 0,
+    return { ...cluster, pressure_observed: pressure !== undefined, municipality_key: cluster.municipality_key, pressure_level: pressure?.level ?? "normal", pressure_score: pressure?.score ?? 0,
       velocity_6h: pressure?.velocity6h ?? 0, baseline_ratio: pressure?.baselineRatio ?? 0 };
   }).sort((a, b) => {
     const rank = { normal: 0, watch: 1, alert: 2, crisis: 3 };
@@ -159,19 +159,23 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
     territories: territories.results,
     timeline: timeline.results,
     pressureClusters: liveClusters.slice(0, 8),
-    municipalities: municipalityPressure.results.map((item) => ({
-      label: item.label,
-      ibgeCode: item.ibge_code,
-      mentions: Number(item.mentions ?? 0),
-      complaints: Number(item.complaints ?? 0),
-      highRisk: Number(item.high_risk ?? 0),
-      activeConnections: item.active_connections == null ? null : Number(item.active_connections),
-      complaintsPer10kConnections: item.active_connections
-        ? Number(((Number(item.complaints ?? 0) * 10_000) / Number(item.active_connections)).toFixed(2))
-        : null,
-      pressureScore: liveClusters.find((cluster) => cluster.municipality_key === item.location_key)?.pressure_score ?? 0,
-      pressureLevel: liveClusters.find((cluster) => cluster.municipality_key === item.location_key)?.pressure_level ?? "normal",
-    })).sort((a, b) => b.pressureScore - a.pressureScore || b.complaints - a.complaints),
+    municipalities: municipalityPressure.results.map((item) => {
+      const cluster = liveClusters.find((candidate) => candidate.municipality_key === item.location_key);
+      return {
+        label: item.label,
+        ibgeCode: item.ibge_code,
+        mentions: Number(item.mentions ?? 0),
+        complaints: Number(item.complaints ?? 0),
+        highRisk: Number(item.high_risk ?? 0),
+        activeConnections: item.active_connections == null ? null : Number(item.active_connections),
+        complaintsPer10kConnections: item.active_connections
+          ? Number(((Number(item.complaints ?? 0) * 10_000) / Number(item.active_connections)).toFixed(2))
+          : null,
+        pressureScore: cluster?.pressure_score ?? 0,
+        pressureLevel: cluster?.pressure_level ?? "normal",
+        hasPressureSignal: cluster?.pressure_observed ?? false,
+      };
+    }).sort((a, b) => b.pressureScore - a.pressureScore || b.complaints - a.complaints),
   };
 }
 

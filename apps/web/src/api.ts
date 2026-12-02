@@ -22,15 +22,21 @@ const demoMode = import.meta.env.VITE_DEMO_MODE !== "false";
 const apiUrl = import.meta.env.VITE_API_URL ?? "";
 const tenantSlug = import.meta.env.VITE_TENANT_SLUG ?? "observa";
 
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${apiUrl}${path}`, {
     ...init,
     credentials: "include",
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
-  const body = (await response.json()) as T & { message?: string };
-  if (!response.ok) throw new Error(body.message ?? "Não foi possível concluir a solicitação.");
-  return body;
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as { message?: string } | null;
+    throw new ApiError(body?.message ?? "Não foi possível concluir a solicitação.", response.status);
+  }
+  return await response.json() as T;
 }
 
 export const api = {
@@ -146,9 +152,11 @@ export const api = {
   async logout(): Promise<void> {
     if (!demoMode) await request("/api/auth/logout", { method: "POST" });
   },
-  async dashboard(days = 30, filters: DashboardFilters = {}, signal?: AbortSignal): Promise<DashboardData> {
-    if (demoMode) return { ...demoDashboard, periodDays: days };
-    return request<DashboardData>(`/api/dashboard?${new URLSearchParams({ days: String(days), ...filters })}`, { signal });
+  async dashboard(days = 30, filters: DashboardFilters = {}, signal?: AbortSignal, expectedTenant?: string): Promise<DashboardData> {
+    if (demoMode) return demoDashboard;
+    const query = new URLSearchParams({ days: String(days), ...filters });
+    if (expectedTenant !== undefined) query.set("expectedTenant", expectedTenant);
+    return request<DashboardData>(`/api/dashboard?${query}`, { signal });
   },
   async mentions(): Promise<Mention[]> {
     if (demoMode) return demoMentions;

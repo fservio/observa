@@ -36,7 +36,7 @@ export function setSessionContext(user: Pick<User, "id" | "tenantId"> | null) {
   sessionContext = user ? encodeURIComponent(JSON.stringify([user.tenantId, user.id])) : null;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   if (sessionContext && !["/api/auth/login", "/api/auth/me"].includes(path)) {
@@ -74,7 +74,7 @@ export const api = {
   savePilotConfig(settings: PilotSettings) {
     return request<PilotSettings>("/api/ai-core/settings", { method: "PUT", body: JSON.stringify(settings) });
   },
-  generatePilot(input: { task: "briefing" | "editorial"; mentionId: string; query: string }, user: Pick<User, "id" | "tenantId">, signal: AbortSignal) {
+  generatePilot(input: { task: "briefing" | "editorial"; mentionId: string; query: string; includeMemory?: boolean }, user: Pick<User, "id" | "tenantId">, signal: AbortSignal) {
     return request<CoreResult>("/api/ai-core/generate", { method: "POST", signal,
       body: JSON.stringify({ ...input, nonce: crypto.randomUUID(), expectedUser: user.id, expectedTenant: user.tenantId }),
     });

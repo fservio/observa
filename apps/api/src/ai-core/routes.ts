@@ -2,12 +2,15 @@ import { resolveAIEnv } from "../ai-settings";
 import { requireRole, requireUser } from "../auth";
 import { corsHeaders, HttpError, json, readJson } from "../http";
 import { enforceRequestRate } from "../shield/worker";
+import { memoryEgress } from "../memory/routes";
+import { context, readMemoryEvidence } from "../memory/documents";
+import { coreRetrieval } from "../memory/repository";
 import type { AuthUser, Env } from "../types";
 import { generationConfig, MODELS, pilotAvailable, readPilotSettings, savePilotSettings, type Settings } from "./config";
-import { CoreError, runCore, type Task } from "./core";
+import { CoreError, runCore, type Task, type Evidence, type Context as EvidenceContext } from "./core";
 import { D1Ledger, listPilotUsage, reconcileRun } from "./ledger";
 import { OpenAIProvider } from "./openai-provider";
-import { evidenceForMention, OperationalRetrieval } from "./source";
+import { evidenceForMention, minimizePublicMessage, OperationalRetrieval } from "./source";
 
 const objectKey = /^[A-Za-z0-9_-]{1,128}$/u;
 const noncePattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/iu;
@@ -24,7 +27,11 @@ const errors: Record<string, [number, string]> = {
 };
 
 type Audit = (action: string, id: string, meta: Record<string, unknown>) => Promise<void>;
-type GenerationInput = { task?: Task; query?: string; mentionId?: string; nonce?: string; expectedUser?: string; expectedTenant?: string };
+type GenerationInput = { task?: Task; query?: string; mentionId?: string; nonce?: string; expectedUser?: string; expectedTenant?: string; includeMemory?: boolean };
+
+async function mentionAvailable(env: Env, user: AuthUser, id: string) {
+  return env.DB.prepare("SELECT 1 FROM mentions WHERE id=? AND tenant_id=? AND status<>'dismissed'").bind(id,user.tenantId).first();
+}
 
 export async function aiCoreRoute(request: Request, env: Env, user: AuthUser, path: string, audit: Audit) {
   if (!path.startsWith("/api/ai-core/")) return null;
@@ -33,7 +40,7 @@ export async function aiCoreRoute(request: Request, env: Env, user: AuthUser, pa
   const { method } = request;
   const headers = corsHeaders(request, env);
   if (path === "/api/ai-core/settings" && method === "GET") {
-    return json({ settings: await readPilotSettings(env, user.tenantId), models: MODELS, canManage: user.role === "platform_admin" }, 200, headers);
+    return json({ settings: await readPilotSettings(env, user.tenantId), models: MODELS, canManage: user.role === "platform_admin", memoryEgress: memoryEgress(env) }, 200, headers);
   }
   if (path === "/api/ai-core/settings" && method === "PUT") {
     requireRole(user, ["platform_admin"]);
@@ -55,6 +62,17 @@ export async function aiCoreRoute(request: Request, env: Env, user: AuthUser, pa
   }
   const settings = await readPilotSettings(env, user.tenantId);
   if (!settings.enabled || !pilotAvailable(env, user)) throw new HttpError(403, "Piloto desativado para esta organização.", "ai_core_tenant_disabled");
+  const memoryCitation = path.match(/^\/api\/ai-core\/evidence\/([A-Za-z0-9_-]{1,128})\/memory%3A([a-f0-9-]{36})$/iu);
+  if (memoryCitation && method === "GET") {
+    const version = new URL(request.url).searchParams.get("version");
+    const row = version && memoryEgress(env) && await mentionAvailable(env,user,memoryCitation[1])
+      ? await readMemoryEvidence(env,user,memoryCitation[2],version) : null;
+    if (!row) throw new HttpError(404, "Referência institucional indisponível ou desatualizada.", "ai_core_evidence_unavailable");
+    await audit("ai_core.memory_cited", row.id, { version:row.version, documentId:row.documentId });
+    return json({ id:"memory:"+row.id, version:row.version, text:minimizePublicMessage(row.text),
+      kind:"institutional_reference", title:row.title, locator:row.locator,
+      validUntil:row.validUntil === null ? null : new Date(row.validUntil).toISOString() },200,headers);
+  }
   const citation = path.match(/^\/api\/ai-core\/evidence\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})$/u);
   if (citation && method === "GET") {
     const version = new URL(request.url).searchParams.get("version");
@@ -72,6 +90,26 @@ export async function aiCoreRoute(request: Request, env: Env, user: AuthUser, pa
       !query || !query.trim() || !task || !["briefing", "editorial"].includes(task)) {
     throw new HttpError(400, "Selecione a tarefa, a menção e informe o tema.", "invalid_request");
   }
+  const include = input.includeMemory === true;
+  if (include && (!memoryEgress(env) || !await mentionAvailable(env,user,mentionId))) {
+    throw new HttpError(403, "Uso de referências institucionais indisponível.", "memory_egress_denied");
+  }
+  const operational = new OperationalRetrieval(env,user,mentionId);
+  const memory = coreRetrieval(env.DB,context(user));
+  async function validateSnapshot(sources: readonly Pick<Evidence,"id"|"kind"|"version">[]) {
+    const active = await requireUser(request,env);
+    if (active.id !== user.id || active.tenantId !== user.tenantId || !pilotAvailable(env,active) ||
+        !(await readPilotSettings(env,user.tenantId)).enabled)
+      throw new HttpError(409,"A sessão mudou durante a análise.","ai_core_stale_snapshot");
+    const current = await evidenceForMention(env,active,mentionId!);
+    for (const source of sources) {
+      const allowed = source.kind === "institutional_reference"
+        ? memoryEgress(env) && await mentionAvailable(env,active,mentionId!) &&
+          await readMemoryEvidence(env,active,source.id.slice("memory:".length),source.version)
+        : current.some(row => row.id === source.id && row.version === source.version);
+      if (!allowed) throw new HttpError(409,"A fonte mudou durante a análise. Consulte a versão atual.","ai_core_stale_snapshot");
+    }
+  }
   await enforceRequestRate(request, env, "ai_core_generate", 8, [user.tenantId, user.id]);
   const resolved = await resolveAIEnv(env, user.tenantId);
   if (!resolved.OPENAI_API_KEY) throw new HttpError(503, "Provedor ainda não configurado.", "ai_not_configured");
@@ -79,19 +117,26 @@ export async function aiCoreRoute(request: Request, env: Env, user: AuthUser, pa
     new TextEncoder().encode(JSON.stringify([user.tenantId, user.id, nonce.toLowerCase()])))), b => b.toString(16).padStart(2, "0")).join("");
   const start = Date.now();
   const options = { config: generationConfig(settings), provider: new OpenAIProvider(resolved.OPENAI_API_KEY),
-    ledger: new D1Ledger(env.DB, user.id), retrieval: new OperationalRetrieval(env, user, mentionId), id: () => requestId,
+    ledger: new D1Ledger(env.DB, user.id), retrieval: include ? {
+      async search(ctx: EvidenceContext, topic: string) {
+        const base = await operational.search(ctx,topic);
+        try {
+          const refs = await memory.search(ctx,topic);
+          return [...base,...refs.map(ref => ({ ...ref, text:minimizePublicMessage(ref.text) })).filter(ref => ref.text)];
+        } catch (error) {
+          if (error instanceof Error && error.message === "candidate_limit_refine_query")
+            throw new HttpError(422,"Refine o tema. O limite de candidatos do Memory foi excedido.","memory_query_too_broad");
+          throw error;
+        }
+      }
+    } : operational, id: () => requestId,
+    beforeGenerate: include ? validateSnapshot : undefined,
     // Free-form topics are used solely for local retrieval.
     providerQuestion: task === "briefing" ? "Elabore um briefing interno com esta fonte." : "Elabore um rascunho sujeito a revisão com esta fonte.",
   };
   try {
     const result = await runCore(options, { tenantId: user.tenantId, actorId: user.id }, task, query.trim());
-    const currentUser = await requireUser(request, env);
-    const latest = await evidenceForMention(env, currentUser, mentionId);
-    if (currentUser.id !== user.id || currentUser.tenantId !== user.tenantId ||
-        !pilotAvailable(env, currentUser) || !(await readPilotSettings(env, user.tenantId)).enabled ||
-        !result.sources.every(source => latest.some(row => row.id === source.id && row.version === source.version))) {
-      throw new HttpError(409, "A sessão ou a fonte mudou durante a análise. Consulte a versão atual.", "ai_core_stale_snapshot");
-    }
+    await validateSnapshot(result.sources);
     await audit("ai_core.generated", requestId, { model: result.model, task, usage: result.usage, latencyMs: Date.now() - start });
     return json(result, 200, headers);
   } catch (error) {

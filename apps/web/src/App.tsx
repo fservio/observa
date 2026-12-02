@@ -19,6 +19,7 @@ import { branding } from "./branding";
 import { api } from "./api";
 import { LoginPage } from "./pages/LoginPage";
 import type { PageId, User } from "./types";
+import { canAccessPage, pageFromHash, pageHash, resolvePage } from "./navigation";
 
 const DashboardPage = lazy(() => import("./pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
 const MonitoringPage = lazy(() => import("./pages/MonitoringPage").then((module) => ({ default: module.MonitoringPage })));
@@ -56,12 +57,28 @@ function Brand() {
 export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState<PageId>("dashboard");
+  const [requestedPage, setRequestedPage] = useState<PageId>(() => pageFromHash(window.location.hash));
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     api.me().then(setUser).catch(() => setUser(null)).finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    const syncPage = () => {
+      setRequestedPage(pageFromHash(window.location.hash));
+      setSidebarOpen(false);
+    };
+    window.addEventListener("hashchange", syncPage);
+    return () => window.removeEventListener("hashchange", syncPage);
+  }, []);
+
+  function navigate(next: PageId) {
+    if (!user || !canAccessPage(next, user.role, api.demoMode)) return;
+    setRequestedPage(next);
+    setSidebarOpen(false);
+    if (window.location.hash !== pageHash(next)) window.location.hash = pageHash(next);
+  }
 
   async function logout() {
     await api.logout();
@@ -72,6 +89,7 @@ export function App() {
     return <div className="app-loading"><div className="loading-mark">{branding.symbol}</div><p>Preparando o monitoramento…</p></div>;
   }
   if (!user) return <LoginPage onAuthenticated={setUser} />;
+  const page = resolvePage(requestedPage, user.role, api.demoMode);
 
   const pageContent = {
     dashboard: <DashboardPage tenantName={user.tenantName} />,
@@ -98,20 +116,21 @@ export function App() {
 
   return (
     <div className="app-shell">
-      <aside className={`sidebar ${sidebarOpen ? "is-open" : ""}`}>
+      <aside id="app-sidebar" className={`sidebar ${sidebarOpen ? "is-open" : ""}`}>
         <div className="sidebar-head">
           <Brand />
           <button className="icon-button sidebar-close" aria-label="Fechar menu" onClick={() => setSidebarOpen(false)}><X /></button>
         </div>
         <nav className="main-nav" aria-label="Navegação principal">
           <p className="nav-section-label">Análise e operação</p>
-          {navigation.filter((item) => item.id !== "settings" || api.demoMode || ["platform_admin", "tenant_admin", "technician"].includes(user.role)).map((item) => {
+          {navigation.filter((item) => canAccessPage(item.id, user.role, api.demoMode)).map((item) => {
             const Icon = item.icon;
             return (
               <button
                 key={item.id}
                 className={`nav-link ${page === item.id ? "active" : ""}`}
-                onClick={() => { setPage(item.id); setSidebarOpen(false); }}
+                aria-current={page === item.id ? "page" : undefined}
+                onClick={() => navigate(item.id)}
               >
                 <Icon /><span>{item.label}</span>
                 {api.demoMode && item.id === "monitoring" && <em>12</em>}
@@ -134,14 +153,14 @@ export function App() {
 
       <section className="workspace">
         <header className="topbar">
-          <button className="icon-button mobile-menu" aria-label="Abrir menu" onClick={() => setSidebarOpen(true)}><Menu /></button>
+          <button className="icon-button mobile-menu" aria-label="Abrir menu" aria-controls="app-sidebar" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(true)}><Menu /></button>
           <div className="workspace-context">
             <PanelLeftClose /><span>{navigation.find((item) => item.id === page)?.label}</span>
           </div>
           <div className="topbar-actions">
             {api.demoMode && <span className="demo-badge">Ambiente demonstrativo</span>}
             <button className="icon-button notification-button" aria-label="Notificações indisponíveis" disabled><Bell /></button>
-            {(api.demoMode || ["platform_admin", "tenant_admin", "technician"].includes(user.role)) && <button className="icon-button" aria-label="Configurações" onClick={() => setPage("settings")}><Settings2 /></button>}
+            {canAccessPage("settings", user.role, api.demoMode) && <button className="icon-button" aria-label="Configurações" onClick={() => navigate("settings")}><Settings2 /></button>}
           </div>
         </header>
         <main className="page-content">

@@ -118,7 +118,7 @@ function DNA({data}:{data:AtlasDetail}) {
     </details>
   </div>;
 }
-export function AtlasPage() {
+export function AtlasPage({semanticAvailable=false}:{semanticAvailable?:boolean}) {
   const [overview,setOverview]=useState<AtlasOverview>();
   const [detail,setDetail]=useState<AtlasDetail>();
   const params=new URLSearchParams(window.location.hash.split("?")[1]);
@@ -180,6 +180,7 @@ export function AtlasPage() {
           <div className="atlas-section-heading"><MapPin size={19} aria-hidden="true" /><span>Municipal DNA</span></div>
           <h2 id="atlas-dna-title" tabIndex={-1} ref={dnaHeading}>{current?.name??"Ficha municipal"}</h2>
           {detail && detail.municipality.code===selected && <DNA data={detail} />}
+          {semanticAvailable && detail?.operationalAvailable && <a href={`#/conhecimento?ibge=${detail.municipality.code}`}>Pesquisar evidências deste município</a>}
           {detailError&&<p role="alert" className="form-error">{detailError}</p>}
           {!detail&&!detailError&&(selected?<LoadingState label="Carregando indicadores municipais…"/>:
             <EmptyState title="Selecione um município" description="Abra pelo mapa ou pela tabela abaixo para consultar os indicadores e a origem dos dados." />)}

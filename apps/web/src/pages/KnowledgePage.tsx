@@ -3,6 +3,7 @@ import { request } from "../api";
 import { EmptyState, LoadingState, PageHeader } from "../design-system";
 import type { DocumentDetail, Excerpt, Library, SearchHit, Version } from "../memory-types";
 import type { User } from "../types";
+import { SemanticSearch } from "./SemanticSearch";
 import "./memory.css";
 
 const base = "/api/memory/documents";
@@ -13,6 +14,7 @@ const body = (method: string, value: object): RequestInit => ({ method, body:JSO
 export function KnowledgePage({ user }: { user: User }) {
   return <div className="obs-knowledge">
     <PageHeader eyebrow="Base institucional" title="Conhecimento" />
+    {user.semanticAvailable && <SemanticSearch territorial={!!user.atlasAvailable} />}
     {user.memoryAvailable ? <Memory user={user} /> :
       <EmptyState title="Base documental indisponível" description="O Observa Memory está desabilitado neste ambiente." />}
   </div>;

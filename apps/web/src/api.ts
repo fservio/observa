@@ -74,7 +74,7 @@ export const api = {
   savePilotConfig(settings: PilotSettings) {
     return request<PilotSettings>("/api/ai-core/settings", { method: "PUT", body: JSON.stringify(settings) });
   },
-  generatePilot(input: { task: "briefing" | "editorial"; mentionId: string; query: string; includeMemory?: boolean }, user: Pick<User, "id" | "tenantId">, signal: AbortSignal) {
+  generatePilot(input: { task: "briefing" | "editorial"; mentionId: string; query: string; includeMemory?: boolean; useSemantic?: boolean }, user: Pick<User, "id" | "tenantId">, signal: AbortSignal) {
     return request<CoreResult>("/api/ai-core/generate", { method: "POST", signal,
       body: JSON.stringify({ ...input, nonce: crypto.randomUUID(), expectedUser: user.id, expectedTenant: user.tenantId }),
     });

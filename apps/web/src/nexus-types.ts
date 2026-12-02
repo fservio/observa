@@ -14,6 +14,7 @@ export interface NexusMention {
 }
 
 export interface NexusAnalysis {
+  semanticReview?: {complete:boolean;suggestions:{from:string;to:string;requiresReview:true}[]};
   version: string;
   complete: boolean;
   scanTruncated: boolean;

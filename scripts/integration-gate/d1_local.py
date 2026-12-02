@@ -40,6 +40,7 @@ def inspect(path, count, with_fixture=False):
         assert ("radar_reservations" in names) == (count >= 18)
         assert ("memory_versions" in names) == (count >= 19)
         assert ("atlas_service_grants" in names) == (count >= 20)
+        assert ("semantic_vectors" in names) == (count >= 21)
         if with_fixture:
             assert conn.execute("SELECT content FROM mentions WHERE id = 'qa-retained'").fetchone() == ("Registro sintético preservado",)
             assert conn.execute("SELECT role FROM users WHERE id = 'qa-user'").fetchone() == ("tenant_admin",)

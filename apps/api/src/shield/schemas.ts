@@ -33,6 +33,9 @@ const incident = {
   validUntil: nullable(text(64)), confirmed: boolean,
 };
 const schemas: Schema[] = [
+  ["POST", /^\/api\/semantic\/search$/, {query:text(2000),mode:id,municipalityCode:text(7),nonce:text(36)}],
+  ["POST", /^\/api\/semantic\/index$/, {chunkId:id,nonce:text(36)}],
+  ["POST", /^\/api\/semantic\/reconcile$/, {requestId:text(64),amount:integer,reference:id}],
   ["POST", /^\/api\/memory\/documents$/, { title: label, filename: label, content: text(32000), locator: label, validDays: integer, egress: boolean }],
   ["POST", /^\/api\/memory\/documents\/[^/]+\/versions$/, { filename: label, content: text(32000), locator: label, validDays: integer, egress: boolean }],
   ["POST", /^\/api\/memory\/documents\/[^/]+\/versions\/[^/]+\/approve$/, { revision: integer, manifest: text(64) }],
@@ -43,7 +46,7 @@ const schemas: Schema[] = [
   ["PUT", /^\/api\/radar\/coverage$/, { sourceId: id, municipalityCode: text(7), expected: boolean }],
   ["POST", /^\/api\/radar\/reconcile$/, { jobId: id, amount: integer, reference: id }],
   ["PATCH", /^\/api\/radar\/candidates\/[^/]+$/, { decision: text(16), note: long }],
-  ["POST", /^\/api\/ai-core\/generate$/, { task: id, query: text(2000), mentionId: id, nonce: text(36), expectedTenant: id, expectedUser: id, includeMemory: boolean }],
+  ["POST", /^\/api\/ai-core\/generate$/, { task: id, query: text(2000), mentionId: id, nonce: text(36), expectedTenant: id, expectedUser: id, includeMemory: boolean, useSemantic: boolean }],
   ["PUT", /^\/api\/ai-core\/settings$/, { enabled: boolean, dailyMicroUsd: integer, routineModel: id, strategicModel: id }],
   ["POST", /^\/api\/ai-core\/reconcile$/, { requestId: text(64), amount: integer, providerReference: id }],
   ["POST", /^\/api\/nexus\/analysis$/, { days: integer, expectedUser: id, expectedTenant: id }],

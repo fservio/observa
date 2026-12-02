@@ -1,0 +1,9 @@
+{
+  "overviewSamples": 15,
+  "overviewP50Ms": 41.33,
+  "overviewP95Ms": 56.55,
+  "municipalities": 224,
+  "d1ParallelReservations": 20,
+  "d1Accepted": 2,
+  "paidCalls": 0
+}

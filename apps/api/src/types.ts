@@ -19,6 +19,10 @@ export interface Env {
   ATLAS_ENABLED?: string;
   ATLAS_RELEASE_APPROVED?: string;
   ATLAS_PREVIEW_ENABLED?: string;
+  EDITOR_ENABLED?: string;
+  EDITOR_PREVIEW_ENABLED?: string;
+  EDITOR_RELEASE_APPROVED?: string;
+  EDITOR_AI_EGRESS_ENABLED?: string;
   COPILOT_ENABLED?: string;
   COPILOT_AI_EGRESS_ENABLED?: string;
   COPILOT_RELEASE_APPROVED?: string;

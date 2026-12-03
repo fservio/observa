@@ -14,6 +14,7 @@ export type Reply =
   | {mode:Mode;status:"insufficient";reason:"no_evidence"|"incomplete_scope"};
 
 export interface Dependencies {
+  editorialFormat?: string;
   authorize():Promise<Scope>;
   read(ctx:Context,input:Input):Promise<ReadResult>;
   core(ctx:Context,input:Input):Promise<{config:Config;provider:Provider;ledger:Ledger;id:string;checkReservation:()=>Promise<boolean>}>;
@@ -96,7 +97,7 @@ export async function ask(deps:Dependencies,input:Input):Promise<Reply> {
     })) throw new CopilotError("evidence_changed",409);
     references=current.references.filter(ref=>sent.some(item=>item.id===ref.id));
   }
-  const result=await runCore({...core,id:()=>core.id,providerQuestion:p.providerQuestion,
+  const result=await runCore({...core,id:()=>core.id,providerQuestion:p.providerQuestion+(deps.editorialFormat? " Formato editorial: "+deps.editorialFormat+". Preserve incertezas. Use apenas afirmações operacionais literalmente sustentadas.":""),
     retrieval:{async search(ctx,query) {
       if(ctx.tenantId!==scope.ctx.tenantId || ctx.actorId!==scope.ctx.actorId || query!==p.query)
         throw new CopilotError("forbidden",403);

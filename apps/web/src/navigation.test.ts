@@ -48,3 +48,10 @@ it("resolves Copilot only for an available authenticated workspace", () => {
   expect(resolvePage("copilot","tenant_admin",false,false,false,false,false,true)).toBe("copilot");
   expect(resolvePage("copilot","tenant_admin",true,false,false,false,false,true)).toBe("dashboard");
 });
+
+it("exposes Content Studio only in the authenticated feature scope", () => {
+  expect(pageFromHash("#/editor")).toBe("editor");
+  expect(resolvePage("editor","director")).toBe("dashboard");
+  expect(resolvePage("editor","director",false,false,false,false,false,false,true)).toBe("editor");
+  expect(resolvePage("editor","director",true,false,false,false,false,false,true)).toBe("dashboard");
+});

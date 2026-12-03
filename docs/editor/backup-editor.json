@@ -1,0 +1,11 @@
+{
+  "synthetic": true,
+  "tables": {
+    "editor_drafts": 2,
+    "editor_revisions": 3,
+    "editor_decisions": 1
+  },
+  "integrity": "ok",
+  "foreign_key_violations": 0,
+  "history_preserved": true
+}

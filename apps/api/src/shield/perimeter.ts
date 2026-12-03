@@ -53,7 +53,7 @@ export function hardenResponse(response: Response, request: Request, config: Per
     headers.set("Access-Control-Allow-Origin", config.webOrigin);
     headers.set("Access-Control-Allow-Credentials", "true");
     headers.set("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS");
-    headers.set("Access-Control-Allow-Headers", "Content-Type, X-Bootstrap-Token, X-Observa-Context");
+    headers.set("Access-Control-Allow-Headers", "Content-Type, X-Bootstrap-Token, X-Observa-Context, X-Observa-Editor-Revision");
   }
   return new Response(response.body, {status: response.status, statusText: response.statusText, headers});
 }

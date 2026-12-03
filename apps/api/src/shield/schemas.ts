@@ -32,7 +32,14 @@ const incident = {
   startedAt: text(64), estimatedNormalizationAt: nullable(text(64)), normalizedAt: nullable(text(64)),
   validUntil: nullable(text(64)), confirmed: boolean,
 };
+const editorRef:Check = v => record(v) && Object.keys(v).length===3 && id(v.id) && id(v.version) && text(1200)(v.quote);
 const schemas: Schema[] = [
+  ["POST", /^\/api\/editor\/drafts$/, {format:id,title:label,reviewerId:id,nonce:text(36)}],
+  ["POST", /^\/api\/editor\/drafts\/[^/]+\/revisions$/, {expectedRevision:integer,body:text(12000),refs:array(20,editorRef)}],
+  ["POST", /^\/api\/editor\/drafts\/[^/]+\/decision$/, {revision:integer,decision:id,reason:text(2000),checklist:map(boolean)}],
+  ["POST", /^\/api\/editor\/drafts\/[^/]+\/generation$/, {expectedRevision:integer,municipality:text(7),nonce:text(36)}],
+  ["POST", /^\/api\/editor\/drafts\/[^/]+\/seal$/, {}],
+  ["POST", /^\/api\/editor\/sources$/, {term:text(160)}],
   ["POST", /^\/api\/copilot\/ask$/, {mode:id,question:text(1600),municipality:text(7),nonce:text(36),sessionRevision:text(64),useSemantic:boolean}],
   ["POST", /^\/api\/semantic\/search$/, {query:text(2000),mode:id,municipalityCode:text(7),nonce:text(36)}],
   ["POST", /^\/api\/semantic\/index$/, {chunkId:id,nonce:text(36)}],

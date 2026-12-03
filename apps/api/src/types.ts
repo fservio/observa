@@ -19,6 +19,13 @@ export interface Env {
   ATLAS_ENABLED?: string;
   ATLAS_RELEASE_APPROVED?: string;
   ATLAS_PREVIEW_ENABLED?: string;
+  VOICE_ENABLED?: string;
+  VOICE_PREVIEW_ENABLED?: string;
+  VOICE_RELEASE_APPROVED?: string;
+  VOICE_AI_EGRESS_ENABLED?: string;
+  VOICE_MODEL?: string;
+  VOICE_AUDIO?: R2Bucket;
+  VOICE_QUEUE?: Queue<import("./voice/worker").VoiceJob>;
   EDITOR_ENABLED?: string;
   EDITOR_PREVIEW_ENABLED?: string;
   EDITOR_RELEASE_APPROVED?: string;

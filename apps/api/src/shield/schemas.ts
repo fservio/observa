@@ -34,6 +34,12 @@ const incident = {
 };
 const editorRef:Check = v => record(v) && Object.keys(v).length===3 && id(v.id) && id(v.version) && text(1200)(v.quote);
 const schemas: Schema[] = [
+  ["POST", /^\/api\/voice\/sources$/, {station:label,program:label,provenance:text(400),municipality:text(7),rightsRef:label,
+    reviewerId:id,egressRef:label,expires:text(64),retentionDays:integer,publicBroadcast:boolean}],
+  ["POST", /^\/api\/voice\/sources\/[^/]+\/revoke$/, {}],
+  ["POST", /^\/api\/voice\/search$/, {term:text(160)}],
+  ["POST", /^\/api\/voice\/reconcile$/, {id:text(64),amount:integer,reference:id}],
+  ["POST", /^\/api\/voice\/recordings\/[^/]+\/\d+\/review$/, {expected:integer,text:text(24000)}],
   ["POST", /^\/api\/editor\/drafts$/, {format:id,title:label,reviewerId:id,nonce:text(36)}],
   ["POST", /^\/api\/editor\/drafts\/[^/]+\/revisions$/, {expectedRevision:integer,body:text(12000),refs:array(20,editorRef)}],
   ["POST", /^\/api\/editor\/drafts\/[^/]+\/decision$/, {revision:integer,decision:id,reason:text(2000),checklist:map(boolean)}],

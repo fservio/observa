@@ -10,6 +10,7 @@ import type { PageId, User } from "./types";
 import { canAccessPage, pageFromHash, pageHash, resolvePage } from "./navigation";
 
 const RadarPage = lazy(() => import('./pages/RadarPage').then(module => ({ default:module.RadarPage })));
+const VoiceCenter = lazy(() => import("./voice/VoiceCenter").then(module => ({default:module.VoiceCenter})));
 const EditorWorkspace = lazy(() => import("./editor/EditorWorkspace").then(module => ({default:module.EditorWorkspace})));
 const CopilotWorkspace = lazy(() => import("./copilot/CopilotWorkspace").then(module => ({default:module.CopilotWorkspace})));
 const AtlasPage = lazy(() => import("./pages/AtlasPage").then(module => ({ default: module.AtlasPage })));
@@ -62,7 +63,7 @@ export function App() {
   }, []);
 
   function navigate(next: PageId) {
-    if (!user || !canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable, user.editorAvailable)) return;
+    if (!user || !canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable, user.editorAvailable, user.voiceAvailable)) return;
     setHash(pageHash(next));
     if (window.location.hash !== pageHash(next)) window.location.hash = pageHash(next);
   }
@@ -87,7 +88,7 @@ export function App() {
     return <div className="app-loading"><div className="loading-mark">{branding.symbol}</div><p>Preparando o monitoramento…</p></div>;
   }
   if (!user) return <LoginPage onAuthenticated={updateSession} />;
-  const page = resolvePage(requestedPage, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable, user.editorAvailable);
+  const page = resolvePage(requestedPage, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable, user.editorAvailable, user.voiceAvailable);
 
   const pageContent = {
     dashboard: <DashboardPage key={user.tenantId + ":" + user.id} tenantId={user.tenantId} tenantName={user.tenantName} atlasAvailable={user.atlasAvailable} />,
@@ -98,6 +99,7 @@ export function App() {
     reports: <ReportsPage />,
     settings: <SettingsPage user={user} />,
     cases: <CasesPage key={hash} user={user} initialCaseId={new URLSearchParams(hash.split("?")[1]).get("case") ?? undefined} />,
+    voice: <VoiceCenter key={user.tenantId + ":" + user.id} />,
     editor: <EditorWorkspace key={user.tenantId + ":" + user.id} userId={user.id} />,
     copilot: <CopilotWorkspace key={user.tenantId + ":" + user.id} />,
     atlas: <AtlasPage key={user.tenantId + ":" + user.id + hash} semanticAvailable={user.semanticAvailable} />,
@@ -128,7 +130,7 @@ export function App() {
       user={user}
       page={page}
       demoMode={api.demoMode}
-      canAccess={(next) => canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable, user.editorAvailable)}
+      canAccess={(next) => canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable, user.editorAvailable, user.voiceAvailable)}
       onNavigate={navigate}
       onLogout={logout}
       logoutPending={logoutPending}

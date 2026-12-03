@@ -1,0 +1,14 @@
+{
+  "inputSeconds": 62,
+  "bytes": 1984044,
+  "segments": 2,
+  "uploadMs": 142.75,
+  "queueReadyMs": 252.82,
+  "detailReads": 15,
+  "detailP50Ms": 16.11,
+  "detailP95Ms": 18.39,
+  "reviewAttempts": 5,
+  "reviewAccepted": 1,
+  "providerCalls": 0,
+  "costUsd": 0
+}

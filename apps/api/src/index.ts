@@ -1,3 +1,6 @@
+import { voiceRoute } from "./voice/route";
+import { available as voiceAvailable } from "./voice/access";
+import { failedVoiceJob,maintainVoice,runVoiceJob,voiceJobs,type VoiceJob } from "./voice/worker";
 import { editorAvailable,editorRoute } from "./editor/route";
 import { copilotRoute } from "./copilot/route";
 import { copilotFlags } from "./copilot/access";
@@ -545,6 +548,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (atlas) return atlas;
   const semantic = await semanticRoute(request,env,user,path);
   if (semantic) return semantic;
+  const voice = await voiceRoute(request,env,user,path);
+  if (voice) return voice;
   const editor = await editorRoute(request,env,user,path,(action,id,metadata)=>audit(env,user,user.tenantId,action,"editor",id,metadata));
   if (editor) return editor;
   const copilot = await copilotRoute(request,env,user,path,(action,id,metadata)=>audit(env,user,user.tenantId,action,"copilot",id,metadata));
@@ -663,7 +668,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     );
   }
   if (request.method === "GET" && path === "/api/auth/me") {
-    return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user), aiCoreAvailable: pilotAvailable(env, user), radarAvailable:radarAvailable(env,user), memoryAvailable:memoryAvailable(env), atlasAvailable:atlasAvailable(env), semanticAvailable:semanticAvailable(env), copilotAvailable:copilotFlags(env).available, editorAvailable:editorAvailable(env) } }, 200, corsHeaders(request, env));
+    return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user), aiCoreAvailable: pilotAvailable(env, user), radarAvailable:radarAvailable(env,user), memoryAvailable:memoryAvailable(env), atlasAvailable:atlasAvailable(env), semanticAvailable:semanticAvailable(env), copilotAvailable:copilotFlags(env).available, editorAvailable:editorAvailable(env),voiceAvailable:voiceAvailable(env) } }, 200, corsHeaders(request, env));
   }
   if (request.method === "GET" && path === "/api/reports") {
     return json(await generateReport(env,user.tenantId,url.searchParams.get('days'),url.searchParams.get('kind')),200,{...corsHeaders(request,env),'Cache-Control':'no-store'});
@@ -763,15 +768,29 @@ export default {
       }));
       return;
     }
+    if (_controller.cron === "*/5 * * * *" && env.VOICE_AUDIO) context.waitUntil(maintainVoice(env).catch(()=>{
+      console.error("voice.maintenance_failed");
+      throw new Error("Falha na manutenção do Voice.");
+    }));
     context.waitUntil(scheduleCollections(env, _controller.cron !== "*/5 * * * *"));
     if (env.SENTINEL_ENABLED === "true" && _controller.cron === SENTINEL_CRON) {
       context.waitUntil(scanSentinel(env));
     }
   },
-  async queue(batch: MessageBatch<CollectionMessage>, env: Env): Promise<void> {
+  async queue(batch: MessageBatch<CollectionMessage|VoiceJob>, env: Env): Promise<void> {
     for (const message of batch.messages) {
+      if (batch.queue === "observa-voice-staging") {
+        if (!voiceJobs(message.body)) { message.ack(); continue; }
+        try { await runVoiceJob(env,message.body); message.ack(); }
+        catch {
+          if(message.attempts>=4) await failedVoiceJob(env,message.body).catch(()=>{console.error("voice.dlq_state_failed");});
+          message.retry();
+        }
+        continue;
+      }
+      if (message.body.kind === "voice") { message.ack(); continue; }
       try { await executeJob(env, message.body); message.ack(); }
       catch { if (message.attempts < 3) message.retry(); else message.ack(); }
     }
   },
-} satisfies ExportedHandler<Env, CollectionMessage>;
+} satisfies ExportedHandler<Env, CollectionMessage|VoiceJob>;

@@ -18,11 +18,10 @@ export class SemanticLedger implements Ledger {
       WHERE s.tenant_id=? AND s.enabled=1 AND
         ((?='embedding_query' AND p.query_egress=1) OR (?='embedding_index' AND u.role='platform_admin'))
       AND ? <= MIN(?,s.daily_micro_usd)
-       - COALESCE((SELECT SUM(charged_micro_usd) FROM ai_core_runs WHERE tenant_id=s.tenant_id AND day=?),0)
-       - COALESCE((SELECT SUM(charged_micro_usd) FROM semantic_runs WHERE tenant_id=s.tenant_id AND day=?),0)
+       - COALESCE((SELECT SUM(charged_micro_usd) FROM ai_usage_charges WHERE tenant_id=s.tenant_id AND day=?),0)
       ON CONFLICT(tenant_id,request_id) DO NOTHING RETURNING request_id`)
       .bind(id,day,this.space.model,this.space.revision,this.space.dimensions,this.task,amount,amount,priceVersion,
-        this.user.id,tenant,this.task,this.task,amount,cap,day,day).first();
+        this.user.id,tenant,this.task,this.task,amount,cap,day).first();
     return result!==null;
   }
 
@@ -49,7 +48,8 @@ export async function reconcileEmbedding(db:D1Database,user:AuthUser,id:string,a
     WHERE tenant_id=? AND request_id=? AND
       (state='unknown' OR (state='reserved' AND created_at<=datetime('now','-2 minutes')))
     AND NOT EXISTS(SELECT 1 FROM ai_core_runs r WHERE r.tenant_id=semantic_runs.tenant_id AND r.provider_reference=?)
-    RETURNING request_id`).bind(amount,user.id,ref,user.tenantId,id,ref).first();
+    AND NOT EXISTS(SELECT 1 FROM ai_audio_runs a WHERE a.tenant_id=semantic_runs.tenant_id AND a.provider_reference=?)
+    RETURNING request_id`).bind(amount,user.id,ref,user.tenantId,id,ref,ref).first();
   if (!row) throw new HttpError(409,"Execução indisponível ou referência já utilizada.");
   return {reconciled:true};
 }

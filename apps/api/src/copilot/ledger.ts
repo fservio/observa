@@ -13,8 +13,7 @@ export const COPILOT_RESERVE_SQL = `INSERT INTO ai_core_runs
   JOIN sessions scope ON scope.id=? AND scope.user_id=u.id AND datetime(scope.expires_at)>CURRENT_TIMESTAMP
   WHERE s.tenant_id=? AND s.enabled=1 AND u.role=? AND ? IN (s.routine_model,s.strategic_model)
   AND ? <= MIN(?,s.daily_micro_usd)
-    - COALESCE((SELECT SUM(charged_micro_usd) FROM ai_core_runs WHERE tenant_id=s.tenant_id AND day=?),0)
-    - COALESCE((SELECT SUM(charged_micro_usd) FROM semantic_runs WHERE tenant_id=s.tenant_id AND day=?),0)
+    - COALESCE((SELECT SUM(charged_micro_usd) FROM ai_usage_charges WHERE tenant_id=s.tenant_id AND day=?),0)
   AND NOT EXISTS(SELECT 1 FROM ai_core_runs c WHERE c.tenant_id=s.tenant_id AND c.actor_id=u.id
     AND c.copilot_mode IS NOT NULL AND c.state='reserved' AND c.created_at>datetime('now','-2 minutes'))
   AND (SELECT count(*) FROM ai_core_runs c WHERE c.tenant_id=s.tenant_id
@@ -29,7 +28,7 @@ export class CopilotLedger extends D1Ledger {
     if (tenant!==this.user.tenantId) return false;
     return Boolean(await this.dbCopilot.prepare(COPILOT_RESERVE_SQL)
       .bind(day,id,amount,amount,model,task,PRICE_VERSION,POLICY_VERSION,this.mode,this.user.id,this.sessionId,
-        tenant,this.user.role,model,amount,cap,day,day).first());
+        tenant,this.user.role,model,amount,cap,day).first());
   }
 
   async checkLive(id:string) {

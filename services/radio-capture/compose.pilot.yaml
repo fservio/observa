@@ -1,0 +1,7 @@
+# This override replaces the closed preview network with a dedicated host network.
+# Create it and validate the host firewall before setting RADIO_FIREWALL_READY.
+networks:
+  capture:
+    internal: !reset null
+    external: true
+    name: observa-radio-egress

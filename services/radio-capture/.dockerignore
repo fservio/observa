@@ -1,0 +1,8 @@
+data
+config
+.env
+.git
+__pycache__
+tests
+apps
+*.zip

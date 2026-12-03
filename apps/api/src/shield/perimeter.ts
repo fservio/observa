@@ -25,6 +25,7 @@ export function guardRequest(request: Request, config: PerimeterConfig): void {
       throw new ShieldError(405, "method_denied");
     return;
   }
+  if (!origin && request.method==="POST" && path==="/api/internal/radio/ingest") return;
   if (safe.has(request.method)) return;
   if (request.method !== "POST" && request.method !== "PUT" &&
       request.method !== "PATCH" && request.method !== "DELETE")

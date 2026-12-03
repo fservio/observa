@@ -34,6 +34,11 @@ const incident = {
 };
 const editorRef:Check = v => record(v) && Object.keys(v).length===3 && id(v.id) && id(v.version) && text(1200)(v.quote);
 const schemas: Schema[] = [
+  ["POST", /^\/api\/radio\/workers$/, {id,hash:text(64),expires:text(64)}],
+  ["POST", /^\/api\/radio\/directory$/, {sourceId:id,workerId:id,stream:text(2048),format:text(3),authorizationId:id,
+    transferRef:label,aiRef:label,expires:text(64),maxBytes:integer,approved:boolean,
+    windows:array(30,item=>record(item)&&array(7,integer)(item.days)&&text(5)(item.start)&&text(5)(item.end))}],
+  ["POST", /^\/api\/radio\/(?:workers|directory)\/[^/]+\/revoke$/, {}],
   ["POST", /^\/api\/voice\/sources$/, {station:label,program:label,provenance:text(400),municipality:text(7),rightsRef:label,
     reviewerId:id,egressRef:label,expires:text(64),retentionDays:integer,publicBroadcast:boolean}],
   ["POST", /^\/api\/voice\/sources\/[^/]+\/revoke$/, {}],

@@ -1,0 +1,12 @@
+{
+  "inboundSeconds": 15,
+  "bytes": 480044,
+  "ingestMs": 161.04,
+  "availableMs": 370.77,
+  "identicalReplay": true,
+  "conflictingManifestDenied": true,
+  "crossTenantDenied": true,
+  "playbackHashMatches": true,
+  "providerCalls": 0,
+  "costUsd": 0
+}

@@ -52,7 +52,7 @@ export function withActor(env:Env,who:Session,sql:string,...params:unknown[]) {
 export function clipFromSql() {
   return `SELECT r.tenant_id AS tenantId,r.id AS recordingId,r.source_id AS sourceId,r.object_key AS key,
     x.hash,x.start_sample AS startSample,x.end_sample AS endSample,MIN(s.expires_ms,r.expires_ms) AS expiresAt,
-    s.egress_ref AS egressRef,s.owner_id AS ownerId,x.state,r.hash AS originalHash,s.municipality
+    CASE WHEN ${radioEgressPermit} THEN s.egress_ref END AS egressRef,s.owner_id AS ownerId,x.state,r.hash AS originalHash,s.municipality
     FROM voice_recordings r JOIN voice_sources s ON s.tenant_id=r.tenant_id AND s.id=r.source_id
     JOIN voice_segments x ON x.tenant_id=r.tenant_id AND x.recording_id=r.id`;
 }
@@ -109,4 +109,7 @@ export function recordAudit(env:Env,who:Session,action:string,id:string,metadata
   return env.DB.prepare(`INSERT INTO audit_logs(id,tenant_id,user_id,action,entity_type,entity_id,metadata_json)
     SELECT ?,?,?,?,'voice',?,? WHERE changes()=1`).bind(crypto.randomUUID(),user.tenantId,user.id,action,id,JSON.stringify(metadata));
 }
+export const radioEgressPermit=`(r.radio_capture=0 OR EXISTS(SELECT 1 FROM radio_directory d
+ WHERE d.tenant_id=r.tenant_id AND d.source_id=r.source_id AND d.ai_ref IS NOT NULL
+ AND d.revoked_ms IS NULL AND d.expires_ms>${nowSql}))`;
 export const maxRecordingSamples=RATE*600;

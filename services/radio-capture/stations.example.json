@@ -1,0 +1,40 @@
+{
+  "tenant_id": "tenant_piloto",
+  "enabled": false,
+  "delivery_enabled": false,
+  "ingest_url": "https://observa.example.invalid/api/internal/radio/ingest",
+  "segment_seconds": 60,
+  "session_seconds": 180,
+  "max_parallel": 3,
+  "spool_max_bytes": 1073741824,
+  "delivery_batch": 4,
+  "stations": [
+    {
+      "id": "radio_piloto_01",
+      "name": "Emissora a validar",
+      "municipality": "Teresina",
+      "enabled": false,
+      "capture_authorized": false,
+      "transfer_authorized": false,
+      "authorization_id": "pendente",
+      "policy_version": "v1",
+      "expires_at": "2000-01-01T00:00:00Z",
+      "stream_url": "",
+      "format": "mp3",
+      "timezone": "America/Fortaleza",
+      "windows": [
+        {
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "start": "07:00",
+          "end": "09:00"
+        }
+      ]
+    }
+  ]
+}

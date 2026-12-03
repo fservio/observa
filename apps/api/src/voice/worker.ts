@@ -1,7 +1,7 @@
 import { reserveCost, runVoice, type AudioGrant } from "./engine";
 import { sha256 } from "./wav";
 import { audioFromR2, available, clipFromSql, external, model, nowSql, ownerLive, price, priceVersion,
-  recordingLive, sourceLive, uuid, type ClipRow } from "./access";
+  recordingLive, radioEgressPermit, sourceLive, uuid, type ClipRow } from "./access";
 import { resolveAIEnv } from "../ai-settings";
 import { openAITranscriber } from "./openai-provider";
 import type { Env } from "../types";
@@ -74,7 +74,7 @@ export async function runVoiceJob(env:Env,job:VoiceJob, transport:typeof fetch=f
           JOIN voice_segments x ON x.tenant_id=r.tenant_id AND x.recording_id=r.id ${joins}
           JOIN ai_core_tenant_settings b ON b.tenant_id=r.tenant_id AND b.enabled=1
           WHERE r.tenant_id=? AND r.id=? AND x.start_sample=? AND x.hash=? AND ${active}
-          AND x.state='queued' AND s.egress_ref IS NOT NULL AND ?<= b.daily_micro_usd-COALESCE(
+          AND x.state='queued' AND s.egress_ref IS NOT NULL AND ${radioEgressPermit} AND ?<= b.daily_micro_usd-COALESCE(
             (SELECT SUM(charged_micro_usd) FROM ai_usage_charges WHERE tenant_id=b.tenant_id AND day=date('now')),0)
           AND (SELECT COUNT(*) FROM ai_audio_runs a WHERE a.tenant_id=r.tenant_id AND a.state='reserved' AND a.created_ms>${nowSql}-120000)<2
           ON CONFLICT DO NOTHING`).bind(id,model,priceVersion,amount,amount,job.tenantId,job.recordingId,job.startSample,clip.hash,amount);
@@ -97,7 +97,7 @@ export async function runVoiceJob(env:Env,job:VoiceJob, transport:typeof fetch=f
           JOIN voice_segments x ON x.tenant_id=r.tenant_id AND x.recording_id=r.id ${joins}
           JOIN ai_audio_runs a ON a.tenant_id=r.tenant_id AND a.request_id=? AND a.state='reserved'
           WHERE r.tenant_id=? AND r.id=? AND x.start_sample=? AND x.hash=? AND x.state='processing' AND ${active}
-          AND s.egress_ref IS NOT NULL AND NOT EXISTS(SELECT 1 FROM voice_transcripts v WHERE v.tenant_id=r.tenant_id
+          AND s.egress_ref IS NOT NULL AND ${radioEgressPermit} AND NOT EXISTS(SELECT 1 FROM voice_transcripts v WHERE v.tenant_id=r.tenant_id
             AND v.recording_id=r.id AND v.start_sample=x.start_sample)`)
           .bind(result.text,textHash,result.key,job.tenantId,job.recordingId,job.startSample,grant.audioHash);
         const mark=query(env,job,`UPDATE voice_segments SET state='transcribed' WHERE ${segment} AND changes()=1`);
@@ -140,10 +140,15 @@ export async function maintainVoice(env:Env) {
     WHERE rowid IN (SELECT r.rowid FROM voice_recordings r JOIN voice_sources s ON s.tenant_id=r.tenant_id AND s.id=r.source_id
       WHERE (r.state='ready' AND (r.expires_ms<=${nowSql} OR s.revoked_ms IS NOT NULL OR s.expires_ms<=${nowSql}))
       OR (r.state='uploading' AND r.created_ms<${nowSql}-600000) OR r.state='purging' LIMIT 20)
-    RETURNING tenant_id AS tenantId,id,object_key AS key`).all<{tenantId:string;id:string;key:string}>();
+    RETURNING tenant_id AS tenantId,id,object_key AS key,radio_capture AS radio`).all<{tenantId:string;id:string;key:string;radio:number}>();
   for(const row of stale.results){
     await env.VOICE_AUDIO.delete(row.key);
+    const extra=row.radio?[
+      env.DB.prepare("UPDATE radio_outbox SET status='expired' WHERE tenant_id=? AND recording_id=? AND status='pending'").bind(row.tenantId,row.id),
+      env.DB.prepare(`INSERT OR IGNORE INTO radio_disposals VALUES(?,?,${nowSql})`).bind(row.tenantId,row.id),
+    ]:[];
     await env.DB.batch([
+      ...extra,
       env.DB.prepare("DELETE FROM voice_transcripts WHERE tenant_id=? AND recording_id=?").bind(row.tenantId,row.id),
       env.DB.prepare(`UPDATE voice_recordings SET state='purged',origin_ref='retention',aired_at=NULL
         WHERE tenant_id=? AND id=? AND state='purging'`).bind(row.tenantId,row.id),
@@ -152,7 +157,8 @@ export async function maintainVoice(env:Env) {
   if(available(env)){
     const jobs=await env.DB.prepare(`SELECT 'voice' AS kind,x.tenant_id AS tenantId,x.recording_id AS recordingId,x.start_sample AS startSample
       FROM voice_segments x JOIN voice_recordings r ON r.tenant_id=x.tenant_id AND r.id=x.recording_id
-      WHERE x.state='queued' AND r.state='ready' ORDER BY r.created_ms LIMIT 32`).all<VoiceJob>();
+      WHERE x.state='queued' AND r.state='ready' AND (r.radio_capture=0 OR EXISTS(SELECT 1 FROM radio_outbox o
+        WHERE o.tenant_id=r.tenant_id AND o.recording_id=r.id AND o.status='sent' AND o.sent_ms<${nowSql}-300000)) ORDER BY r.created_ms LIMIT 32`).all<VoiceJob>();
     await enqueueVoice(env,jobs.results);
   }
 }

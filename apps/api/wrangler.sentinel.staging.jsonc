@@ -28,6 +28,11 @@
     "ATLAS_ENABLED": "false",
     "ATLAS_RELEASE_APPROVED": "false",
     "ATLAS_PREVIEW_ENABLED": "false",
+    "VOICE_ENABLED": "false",
+    "VOICE_PREVIEW_ENABLED": "false",
+    "VOICE_RELEASE_APPROVED": "false",
+    "VOICE_AI_EGRESS_ENABLED": "false",
+    "VOICE_MODEL": "gpt-transcribe",
     "EDITOR_ENABLED": "false",
     "EDITOR_PREVIEW_ENABLED": "false",
     "EDITOR_RELEASE_APPROVED": "false",
@@ -59,6 +64,11 @@
       "migrations_dir": "migrations"
     }
   ],
+  "r2_buckets": [{"binding":"VOICE_AUDIO","bucket_name":"observa-voice-staging-private"}],
+  "queues": {
+    "producers": [{"binding":"VOICE_QUEUE","queue":"observa-voice-staging"}],
+    "consumers": [{"queue":"observa-voice-staging","max_batch_size":1,"max_batch_timeout":1,"max_retries":3,"max_concurrency":2,"dead_letter_queue":"observa-voice-staging-dlq"}]
+  },
   "triggers": {
     "crons": [
       "*/5 * * * *",

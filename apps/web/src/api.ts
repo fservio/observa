@@ -36,7 +36,7 @@ export function setSessionContext(user: Pick<User, "id" | "tenantId"> | null) {
   sessionContext = user ? encodeURIComponent(JSON.stringify([user.tenantId, user.id])) : null;
 }
 
-export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function sendAuthenticated(path: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers);
   if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   if (sessionContext && !["/api/auth/login", "/api/auth/me"].includes(path)) {
@@ -51,7 +51,17 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const body = await response.json().catch(() => null) as { message?: string; error?: string } | null;
     throw new ApiError(body?.message ?? "Não foi possível concluir a solicitação.", response.status, body?.error);
   }
-  return await response.json() as T;
+  return response;
+}
+
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  return await (await sendAuthenticated(path,init)).json() as T;
+}
+
+export async function voiceAudio(recordId:string,startSample:number,signal:AbortSignal) {
+  const response=await sendAuthenticated("/api/voice/recordings/"+encodeURIComponent(recordId)+"/"+startSample+"/audio",{signal});
+  if(response.headers.get("Content-Type")!=="audio/wav") throw new ApiError("O áudio não está disponível.",415);
+  return response.blob();
 }
 
 export const api = {

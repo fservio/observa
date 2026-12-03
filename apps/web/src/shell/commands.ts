@@ -11,6 +11,7 @@ export const GROUPS: readonly ShellGroup[] = ["Inteligência", "Resposta", "Conh
 export const COMMANDS: readonly ShellCommand[] = [
   { id: "dashboard", group: "Inteligência", label: "Visão executiva", keywords: "painel dashboard indicadores bi" },
   { id: "aiCore", group: "Inteligência", label: "AI Core", keywords: "briefing editorial análise evidência" },
+  { id: "voice", group: "Conhecimento", label: "Voice", keywords: "rádio áudio gravações transcrição sonora" },
   { id: "editor", group: "Conhecimento", label: "Content Studio", keywords: "editor minuta revisão comunicação editorial" },
   { id: "copilot", group: "Inteligência", label: "Copilot", keywords: "consulta inteligência briefing evidências analista" },
   { id: "atlas", group: "Inteligência", label: "Atlas", keywords: "mapa território município ibge cobertura geografia" },

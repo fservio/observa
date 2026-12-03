@@ -1,0 +1,12 @@
+{
+  "requests": 15,
+  "p50Ms": 27.39,
+  "p95Ms": 36.82,
+  "editAttempts": 6,
+  "editsAccepted": 1,
+  "reviewAttempts": 6,
+  "reviewsAccepted": 1,
+  "isolatedTenant": true,
+  "callsExternal": 0,
+  "costUsd": 0
+}

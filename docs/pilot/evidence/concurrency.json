@@ -1,0 +1,9 @@
+{
+  "scope": "sqlite_file_two_concurrent_connections",
+  "requests": 2,
+  "results": [
+    "blocked",
+    "committed"
+  ],
+  "exposure_cents": 12000
+}

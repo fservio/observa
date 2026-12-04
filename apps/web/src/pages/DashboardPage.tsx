@@ -31,7 +31,7 @@ import type { DashboardData, DashboardFilters } from "../types";
 const chartColors = ["#253e92", "#00a9ac", "#6ccdd0", "#7b8ab8"];
 const channelName = (value: string) => ({web:'Portais', instagram:'Instagram', news:'Notícias', facebook:'Facebook', youtube:'YouTube'}[value] ?? value);
 
-export function DashboardPage({ tenantId, tenantName, standalone = false, atlasAvailable = false, forecastAvailable = false, synthetic = false }: { tenantId: string; tenantName: string; standalone?: boolean; atlasAvailable?: boolean; forecastAvailable?: boolean; synthetic?: boolean }) {
+export function DashboardPage({ tenantId, tenantName, standalone = false, atlasAvailable = false, forecastAvailable = false, synthetic = false, pilotAvailable = false }: { tenantId: string; tenantName: string; standalone?: boolean; atlasAvailable?: boolean; forecastAvailable?: boolean; synthetic?: boolean; pilotAvailable?: boolean }) {
   const initial = new URLSearchParams(window.location.search);
   const [days, setDays] = useState(() => api.demoMode ? demoDashboard.periodDays : [7,30,90,180,365].includes(Number(initial.get('days'))) ? Number(initial.get('days')) : 30);
   const [filters, setFilters] = useState<DashboardFilters>(() => api.demoMode ? {} : Object.fromEntries(['channel','territory','category'].flatMap(key => initial.get(key) ? [[key,initial.get(key)!]] : [])));
@@ -100,6 +100,7 @@ export function DashboardPage({ tenantId, tenantName, standalone = false, atlasA
       <section className="page-header">
         <div><span className="eyebrow">BI executivo</span><h1>Panorama da reputação</h1><p>Acompanhe demandas, riscos e capacidade de resposta em todo o estado.</p></div>
         <div className="header-actions">
+          {!standalone && pilotAvailable && <a className="secondary-button" href="#/visao-executiva?painel=piloto">Abrir painel do piloto</a>}
           {!standalone && synthetic && <a className="secondary-button" href="#/visao-executiva?jornada=executiva">Abrir jornada executiva</a>}
           {!standalone && forecastAvailable && <a className="secondary-button" href="#/forecast">Abrir Forecast</a>}
           {!standalone && <a className="secondary-button" href="/bi" target="_blank" rel="noopener noreferrer"><ExternalLink />Abrir BI separado</a>}

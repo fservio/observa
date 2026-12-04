@@ -1,0 +1,10 @@
+.pilot-center,.pilot-card,.pilot-row,.pilot-indicator { display:grid; gap:var(--obs-space-3); min-width:0; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere; }
+.pilot-card { padding:clamp(12px,2.5vw,24px); }
+.pilot-card :is(h2,h3,p,ul) { margin:0; }
+.pilot-controls,.pilot-metrics,.pilot-indicators { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:var(--obs-space-3); }
+.pilot-controls label { display:grid; gap:6px; min-width:0; }
+.pilot-controls select { min-height:44px; width:100%; min-width:0; padding:8px; background:var(--obs-surface); color:var(--obs-text); border:1px solid var(--obs-control-border); border-radius:var(--obs-radius-sm); }
+.pilot-indicator { align-content:start; padding:12px; border:1px solid var(--obs-border); border-radius:var(--obs-radius-sm); }
+.pilot-row { padding-block-start:8px; border-block-start:1px solid var(--obs-border); }
+.pilot-card .obs-chip { justify-self:start; }
+.pilot-card :focus-visible { outline:2px solid var(--obs-accent); outline-offset:3px; }

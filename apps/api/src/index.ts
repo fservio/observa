@@ -1,3 +1,4 @@
+import { pilotPreview,pilotRoute,restrictPilotPreview } from "./pilot/route";
 import { executiveDemoEvidence, restrictExecutiveDemo } from "./executive-demo";
 import { available as institutionalAvailable } from "./institutional/repository";
 import { institutionalRoute } from "./institutional/route";
@@ -531,6 +532,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (path !== "/api" && !path.startsWith("/api/")) return new Response(null, { status: 404 });
 
   const executiveDemo=restrictExecutiveDemo(request,env,path);
+  restrictPilotPreview(request,env,path);
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request, env) });
   if (request.method === "GET" && path === "/api/health") {
     return json({ status: "ok", environment: env.APP_ENV }, 200, corsHeaders(request, env));
@@ -564,6 +566,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (atlas) return atlas;
   const semantic = await semanticRoute(request,env,user,path);
   if (semantic) return semantic;
+  const pilotPanel=await pilotRoute(request,env,user,path);
+  if(pilotPanel) return pilotPanel;
   const institution=await institutionalRoute(request,env,user,path);
   if(institution) return institution;
   const response=await responseRoute(request,env,user,path);
@@ -693,7 +697,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
   if (request.method === "GET" && path === "/api/auth/me") {
     if(executiveDemo) return json({user:{...user,canApprove:false,executiveDemo:true}},200,corsHeaders(request,env));
-    return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user), aiCoreAvailable: pilotAvailable(env, user), radarAvailable:radarAvailable(env,user), memoryAvailable:memoryAvailable(env), atlasAvailable:atlasAvailable(env), semanticAvailable:semanticAvailable(env), copilotAvailable:copilotFlags(env).available, editorAvailable:editorAvailable(env),voiceAvailable:voiceAvailable(env),radioAvailable:radioAvailable(env)&&ADMIN_ROLES.includes(user.role),forecastAvailable:forecastAvailable(env),responseAvailable:responseAvailable(env),institutionalAvailable:institutionalAvailable(env) } }, 200, corsHeaders(request, env));
+    return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user), aiCoreAvailable: pilotAvailable(env, user), radarAvailable:radarAvailable(env,user), memoryAvailable:memoryAvailable(env), atlasAvailable:atlasAvailable(env), semanticAvailable:semanticAvailable(env), copilotAvailable:copilotFlags(env).available, editorAvailable:editorAvailable(env),voiceAvailable:voiceAvailable(env),radioAvailable:radioAvailable(env)&&ADMIN_ROLES.includes(user.role),forecastAvailable:forecastAvailable(env),responseAvailable:responseAvailable(env),institutionalAvailable:institutionalAvailable(env),pilotAvailable:pilotPreview(env) } }, 200, corsHeaders(request, env));
   }
   if (request.method === "GET" && path === "/api/reports") {
     const report=await generateReport(env,user.tenantId,url.searchParams.get("days"),url.searchParams.get("kind"));
@@ -787,7 +791,7 @@ export default {
     return shieldFetch(request, env, route, handleError);
   },
   async scheduled(_controller: ScheduledController, env: Env, context: ExecutionContext): Promise<void> {
-    if (env.ENTERPRISE_DEMO==="true") return;
+    if (env.ENTERPRISE_DEMO==="true"||env.PILOT_PREVIEW_ENABLED==="true") return;
     if (_controller.cron === "17 * * * *") {
       if (env.SHIELD_CLOUDFLARE_INGRESS !== "true") return;
       context.waitUntil(cleanupRateWindows(env).catch(() => {
@@ -808,7 +812,7 @@ export default {
     }
   },
   async queue(batch: MessageBatch<CollectionMessage|VoiceJob>, env: Env): Promise<void> {
-    if(env.ENTERPRISE_DEMO==="true"){batch.retryAll({delaySeconds:60});return;}
+    if(env.ENTERPRISE_DEMO==="true"||env.PILOT_PREVIEW_ENABLED==="true"){batch.retryAll({delaySeconds:60});return;}
     for (const message of batch.messages) {
       if (batch.queue === "observa-voice-staging") {
         if (!voiceJobs(message.body)) { message.ack(); continue; }

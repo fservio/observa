@@ -1,0 +1,205 @@
+{
+  "commit": "8e0bfb957c4cb559f83bb2af30ba7e556081da72",
+  "profile": "RC2",
+  "manifest_sha256": "e7af9c9c25b8d203aea42adecb4f7e41282aff6fa4530220cd052bed8c1ba0d0",
+  "open_p0": null,
+  "open_p1": null,
+  "scope": {
+    "001": "IN_SCOPE",
+    "002": "IN_SCOPE",
+    "003": "IN_SCOPE",
+    "004": "IN_SCOPE",
+    "005": "IN_SCOPE",
+    "006": "IN_SCOPE",
+    "007": "IN_SCOPE",
+    "008": "IN_SCOPE",
+    "009": "AUDIT_ONLY",
+    "010": "IN_SCOPE",
+    "011": "IN_SCOPE",
+    "012": "IN_SCOPE",
+    "013": "IN_SCOPE",
+    "014": "IN_SCOPE",
+    "015": "IN_SCOPE",
+    "016": "DISABLED",
+    "016B": "DISABLED",
+    "017": "IN_SCOPE",
+    "018": "IN_SCOPE",
+    "019": "IN_SCOPE"
+  },
+  "gates": [
+    {
+      "id": "G01",
+      "status": "REVIEW_PENDING",
+      "commit": "8e0bfb957c4cb559f83bb2af30ba7e556081da72",
+      "executor": "Codex · OBS-023",
+      "reviewer": null,
+      "summary": "Instalação isolada, typecheck, 246 testes e build passaram.",
+      "evidence": [
+        {
+          "path": "qa.json",
+          "sha256": "eb328a4c4dcaf0020bd3e00fe2920038b13e63030feb6f6608329907268ba416"
+        }
+      ]
+    },
+    {
+      "id": "G02",
+      "status": "REVIEW_PENDING",
+      "commit": "8e0bfb957c4cb559f83bb2af30ba7e556081da72",
+      "executor": "Codex · OBS-023",
+      "reviewer": null,
+      "summary": "Base OBS-022 verificada e inventário analisado no checkout do candidato.",
+      "evidence": [
+        {
+          "path": "qa.json",
+          "sha256": "eb328a4c4dcaf0020bd3e00fe2920038b13e63030feb6f6608329907268ba416"
+        }
+      ]
+    },
+    {
+      "id": "G03",
+      "status": "PARTIAL",
+      "commit": "8e0bfb957c4cb559f83bb2af30ba7e556081da72",
+      "executor": "Codex · OBS-023",
+      "reviewer": null,
+      "summary": "Dois tenants e cinco perfis testados com sessões, grants e objetos. Validação distribuída pendente.",
+      "evidence": [
+        {
+          "path": "e2e.json",
+          "sha256": "b125b078ba1a0436c14a90deb85bf3aac3195d187247f37a5a953781fe89f12e"
+        }
+      ]
+    },
+    {
+      "id": "G04",
+      "status": "REVIEW_PENDING",
+      "commit": "8e0bfb957c4cb559f83bb2af30ba7e556081da72",
+      "executor": "Codex · OBS-023",
+      "reviewer": null,
+      "summary": "Worker e D1 locais, contas descartáveis, sem egress no navegador.",
+      "evidence": [
+        {
+          "path": "e2e.json",
+          "sha256": "b125b078ba1a0436c14a90deb85bf3aac3195d187247f37a5a953781fe89f12e"
+        }
+      ]
+    },
+    {
+      "id": "G05",
+      "status": "PARTIAL",
+      "commit": "8e0bfb957c4cb559f83bb2af30ba7e556081da72",
+      "executor": "Codex · OBS-023",
+      "reviewer": null,
+      "summary": "Navegação por teclado e zoom verificados. Leitor de tela pendente.",
+      "evidence": [
+        {
+          "path": "e2e.json",
+          "sha256": "b125b078ba1a0436c14a90deb85bf3aac3195d187247f37a5a953781fe89f12e"
+        },
+        {
+          "path": "desktop.png",
+          "sha256": "cd5cdfb81090f6488e731194d72f0d04a6c9bad5d37f91f3be28571de4a93623"
+        },
+        {
+          "path": "mobile.png",
+          "sha256": "61fe7fafebc613324476fb85550a92be068a79602c4c3829e43d3d8097ddae57"
+        }
+      ]
+    },
+    {
+      "id": "G06",
+      "status": "PARTIAL",
+      "commit": "8e0bfb957c4cb559f83bb2af30ba7e556081da72",
+      "executor": "Codex · OBS-023",
+      "reviewer": null,
+      "summary": "Prévia de leitura, cron e consumidores bloqueados. Aceite de ativação por tenant pendente.",
+      "evidence": [
+        {
+          "path": "qa.json",
+          "sha256": "eb328a4c4dcaf0020bd3e00fe2920038b13e63030feb6f6608329907268ba416"
+        },
+        {
+          "path": "e2e.json",
+          "sha256": "b125b078ba1a0436c14a90deb85bf3aac3195d187247f37a5a953781fe89f12e"
+        }
+      ]
+    },
+    {
+      "id": "G07",
+      "status": "REVIEW_PENDING",
+      "commit": "8e0bfb957c4cb559f83bb2af30ba7e556081da72",
+      "executor": "Codex · OBS-023",
+      "reviewer": null,
+      "summary": "Migração 28→29, instalação 29/29, reaplicação e restore verificadas.",
+      "evidence": [
+        {
+          "path": "d1.json",
+          "sha256": "dc6b86df83ded885188779b9612b670e3eb06bfc5df2f9dc0d88a718e7373762"
+        }
+      ]
+    },
+    {
+      "id": "G08",
+      "status": "PARTIAL",
+      "commit": "8e0bfb957c4cb559f83bb2af30ba7e556081da72",
+      "executor": "Codex · OBS-023",
+      "reviewer": null,
+      "summary": "Bloqueio atômico de duas reservas concorrentes no SQLite. Replay e DLQ distribuídos pendentes.",
+      "evidence": [
+        {
+          "path": "concurrency.json",
+          "sha256": "58da78f4ee26734a8982e351c5001563766ac9f006652165fd7b54a96c7ebb73"
+        }
+      ]
+    },
+    {
+      "id": "G09",
+      "status": "BLOCKED",
+      "commit": "8e0bfb957c4cb559f83bb2af30ba7e556081da72",
+      "executor": "Codex · OBS-023",
+      "reviewer": null,
+      "summary": "Fornecedores, rádio, retenção e concessões reais aguardam autorização.",
+      "evidence": []
+    },
+    {
+      "id": "G10",
+      "status": "BLOCKED",
+      "commit": "8e0bfb957c4cb559f83bb2af30ba7e556081da72",
+      "executor": "Codex · OBS-023",
+      "reviewer": null,
+      "summary": "Trava e zero chamadas pagas verificados na prévia. Produtores pagos ainda precisam usar a mesma reserva.",
+      "evidence": [
+        {
+          "path": "concurrency.json",
+          "sha256": "58da78f4ee26734a8982e351c5001563766ac9f006652165fd7b54a96c7ebb73"
+        },
+        {
+          "path": "e2e.json",
+          "sha256": "b125b078ba1a0436c14a90deb85bf3aac3195d187247f37a5a953781fe89f12e"
+        }
+      ]
+    },
+    {
+      "id": "G11",
+      "status": "PARTIAL",
+      "commit": "8e0bfb957c4cb559f83bb2af30ba7e556081da72",
+      "executor": "Codex · OBS-023",
+      "reviewer": null,
+      "summary": "Tempos de recuperação medidos no D1 local. Ensaio de stop e alertas em staging ainda pendentes.",
+      "evidence": [
+        {
+          "path": "d1.json",
+          "sha256": "dc6b86df83ded885188779b9612b670e3eb06bfc5df2f9dc0d88a718e7373762"
+        }
+      ]
+    },
+    {
+      "id": "G12",
+      "status": "BLOCKED",
+      "commit": "8e0bfb957c4cb559f83bb2af30ba7e556081da72",
+      "executor": "Codex · OBS-023",
+      "reviewer": null,
+      "summary": "Onboarding, treinamento e plano assinado pelo cliente pendentes.",
+      "evidence": []
+    }
+  ]
+}

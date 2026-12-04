@@ -1,0 +1,190 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-04T05:40:26.394944+00:00",
+  "commit": "8e0bfb957c4cb559f83bb2af30ba7e556081da72",
+  "commit_after": "8e0bfb957c4cb559f83bb2af30ba7e556081da72",
+  "dirty_before": false,
+  "dirty_after": false,
+  "node_version": "v24.12.0",
+  "modules": [
+    {
+      "id": "OBS-001",
+      "name": "Navigation Foundation",
+      "status": "FOUND",
+      "present": [
+        "apps/web/src/App.tsx",
+        "apps/web/src/navigation.ts",
+        "apps/web/src/navigation.test.ts"
+      ],
+      "missing": [],
+      "migration_candidates": {},
+      "note": "Path evidence only; renamed/refactored implementations require review."
+    },
+    {
+      "id": "OBS-002",
+      "name": "Design System",
+      "status": "FOUND",
+      "present": [
+        "apps/web/src/design-system/components.css",
+        "apps/web/src/design-system/components.tsx",
+        "apps/web/src/design-system/index.ts",
+        "apps/web/src/design-system/legacy-bridge.css",
+        "apps/web/src/design-system/semantics.test.ts",
+        "apps/web/src/design-system/semantics.ts",
+        "apps/web/src/design-system/tokens.css"
+      ],
+      "missing": [],
+      "migration_candidates": {},
+      "note": "Path evidence only; renamed/refactored implementations require review."
+    },
+    {
+      "id": "OBS-003",
+      "name": "Application Shell",
+      "status": "FOUND",
+      "present": [
+        "apps/web/src/shell/ApplicationShell.tsx",
+        "apps/web/src/shell/commands.test.ts",
+        "apps/web/src/shell/commands.ts",
+        "apps/web/src/shell/shell.css"
+      ],
+      "missing": [],
+      "migration_candidates": {},
+      "note": "Path evidence only; renamed/refactored implementations require review."
+    },
+    {
+      "id": "OBS-004",
+      "name": "Command Center",
+      "status": "FOUND",
+      "present": [
+        "apps/web/src/command-center/CommandCenter.tsx",
+        "apps/web/src/command-center/command-center.css",
+        "apps/web/src/command-center/geo.ts",
+        "apps/web/src/command-center/model.test.ts",
+        "apps/web/src/command-center/model.ts"
+      ],
+      "missing": [],
+      "migration_candidates": {},
+      "note": "Path evidence only; renamed/refactored implementations require review."
+    },
+    {
+      "id": "OBS-005",
+      "name": "Sentinel",
+      "status": "FOUND",
+      "present": [
+        "apps/api/src/sentinel/routes.ts",
+        "apps/api/src/sentinel/service.ts",
+        "apps/api/src/sentinel/sql.ts",
+        "apps/web/src/sentinel/SentinelInbox.tsx",
+        "apps/web/src/sentinel/sentinel.css"
+      ],
+      "missing": [],
+      "migration_candidates": {
+        "sentinel": [
+          "apps/api/migrations/0015_sentinel.sql"
+        ]
+      },
+      "note": "Path evidence only; renamed/refactored implementations require review."
+    },
+    {
+      "id": "OBS-006",
+      "name": "Shield",
+      "status": "FOUND",
+      "present": [
+        "apps/api/src/shield/audit.ts",
+        "apps/api/src/shield/governance.ts",
+        "apps/api/src/shield/perimeter.ts",
+        "apps/api/src/shield/rate-limit.ts",
+        "apps/api/src/shield/worker.ts"
+      ],
+      "missing": [],
+      "migration_candidates": {
+        "shield": [
+          "apps/api/migrations/0016_shield.sql"
+        ]
+      },
+      "note": "Path evidence only; renamed/refactored implementations require review."
+    },
+    {
+      "id": "OBS-007",
+      "name": "Nexus",
+      "status": "FOUND",
+      "present": [
+        "apps/api/src/nexus/adapter.ts",
+        "apps/api/src/nexus/coverage.ts",
+        "apps/api/src/nexus/engine.ts"
+      ],
+      "missing": [],
+      "migration_candidates": {},
+      "note": "Path evidence only; renamed/refactored implementations require review."
+    },
+    {
+      "id": "OBS-008",
+      "name": "AI Core",
+      "status": "FOUND",
+      "present": [
+        "apps/api/src/ai-core/core.ts",
+        "apps/api/src/ai-core/ledger.ts",
+        "apps/api/src/ai-core/openai-provider.ts",
+        "apps/api/src/ai-core/retrieval.ts"
+      ],
+      "missing": [],
+      "migration_candidates": {
+        "ai_core": [
+          "apps/api/migrations/0017_ai_core.sql"
+        ]
+      },
+      "note": "Path evidence only; renamed/refactored implementations require review."
+    }
+  ],
+  "workspace_scripts": {
+    ".": {
+      "typecheck": true,
+      "test": true,
+      "build": true
+    },
+    "apps/api": {
+      "typecheck": true,
+      "test": true,
+      "build": true
+    },
+    "apps/web": {
+      "typecheck": true,
+      "test": true,
+      "build": true
+    }
+  },
+  "automated_checks": {
+    "typecheck": {
+      "status": "PASS",
+      "exit_code": 0,
+      "seconds": 2.27
+    },
+    "test": {
+      "status": "PASS",
+      "exit_code": 0,
+      "seconds": 11.27,
+      "workspace_tests_passed": {
+        "apps/api": 153,
+        "apps/web": 93
+      }
+    },
+    "build": {
+      "status": "PASS",
+      "exit_code": 0,
+      "seconds": 6.98
+    }
+  },
+  "blockers": [],
+  "automated_status": "CHECKS_PASSED",
+  "release_status": "NOT_APPROVED",
+  "manual_gates": [
+    "integration",
+    "local_migrations",
+    "security",
+    "ux",
+    "ai",
+    "rollback",
+    "owner_approval"
+  ],
+  "note": "No deploy, install, migrations or external AI calls performed by this script itself. npm scripts execute repository code; inspect them in a sandbox first. Only exit codes are retained, not raw logs."
+}

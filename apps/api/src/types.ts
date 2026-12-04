@@ -19,6 +19,7 @@ export interface Env {
   ATLAS_ENABLED?: string;
   ATLAS_RELEASE_APPROVED?: string;
   ATLAS_PREVIEW_ENABLED?: string;
+  PILOT_PREVIEW_ENABLED?: string;
   ENTERPRISE_DEMO?: string;
   INSTITUTIONAL_ENABLED?: string;
   INSTITUTIONAL_WRITE_ENABLED?: string;

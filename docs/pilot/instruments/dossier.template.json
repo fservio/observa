@@ -1,0 +1,158 @@
+{
+  "commit": null,
+  "period": null,
+  "executor": null,
+  "reviewer": null,
+  "rc2_approved": null,
+  "rc2_approved_evidence": null,
+  "scope_signed": null,
+  "scope_signed_evidence": null,
+  "sources_authorized": null,
+  "sources_authorized_evidence": null,
+  "privacy_approved": null,
+  "privacy_approved_evidence": null,
+  "negative_security_tests_passed": null,
+  "negative_security_tests_passed_evidence": null,
+  "baseline_comparable": null,
+  "baseline_comparable_evidence": null,
+  "p0_p1_open": null,
+  "p0_p1_open_evidence": null,
+  "critical_incidents": null,
+  "critical_incidents_evidence": null,
+  "critical_factual_errors": null,
+  "critical_factual_errors_evidence": null,
+  "finance": {
+    "realized": null,
+    "committed_unpaid": null,
+    "unknown_reserves": null,
+    "prior_six_months": null,
+    "approved_month_cap": null,
+    "evidence": null
+  },
+  "tenants": {
+    "ADT": {
+      "coverage": {
+        "numerator": null,
+        "denominator": null,
+        "evidence": null
+      },
+      "precision": {
+        "numerator": null,
+        "denominator": null,
+        "evidence": null
+      },
+      "recall": {
+        "numerator": null,
+        "denominator": null,
+        "evidence": null
+      },
+      "critical_traceability": {
+        "numerator": null,
+        "denominator": null,
+        "evidence": null
+      },
+      "commitments_on_time": {
+        "numerator": null,
+        "denominator": null,
+        "evidence": null
+      },
+      "radio_wer": {
+        "numerator": null,
+        "denominator": null,
+        "evidence": null
+      },
+      "digital_detection": {
+        "values": [],
+        "eligible": null,
+        "evidence": null
+      },
+      "acknowledgement": {
+        "values": [],
+        "eligible": null,
+        "evidence": null
+      },
+      "assignment": {
+        "values": [],
+        "eligible": null,
+        "evidence": null
+      },
+      "editorial_review": {
+        "values": [],
+        "eligible": null,
+        "evidence": null
+      },
+      "radio_latency": {
+        "values": [],
+        "eligible": null,
+        "evidence": null
+      },
+      "independent_sample": null,
+      "independent_sample_evidence": null,
+      "radio_scope": null,
+      "radio_scope_evidence": null,
+      "radio_stations": {}
+    },
+    "ADP": {
+      "coverage": {
+        "numerator": null,
+        "denominator": null,
+        "evidence": null
+      },
+      "precision": {
+        "numerator": null,
+        "denominator": null,
+        "evidence": null
+      },
+      "recall": {
+        "numerator": null,
+        "denominator": null,
+        "evidence": null
+      },
+      "critical_traceability": {
+        "numerator": null,
+        "denominator": null,
+        "evidence": null
+      },
+      "commitments_on_time": {
+        "numerator": null,
+        "denominator": null,
+        "evidence": null
+      },
+      "radio_wer": {
+        "numerator": null,
+        "denominator": null,
+        "evidence": null
+      },
+      "digital_detection": {
+        "values": [],
+        "eligible": null,
+        "evidence": null
+      },
+      "acknowledgement": {
+        "values": [],
+        "eligible": null,
+        "evidence": null
+      },
+      "assignment": {
+        "values": [],
+        "eligible": null,
+        "evidence": null
+      },
+      "editorial_review": {
+        "values": [],
+        "eligible": null,
+        "evidence": null
+      },
+      "radio_latency": {
+        "values": [],
+        "eligible": null,
+        "evidence": null
+      },
+      "independent_sample": null,
+      "independent_sample_evidence": null,
+      "radio_scope": null,
+      "radio_scope_evidence": null,
+      "radio_stations": {}
+    }
+  }
+}

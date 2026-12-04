@@ -1,0 +1,86 @@
+{
+  "status": "blocked",
+  "blockers": [
+    "rc2_approved",
+    "scope_signed",
+    "sources_authorized",
+    "privacy_approved",
+    "negative_security_tests_passed",
+    "baseline_comparable",
+    "commit_or_period",
+    "independent_review",
+    "p0_p1_open",
+    "critical_incidents",
+    "critical_factual_errors",
+    "finance",
+    "ADT:independent_sample",
+    "ADP:independent_sample"
+  ],
+  "tenants": {
+    "ADT": {
+      "coverage": {
+        "status": "inconclusive"
+      },
+      "precision": {
+        "status": "inconclusive"
+      },
+      "recall": {
+        "status": "inconclusive"
+      },
+      "critical_traceability": {
+        "status": "inconclusive"
+      },
+      "commitments_on_time": {
+        "status": "inconclusive"
+      },
+      "digital_detection": {
+        "status": "inconclusive"
+      },
+      "acknowledgement": {
+        "status": "inconclusive"
+      },
+      "assignment": {
+        "status": "inconclusive"
+      },
+      "editorial_review": {
+        "status": "inconclusive"
+      },
+      "radio": {
+        "status": "inconclusive"
+      }
+    },
+    "ADP": {
+      "coverage": {
+        "status": "inconclusive"
+      },
+      "precision": {
+        "status": "inconclusive"
+      },
+      "recall": {
+        "status": "inconclusive"
+      },
+      "critical_traceability": {
+        "status": "inconclusive"
+      },
+      "commitments_on_time": {
+        "status": "inconclusive"
+      },
+      "digital_detection": {
+        "status": "inconclusive"
+      },
+      "acknowledgement": {
+        "status": "inconclusive"
+      },
+      "assignment": {
+        "status": "inconclusive"
+      },
+      "editorial_review": {
+        "status": "inconclusive"
+      },
+      "radio": {
+        "status": "inconclusive"
+      }
+    }
+  },
+  "automatic_approval": false
+}

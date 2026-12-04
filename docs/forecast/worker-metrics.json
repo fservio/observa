@@ -1,0 +1,125 @@
+{
+  "synthetic": true,
+  "requests": 15,
+  "p50Ms": 57.77,
+  "p95Ms": 94.55,
+  "calibration": {
+    "folds": 4,
+    "eligible": 4
+  },
+  "evaluation": {
+    "folds": 12,
+    "eligibleFolds": 12,
+    "skipped": [],
+    "candidate": {
+      "n": 84,
+      "mae": 5.166666666666667,
+      "bias": -0.08333333333333333
+    },
+    "baseline": {
+      "n": 84,
+      "mae": 10.166666666666666,
+      "bias": -0.16666666666666666
+    },
+    "improvement": 0.4918032786885246,
+    "byHorizon": [
+      {
+        "horizon": 1,
+        "candidate": {
+          "n": 12,
+          "mae": 5.166666666666667,
+          "bias": -0.08333333333333333
+        },
+        "baseline": {
+          "n": 12,
+          "mae": 10.166666666666666,
+          "bias": -0.16666666666666666
+        }
+      },
+      {
+        "horizon": 2,
+        "candidate": {
+          "n": 12,
+          "mae": 5.166666666666667,
+          "bias": -0.08333333333333333
+        },
+        "baseline": {
+          "n": 12,
+          "mae": 10.166666666666666,
+          "bias": -0.16666666666666666
+        }
+      },
+      {
+        "horizon": 3,
+        "candidate": {
+          "n": 12,
+          "mae": 5.166666666666667,
+          "bias": -0.08333333333333333
+        },
+        "baseline": {
+          "n": 12,
+          "mae": 10.166666666666666,
+          "bias": -0.16666666666666666
+        }
+      },
+      {
+        "horizon": 4,
+        "candidate": {
+          "n": 12,
+          "mae": 5.166666666666667,
+          "bias": -0.08333333333333333
+        },
+        "baseline": {
+          "n": 12,
+          "mae": 10.166666666666666,
+          "bias": -0.16666666666666666
+        }
+      },
+      {
+        "horizon": 5,
+        "candidate": {
+          "n": 12,
+          "mae": 5.166666666666667,
+          "bias": -0.08333333333333333
+        },
+        "baseline": {
+          "n": 12,
+          "mae": 10.166666666666666,
+          "bias": -0.16666666666666666
+        }
+      },
+      {
+        "horizon": 6,
+        "candidate": {
+          "n": 12,
+          "mae": 5.166666666666667,
+          "bias": -0.08333333333333333
+        },
+        "baseline": {
+          "n": 12,
+          "mae": 10.166666666666666,
+          "bias": -0.16666666666666666
+        }
+      },
+      {
+        "horizon": 7,
+        "candidate": {
+          "n": 12,
+          "mae": 5.166666666666667,
+          "bias": -0.08333333333333333
+        },
+        "baseline": {
+          "n": 12,
+          "mae": 10.166666666666666,
+          "bias": -0.16666666666666666
+        }
+      }
+    ],
+    "status": "evaluation_available",
+    "interpretation": "Paired descriptive evaluation on supplied vintages; no guarantee of future performance or production approval."
+  },
+  "zeroWithoutClosureIsMissing": true,
+  "crossTenantDenied": true,
+  "providerCalls": 0,
+  "costUsd": 0
+}

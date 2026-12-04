@@ -7,6 +7,7 @@ const SLUGS = {
   aiCore: "ia-core",
   radar: "radar",
   atlas: "atlas",
+  forecast: "forecast",
   radio: "radio",
   voice: "voice",
   editor: "editor",
@@ -31,7 +32,8 @@ export function pageFromHash(hash: string): PageId {
 }
 
 // UI policy only. The API remains responsible for authorization.
-export function canAccessPage(page: PageId, role: User["role"], demoMode = false, nexusAvailable = false, aiCoreAvailable = false, radarAvailable = false, atlasAvailable = false, copilotAvailable = false, editorAvailable = false, voiceAvailable = false, radioAvailable = false): boolean {
+export function canAccessPage(page: PageId, role: User["role"], demoMode = false, nexusAvailable = false, aiCoreAvailable = false, radarAvailable = false, atlasAvailable = false, copilotAvailable = false, editorAvailable = false, voiceAvailable = false, radioAvailable = false, forecastAvailable = false): boolean {
+  if (page === "forecast") return !demoMode && forecastAvailable;
   if (page === "radio") return !demoMode && radioAvailable;
   if (page === "voice") return !demoMode && voiceAvailable;
   if (page === "editor") return !demoMode && editorAvailable;
@@ -43,6 +45,6 @@ export function canAccessPage(page: PageId, role: User["role"], demoMode = false
   return page !== "settings" || demoMode || role === "platform_admin" || role === "tenant_admin" || role === "technician";
 }
 
-export function resolvePage(page: PageId, role: User["role"], demoMode = false, nexusAvailable = false, aiCoreAvailable = false, radarAvailable = false, atlasAvailable = false, copilotAvailable = false, editorAvailable = false, voiceAvailable = false, radioAvailable = false): PageId {
-  return canAccessPage(page, role, demoMode, nexusAvailable, aiCoreAvailable, radarAvailable, atlasAvailable, copilotAvailable, editorAvailable, voiceAvailable, radioAvailable) ? page : "dashboard";
+export function resolvePage(page: PageId, role: User["role"], demoMode = false, nexusAvailable = false, aiCoreAvailable = false, radarAvailable = false, atlasAvailable = false, copilotAvailable = false, editorAvailable = false, voiceAvailable = false, radioAvailable = false, forecastAvailable = false): PageId {
+  return canAccessPage(page, role, demoMode, nexusAvailable, aiCoreAvailable, radarAvailable, atlasAvailable, copilotAvailable, editorAvailable, voiceAvailable, radioAvailable, forecastAvailable) ? page : "dashboard";
 }

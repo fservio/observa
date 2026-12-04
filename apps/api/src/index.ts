@@ -1,3 +1,5 @@
+import { archiveForecast,available as forecastAvailable } from "./forecast/repository";
+import { forecastRoute } from "./forecast/route";
 import { dispatchRadio,radioAvailable,radioService } from "./radio/service";
 import { radioDirectory } from "./radio/directory";
 import { voiceRoute } from "./voice/route";
@@ -552,6 +554,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (atlas) return atlas;
   const semantic = await semanticRoute(request,env,user,path);
   if (semantic) return semantic;
+  const forecast=await forecastRoute(request,env,user,path);
+  if(forecast) return forecast;
   const radio=await radioDirectory(request,env,user,path);
   if(radio) return radio;
   const voice = await voiceRoute(request,env,user,path);
@@ -674,7 +678,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     );
   }
   if (request.method === "GET" && path === "/api/auth/me") {
-    return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user), aiCoreAvailable: pilotAvailable(env, user), radarAvailable:radarAvailable(env,user), memoryAvailable:memoryAvailable(env), atlasAvailable:atlasAvailable(env), semanticAvailable:semanticAvailable(env), copilotAvailable:copilotFlags(env).available, editorAvailable:editorAvailable(env),voiceAvailable:voiceAvailable(env),radioAvailable:radioAvailable(env)&&ADMIN_ROLES.includes(user.role) } }, 200, corsHeaders(request, env));
+    return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user), aiCoreAvailable: pilotAvailable(env, user), radarAvailable:radarAvailable(env,user), memoryAvailable:memoryAvailable(env), atlasAvailable:atlasAvailable(env), semanticAvailable:semanticAvailable(env), copilotAvailable:copilotFlags(env).available, editorAvailable:editorAvailable(env),voiceAvailable:voiceAvailable(env),radioAvailable:radioAvailable(env)&&ADMIN_ROLES.includes(user.role),forecastAvailable:forecastAvailable(env) } }, 200, corsHeaders(request, env));
   }
   if (request.method === "GET" && path === "/api/reports") {
     return json(await generateReport(env,user.tenantId,url.searchParams.get('days'),url.searchParams.get('kind')),200,{...corsHeaders(request,env),'Cache-Control':'no-store'});
@@ -774,6 +778,8 @@ export default {
       }));
       return;
     }
+    if (_controller.cron === "*/5 * * * *" && env.FORECAST_SHADOW_ENABLED==="true")
+      context.waitUntil(archiveForecast(env).catch(()=>{ console.error("forecast.archive_failed"); }));
     if (_controller.cron === "*/5 * * * *" && env.VOICE_AUDIO) context.waitUntil(maintainVoice(env).then(()=>dispatchRadio(env)).catch(()=>{
       console.error("voice.maintenance_failed");
       throw new Error("Falha na manutenção do Voice.");

@@ -1,0 +1,25 @@
+.obs-forecast,.forecast-panel { display:grid; gap:var(--obs-space-3); min-width:0; }
+.forecast-panel { align-content:start; padding:clamp(12px,2.5vw,24px); }
+.forecast-panel :is(h2,p,figure) { margin:0; }
+.forecast-panel summary { min-height:44px; padding-block:12px; font-weight:650; cursor:pointer; }
+.forecast-panel :focus-visible { outline:2px solid var(--obs-accent); outline-offset:2px; }
+.forecast-fields { display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.forecast-fields label { display:grid; gap:6px; }
+.forecast-fields select { min-height:44px; padding:8px; width:100%; min-width:0; color:var(--obs-text);
+  background:var(--obs-surface); border:1px solid var(--obs-control-border); border-radius:var(--obs-radius-sm); }
+.forecast-notice { border:1px solid var(--obs-border); border-radius:var(--obs-radius-sm); padding:10px; }
+.forecast-scroll { overflow:auto; }
+.forecast-scroll table { width:100%; border-collapse:collapse; }
+.forecast-scroll :is(th,td) { padding:8px; text-align:left; border-block-end:1px solid var(--obs-border); }
+.forecast-scroll caption { padding:8px; text-align:left; }
+.forecast-identifier { overflow-wrap:anywhere; }
+.forecast-chart svg { display:block; width:100%; max-height:300px; background:var(--obs-surface); }
+.forecast-axis { fill:none; stroke:var(--obs-control-border); stroke-width:1; }
+.forecast-observed,.forecast-baseline,.forecast-central,.forecast-scenario { fill:none; stroke-width:2; }
+.forecast-observed,.forecast-partial { stroke:#087f81; }
+.forecast-dot { fill:#087f81; }
+.forecast-partial { fill:var(--obs-surface); stroke-width:1.8; }
+.forecast-baseline { stroke:#51607a; stroke-dasharray:6 4; }
+.forecast-central { stroke:#6847ba; }
+.forecast-scenario { stroke:#6847ba; stroke-dasharray:2 4; }
+@media(max-width:620px){.forecast-fields{grid-template-columns:minmax(0,1fr);}}

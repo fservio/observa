@@ -156,6 +156,12 @@ export function SentinelBell() {
   </button>;
 }
 
+export function SentinelInvestigationButton() {
+  const sentinel=useContext(Context);
+  if(!sentinel||sentinel.state==="disabled"||sentinel.state==="demo"||sentinel.state==="expired") return null;
+  return <Button variant="secondary" onClick={sentinel.open}>Consultar alertas existentes no Sentinel</Button>;
+}
+
 export function SentinelSummary() {
   const s = useContext(Context);
   if (!s || s.state === "demo" || s.state === "disabled") return null;

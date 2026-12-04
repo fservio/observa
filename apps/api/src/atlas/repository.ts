@@ -153,7 +153,7 @@ async function history(env:Env,user:AuthUser,grant:Grant,window:Window) {
   return {items:results.slice(0,20).map(({id:_,...row})=>row),truncated:results.length>20};
 }
 
-async function relations(env:Env,user:AuthUser,grant:Grant,window:Window) {
+export async function territorialRelations(env:Env,user:AuthUser,grant:Grant,window:Window) {
   if (!nexusAvailable(env,user)) return null;
   const since=Math.max(grant.historyFrom,window.startMs,window.endMs-7*DAY);
   if (since>=window.endMs) return null;
@@ -206,7 +206,7 @@ export async function municipality(env:Env,user:AuthUser,c:Catalog,code:string,w
     population:population(code,now),coverage:null};
   const [snapshot,events,nexus,sentinel,memory]=grant ? await Promise.all([
     snapshots(env,user,[grant],window,now).then(rows=>rows[0]),
-    history(env,user,grant,window),relations(env,user,grant,window),alerts(env,user,grant,window),documents(env,user,grant,now),
+    history(env,user,grant,window),territorialRelations(env,user,grant,window),alerts(env,user,grant,window),documents(env,user,grant,now),
   ]) : [null,null,null,null,null];
   if (grant) await validateGrants(env,user,[grant]);
   const result=profile(c,snapshot??blank,user.tenantId,now);

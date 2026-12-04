@@ -1,6 +1,6 @@
 # OBS-026B · Onboarding, controles financeiros e preparação da coleta
 
-Produção verificada em 4 de dezembro de 2026. Commit c64e60b0fea95efe11a20977b5142da1fd37afbb. Worker 8d8cbdd6-d4a3-4620-a7a7-929ba9f85d0c com 100% do tráfego e D1 com 32 migrações. Página inicial, BI e health responderam 200. O onboarding sem sessão retornou 401.
+Publicação inicial verificada em 4 de dezembro de 2026. Commit c64e60b0fea95efe11a20977b5142da1fd37afbb. Worker 8d8cbdd6-d4a3-4620-a7a7-929ba9f85d0c com 100% do tráfego e D1 com 32 migrações. Página inicial, BI e health responderam 200. O onboarding sem sessão retornou 401.
 
 ## Entregas
 
@@ -56,3 +56,16 @@ O checkpoint do Sentinel após a publicação foi verificado às 11h35min04s de 
 3. Formalizar perímetro, vigência, série histórica e responsável por concessões. Homologar operações de escrita e liberar o piloto apenas após os gates aplicáveis.
 
 [Registro da OBS-026](OBS-026.md) · [PR #25](https://github.com/fservio/observa/pull/25).
+## Continuação da OBS-026B · Autorização antes do envio
+
+Publicação verificada para o commit 3019492331d3346b35acde33bcdb578200173da5. Worker fc5fba57-5e67-4744-b5fc-525a021b4e7a com 100% do tráfego e D1 com 33 migrações. Marcador de recuperação registrado antes da 0033. A página inicial, o BI e a API de saúde responderam 200. As rotas financeiras e de configuração sem sessão retornaram 401. O Sentinel registrou nova execução às 11h45min04s de Fortaleza. Para reversão, a versão anterior é 8d8cbdd6-d4a3-4620-a7a7-929ba9f85d0c, com a 0033 aditiva preservada.
+
+O novo portão transversal exige dois registros distintos: a reserva financeira do produtor e a autorização de uso único imediatamente antes da chamada externa. A migração 0033 registra o segundo em D1. Sob a configuração de produção, o registro só é criado com a mesma organização, serviço e solicitação da reserva, cotação e autorização ainda vigentes e exposição dentro dos tetos globais e por tenant. A gravação atômica rejeita duplicatas. Uma tentativa incerta mantém a reserva. O mecanismo é usado no texto do AI Core, Copilot e Editor, nos embeddings e nos pontos de envio do Voice e do Radar. Os módulos mantêm as demais permissões e flags.
+
+A configuração de produção expõe FINOPS_METERED_EGRESS_ENABLED em false. A chave compartilhada do Worker deixou de ser herança para chamadas OpenAI em produção. A chave criptografada por organização é exigida. A interface de configurações reflete a mesma regra. As rotas legadas sem orçamento transversal continuam indisponíveis para egress.
+
+Passaram 158 testes da API, 93 do Web, 37 do Sentinel e 31 do onboarding. O novo teste verifica tentativa duplicada, outra organização, outro serviço, troca da política e retenção de saldo. A simulação de deploy da configuração de produção passou.
+
+Dependências externas continuam objetivas. O Observa tem zero alocações conciliadas para consumo, zero políticas de cotação, zero chaves habilitadas por tenant, zero fontes ativas e zero concessões territoriais. A instalação anterior da AEGEA está separada e não foi importada. Para iniciar homologação paga, a organização precisa registrar extrato, alocação e câmbio aprovado, inserir sua chave criptografada e delimitar as fontes e dados autorizados. As rotinas de coleta e rádio continuam pausadas.
+
+Foram observados zero envios sob a nova autorização, zero políticas de medição e zero alocações no D1 remoto após o deploy. Não houve chamadas pagas nesta onda. O ensaio local passou pelo upgrade 32→33, reaplicação e restauração sem violações de integridade.

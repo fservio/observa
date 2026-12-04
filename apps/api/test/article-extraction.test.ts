@@ -38,3 +38,13 @@ it('refetches old cached bodies and reads a relevant widget URL separately befor
   const second=await collectDirectWeb(env,source,[term],'r');expect(second.items).toHaveLength(1);expect(second.items[0].canonicalUrl).toBe('https://portal.example/abastecimento/');expect(second.items[0].content).not.toContain('pesquisa');
  }finally{sqlite.close();}
 });
+
+
+it('uses the original article time when the structured publication date is a placeholder', () => {
+  const url = 'https://example.org/noticias/agua';
+  const article = extractPortalArticle(`<article><h1>Manutenção na rede</h1>
+    <time datetime="{{published}}"></time><time datetime="2026-10-27T13:58:57-03:00"></time>
+    <div class="article-body"><p>As equipes realizaram manutenção de bombas e registros para melhorar o sistema de abastecimento no Piauí.</p></div>
+    </article><script type="application/ld+json">{"@type":"NewsArticle","url":"${url}","datePublished":"{{published}}"}</script>`,url);
+  expect(article?.publishedAt).toBe('2026-10-27T16:58:57.000Z');
+});

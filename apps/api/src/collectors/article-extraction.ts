@@ -1,6 +1,6 @@
 import { parseDocument, DomUtils } from 'htmlparser2';
 
-export const ARTICLE_EXTRACTOR_VERSION = 3;
+export const ARTICLE_EXTRACTOR_VERSION = 4;
 export type PortalArticle = { url:string; title:string; content?:string; publishedAt?:string; extractorVersion?:number };
 const clean = (s:string) => s.replace(/\s+/gu, ' ').trim();
 const nodesOf = (html:string) => DomUtils.findAll(() => true, parseDocument(html).children);
@@ -43,7 +43,6 @@ export function extractPortalArticle(html:string, url:string):PortalArticle|null
   const meta=(key:string)=>nodes.find(e=>e.name==='meta'&&(e.attribs.property===key||e.attribs.name===key))?.attribs.content;
   const h1=nodes.find(e=>e.name==='h1'&&!excluded(e)&&clean(bodyText(e)));
   let title=(h1?clean(bodyText(h1)):'')||meta('og:title')||clean(DomUtils.textContent(nodes.find(e=>e.name==='title')??parseDocument('')));
-  let publishedAt=meta('article:published_time')||nodes.find(e=>e.name==='time'&&!excluded(e)&&e.attribs.datetime)?.attribs.datetime||nodes.find(e=>/(?:^|\s)published(?:\s|$)/u.test(e.attribs.class??'')&&e.attribs.title)?.attribs.title;
   const structured:any[]=[];
   for (const script of nodes.filter(e=>e.name==='script'&&e.attribs.type==='application/ld+json')) {
     try {
@@ -59,7 +58,7 @@ export function extractPortalArticle(html:string, url:string):PortalArticle|null
     return refs.length ? refs.some(x=>identity(x,url)===identity(url,url)) : structured.length===1&&(!v.headline||!title||clean(v.headline)===clean(title));
   });
   const schema=own.length===1?own[0]:null;
-  if(schema) { title=title||articleHtmlText(schema.headline??''); publishedAt=schema.datePublished??publishedAt; }
+  if(schema) title=title||articleHtmlText(schema.headline??'');
   const explicit=nodes.filter(e=>!excluded(e)&&(e.attribs.itemprop?.split(/\s/u).includes('articleBody')||e.attribs.id==='post_noticia'||/(?:^|\s)(?:entry-content|post-content|post_content|post-body|article-content|article-body|noticia-conteudo|conteudo-noticia|texto-noticia|materia-conteudo|texto|com-content-article__body|post-content-area|article|main-news|mat-txt|elementor-widget-theme-post-content|tdb_single_content|td-post-content)(?:\s|$)/iu.test(e.attribs.class??'')));
   // Prefer the innermost declared body, never the longest outer page wrapper.
   const substantive=explicit.filter(e=>{
@@ -76,6 +75,14 @@ export function extractPortalArticle(html:string, url:string):PortalArticle|null
   let content=texts.length===1?texts[0]:'';
   if(!content&&texts.length===0&&typeof schema?.articleBody==='string') content=articleHtmlText(schema.articleBody);
   if(!title||content.length<80)return null;
-  const date=typeof publishedAt==='string'&&Number.isFinite(Date.parse(publishedAt))&&Date.parse(publishedAt)<=Date.now()?new Date(publishedAt).toISOString():undefined;
+  const dateValue = [
+    schema?.datePublished, meta('article:published_time'),
+    ...nodes.filter(e => e.name==='time' && !excluded(e) && (!articleAncestor || inside(e,articleAncestor)))
+      .map(e => e.attribs.datetime),
+    ...nodes.filter(e => /(?:^|\s)published(?:\s|$)/u.test(e.attribs.class??'') && !excluded(e) &&
+      (!articleAncestor || inside(e,articleAncestor))).map(e => e.attribs.title),
+  ].map(value => typeof value==='string' ? Date.parse(value) : NaN)
+    .find(value => Number.isFinite(value) && value <= Date.now());
+  const date = dateValue === undefined ? undefined : new Date(dateValue).toISOString();
   return {url,title:clean(title).slice(0,500),content:content.slice(0,30000),publishedAt:date,extractorVersion:ARTICLE_EXTRACTOR_VERSION};
 }

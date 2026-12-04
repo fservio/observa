@@ -189,6 +189,12 @@ export async function collectDirectWeb(env:Env,source:CollectionSource,allTerms:
           if(linked.length)await env.DB.batch(linked.map(c=>env.DB.prepare(`INSERT INTO web_backlog(tenant_id,source_id,url,title,priority) VALUES(?,?,?,?,1) ON CONFLICT(tenant_id,source_id,url) DO NOTHING`).bind(source.tenant_id,source.id,c.url,c.title)));
         }
         if(!article?.content)throw new Error('Corpo da matéria não reconhecido.');extracted++;
+        if(managed&&!article.publishedAt) {
+          failed++;
+          await env.DB.prepare(`UPDATE web_backlog SET state='failed',item_json=NULL,last_error='Data de publicação não comprovada na página original.',
+            updated_at=CURRENT_TIMESTAMP WHERE tenant_id=? AND source_id=? AND url=?`).bind(source.tenant_id,source.id,row.url).run();
+          continue;
+        }
         if(article.publishedAt&&Date.parse(article.publishedAt)<since){filtered++;await env.DB.prepare("UPDATE web_backlog SET state='filtered',item_json=NULL,term_fingerprint=?,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE tenant_id=? AND source_id=? AND url=?").bind(fingerprint,source.tenant_id,source.id,row.url).run();continue;}
         const matched=matchMonitoringTerms(article.title+' '+article.content,'web',terms);
         if(!matched?.length){filtered++;await env.DB.prepare("UPDATE web_backlog SET state='filtered',item_json=NULL,term_fingerprint=?,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE tenant_id=? AND source_id=? AND url=?").bind(fingerprint,source.tenant_id,source.id,row.url).run();continue;}

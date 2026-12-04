@@ -35,10 +35,11 @@ it("runs the pilot within a single shared reservation and preserves the underlyi
   const {env,sqlite,sent,add}=await fixture();
   try{
     add("pilot",1); add("not-yet",11);
+    sqlite.prepare("UPDATE mentions SET title=? WHERE id='pilot'").run("Moradores de Teresina relatam falta de água");
     vi.stubGlobal("fetch",vi.fn(async(_url,init)=>{
       expect(JSON.parse(String(init.body)).input).not.toContain("99999");
       return Response.json({output:[{content:[{type:"output_text",text:JSON.stringify({
-        relevant:true,kind:"news",category:"Falta de água",severity:"P3",confidence:.9,municipality:null,territory:null,
+        relevant:true,kind:"news",category:"Falta de água",severity:"P3",confidence:.9,municipality:"Teresina",territory:null,
         sentiment:"neutral",summary:"Relato local",evidence:[reference],riskFlags:[],requiresHumanReview:false,
       })}]}],usage:{input_tokens:300,output_tokens:120}});
     }));
@@ -47,8 +48,8 @@ it("runs the pilot within a single shared reservation and preserves the underlyi
     await Promise.all([processHistoricalRecovery(env,sent[0]),processHistoricalRecovery(env,sent[0])]);
     await processHistoricalRecovery(env,{...sent[0],tenantId:"b"});
     expect(fetch).toHaveBeenCalledOnce();
-    expect(sqlite.prepare("SELECT classification_status,content FROM mentions WHERE id='pilot'").get())
-      .toEqual({classification_status:"completed",content:body});
+    expect(sqlite.prepare("SELECT classification_status,content,municipality,municipality_code FROM mentions WHERE id='pilot'").get())
+      .toEqual({classification_status:"completed",content:body,municipality:"Teresina",municipality_code:"2211001"});
     expect(sqlite.prepare("SELECT classification_status FROM mentions WHERE id='not-yet'").get()).toEqual({classification_status:"failed"});
     expect(await recoveryOverview(env,"a")).toMatchObject({phase:"pilot",exposure:4,attempts:{total:1,estimate:765},
       counts:[{state:"completed",total:1},{state:"pending",total:1}]});

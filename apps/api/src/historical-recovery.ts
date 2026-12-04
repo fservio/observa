@@ -7,6 +7,7 @@ import { matchMonitoringTerms } from "./collectors/common";
 import { hasPiauiEvidence } from "./collectors/direct-web";
 import { radarExecutionAllowed } from "./radar/gateway";
 import { claimMeteredDispatch, meteredEnvironment } from "./finops/dispatch";
+import {listMunicipalities, municipalityKey} from "./geography";
 import { HttpError } from "./http";
 import { hasWeakPublicationTitle } from "./nexus/engine";
 import { classifyComplaint, OpenAIHttpError } from "./openai";
@@ -173,12 +174,12 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
       WHERE tenant_id=? AND mention_id=? AND state='dispatched' AND lease_token=?`).bind(tenant,mention,token).run();
     return;
   }
-  const municipalities=await env.DB.prepare("SELECT name FROM municipalities").all<{name:string}>();
+  const municipalities = await listMunicipalities(env);
   const lead=evidence.slice(0,850);
   const comparableLead=" "+normalizeComparable(lead).replace(/[^a-z0-9 ]/gu," ")+" ";
-  const cityNamed=municipalities.results.some(item=>item.name.length>=5 &&
+  const cityNamed=municipalities.some(item=>item.name.length>=5 &&
     comparableLead.includes(" "+normalizeComparable(item.name)+" "));
-  if (!cityNamed && !hasPiauiEvidence(lead,municipalities.results.map(item=>item.name))) {
+  if (!cityNamed && !hasPiauiEvidence(lead,municipalities.map(item=>item.name))) {
     await env.DB.prepare(`UPDATE historical_recovery_items SET state='review',outcome='territory_unconfirmed',lease_token=NULL,lease_ms=NULL
       WHERE tenant_id=? AND mention_id=? AND state='dispatched' AND lease_token=?`).bind(tenant,mention,token).run();
     return;
@@ -232,6 +233,12 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
       typeof quote==="string" && quote.trim().length>=12 && quote.length<=260 && text.includes(normalizeComparable(quote))):[];
     const classified=applyClassificationPolicy({...reply.data,evidence:quotes},zeroPressure);
     const review=classified.requiresHumanReview || (classified.relevant && !quotes.length);
+    const headline = " " + normalizeComparable(row.title ?? "").replace(/[^a-z0-9 ]/gu," ") + " ";
+    const claimedCity = normalizeComparable(classified.municipality ?? "");
+    const city = classified.relevant && claimedCity && !row.municipality
+      ? municipalities.find(candidate => normalizeComparable(candidate.name) === claimedCity
+          && headline.includes(" " + claimedCity + " "))
+      : undefined;
     disposition=review?"review":"completed";
     outcome=review?"human_review_required":"classified";
     writes.push(env.DB.prepare(`INSERT INTO ai_runs(id,tenant_id,task,model,prompt_version,input_reference,output_json,status,input_tokens,output_tokens,latency_ms)
@@ -239,11 +246,16 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
       row.source_mode==="radar"?"classify_radar":"classify_historical",model.id,
       CLASSIFICATION_POLICY_VERSION,mention,JSON.stringify(classified),input,output,Date.now()-started));
     if (!review) writes.push(env.DB.prepare(`UPDATE mentions SET classification_status='completed',
-      category=?,category_code=?,classification_kind=?,classification_evidence_json=?,risk_flags_json=?,
+      category=?,category_code=?,
+      municipality=CASE WHEN municipality IS NULL AND municipality_code IS NULL THEN ? ELSE municipality END,
+      municipality_code=CASE WHEN municipality IS NULL AND municipality_code IS NULL THEN ? ELSE municipality_code END,
+      municipality_key=CASE WHEN municipality IS NULL AND municipality_code IS NULL THEN COALESCE(?,municipality_key) ELSE municipality_key END,
+      classification_kind=?,classification_evidence_json=?,risk_flags_json=?,
       classification_policy_version=?,sentiment=?,relevance_score=?,severity=?,confidence=?,classified_at=CURRENT_TIMESTAMP,
       status=CASE WHEN ?='irrelevant' AND status='new' THEN 'dismissed' ELSE status END
       WHERE tenant_id=? AND id=? AND content_hash=? AND classification_status=? AND human_reviewed_by IS NULL AND status<>'dismissed'`)
-      .bind(classified.category,classified.categoryCode,classified.kind,JSON.stringify(quotes),JSON.stringify(classified.riskFlags),
+      .bind(classified.category,classified.categoryCode,city?.name??null,city?.ibgeCode??null,
+        city?municipalityKey(city):null,classified.kind,JSON.stringify(quotes),JSON.stringify(classified.riskFlags),
         CLASSIFICATION_POLICY_VERSION,classified.sentiment,classified.relevant?classified.confidence:0,classified.severity,
         classified.confidence,classified.kind,tenant,mention,row.content_hash,row.source_mode==="radar"?"pending":"failed"));
   } catch (error) {

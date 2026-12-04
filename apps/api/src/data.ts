@@ -19,6 +19,8 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
   const capturedFloor = new Date(Date.parse(since) - 86_400_000).toISOString().slice(0, 10);
   const scope = dashboardFilters(filtersInput);
   const caseValues = scope.values.length ? [since, ...scope.values] : [];
+  const cityLabel = dashboardLabel("m.municipality", "Não identificado");
+  const stateScope = `m.municipality_code IS NULL AND ${cityLabel} = 'Não identificado' AND lower(trim(m.territory)) = 'piauí'`;
   const [totals, channels, categories, severities, territories, timeline, pressureClusters, municipalityPressure,
     caseMetrics, currentGroups, options, coverage] = await Promise.all([
     env.DB.prepare(
@@ -76,34 +78,28 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
                 pressure_score DESC, last_mention_at DESC`,
     ).bind(tenantId, since, ...caseValues).all(),
     env.DB.prepare(
-      `SELECT COALESCE(mu.name, ${dashboardLabel('m.municipality', 'Não identificado')}) AS label,
-              m.municipality_code AS ibge_code,
-              m.municipality_key AS location_key,
-              COUNT(DISTINCT m.id) AS mentions,
-              COUNT(DISTINCT CASE WHEN m.relevance_score >= 0.6
-                AND m.classification_kind = 'complaint' THEN m.id END) AS complaints,
-              COUNT(DISTINCT CASE WHEN m.severity IN ('P1', 'P2') THEN m.id END) AS high_risk,
-              mu.active_connections,
-              MAX(COALESCE(c.pressure_score, 0)) AS pressure_score,
-              MAX(CASE c.pressure_level WHEN 'crisis' THEN 4 WHEN 'alert' THEN 3
-                    WHEN 'watch' THEN 2 ELSE 1 END) AS pressure_rank
+      `SELECT CASE WHEN ${stateScope} THEN 'Piauí (abrangência estadual)' ELSE COALESCE(mu.name, ${cityLabel}) END AS label,
+              mu.ibge_code,
+              CASE WHEN mu.ibge_code IS NOT NULL THEN 'municipal' WHEN ${stateScope} THEN 'statewide' ELSE 'unresolved' END AS geographic_scope,
+              COUNT(*) AS mentions,
+              SUM(CASE WHEN m.relevance_score >= 0.6 AND m.classification_kind = 'complaint' THEN 1 ELSE 0 END) AS complaints,
+              SUM(CASE WHEN m.severity IN ('P1', 'P2') THEN 1 ELSE 0 END) AS high_risk,
+              SUM(CASE WHEN m.classification_status <> 'completed' THEN 1 ELSE 0 END) AS pending_classifications,
+              mu.active_connections
        FROM mentions m
        LEFT JOIN municipalities mu ON mu.ibge_code = m.municipality_code
-       LEFT JOIN case_mentions cm ON cm.mention_id = m.id
-       LEFT JOIN cases c ON c.id = cm.case_id AND c.tenant_id = m.tenant_id AND c.status NOT IN ('resolved', 'dismissed') AND c.merged_into IS NULL
        WHERE m.tenant_id = ? AND m.status <> 'dismissed' AND m.captured_at >= ? AND julianday(m.captured_at) >= julianday(?) AND julianday(m.captured_at) < julianday(?)${scope.aliasSql}
-       GROUP BY COALESCE(m.municipality_code, ${dashboardLabel('m.municipality', 'Não identificado')})
+       GROUP BY mu.ibge_code, label, geographic_scope
        ORDER BY complaints DESC`,
     ).bind(tenantId, capturedFloor, since, asOf.toISOString(), ...scope.values).all<{
       label: string;
-      location_key: string;
       ibge_code: string | null;
+      geographic_scope: "municipal" | "statewide" | "unresolved";
       mentions: number;
       complaints: number;
       high_risk: number;
       active_connections: number | null;
-      pressure_score: number;
-      pressure_rank: number;
+      pending_classifications: number;
     }>(),
     env.DB.prepare(
       `SELECT
@@ -128,20 +124,23 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
       .bind(tenantId).first<{total:number;active:number;errors:number;last_collection:string|null}>(),
   ]);
 
-  const currentPressure = new Map(currentGroups.map((group) => [JSON.stringify([group.categoryCode, group.locationKey]), calculatePressure(group)]));
+  const rank = { normal: 0, watch: 1, alert: 2, crisis: 3 };
+  const currentPressure = new Map<string, ReturnType<typeof calculatePressure>>();
+  const pressureByLocation = new Map<string, ReturnType<typeof calculatePressure>>();
+  for (const group of currentGroups) {
+    const pressure = calculatePressure(group);
+    currentPressure.set(JSON.stringify([group.categoryCode, group.locationKey]), pressure);
+    const previous = pressureByLocation.get(group.locationKey);
+    if (!previous || rank[pressure.level] > rank[previous.level] ||
+      (pressure.level === previous.level && pressure.score > previous.score)) {
+      pressureByLocation.set(group.locationKey, pressure);
+    }
+  }
   const liveClusters = pressureClusters.results.map((cluster) => {
     const pressure = currentPressure.get(JSON.stringify([cluster.category_code, cluster.municipality_key]));
     return { ...cluster, pressure_observed: pressure !== undefined, municipality_key: cluster.municipality_key, pressure_level: pressure?.level ?? "normal", pressure_score: pressure?.score ?? 0,
       velocity_6h: pressure?.velocity6h ?? 0, baseline_ratio: pressure?.baselineRatio ?? 0 };
-  }).sort((a, b) => {
-    const rank = { normal: 0, watch: 1, alert: 2, crisis: 3 };
-    return rank[b.pressure_level] - rank[a.pressure_level] || b.pressure_score - a.pressure_score;
-  });
-
-  const clusterByLocation = new Map<unknown, (typeof liveClusters)[number]>();
-  for (const cluster of liveClusters) {
-    if (!clusterByLocation.has(cluster.municipality_key)) clusterByLocation.set(cluster.municipality_key, cluster);
-  }
+  }).sort((a, b) => rank[b.pressure_level] - rank[a.pressure_level] || b.pressure_score - a.pressure_score);
   const unique = (key: 'channel'|'territory'|'category') => [...new Set(options.results.map(row => row[key]))].sort((a,b) => a.localeCompare(b, 'pt-BR'));
   return {
     filters: scope.filters,
@@ -168,7 +167,7 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
     timeline: timeline.results,
     pressureClusters: liveClusters.slice(0, 8),
     municipalities: municipalityPressure.results.map((item) => {
-      const cluster = clusterByLocation.get(item.location_key);
+      const pressure = item.ibge_code ? pressureByLocation.get(`ibge:${item.ibge_code}`) : undefined;
       return {
         label: item.label,
         ibgeCode: item.ibge_code,
@@ -179,9 +178,11 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
         complaintsPer10kConnections: item.active_connections
           ? Number(((Number(item.complaints ?? 0) * 10_000) / Number(item.active_connections)).toFixed(2))
           : null,
-        pressureScore: cluster?.pressure_score ?? 0,
-        pressureLevel: cluster?.pressure_level ?? "normal",
-        hasPressureSignal: cluster?.pressure_observed ?? false,
+        pressureScore: pressure?.score ?? 0,
+        pressureLevel: pressure?.level ?? "normal",
+        hasPressureSignal: pressure !== undefined,
+        geographicScope: item.geographic_scope,
+        pendingClassifications: item.pending_classifications,
       };
     }).sort((a, b) => b.pressureScore - a.pressureScore || b.complaints - a.complaints),
   };

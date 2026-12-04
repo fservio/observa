@@ -7,7 +7,7 @@ import { matchMonitoringTerms } from "./collectors/common";
 import { hasPiauiEvidence } from "./collectors/direct-web";
 import { radarExecutionAllowed } from "./radar/gateway";
 import { claimMeteredDispatch, meteredEnvironment } from "./finops/dispatch";
-import {listMunicipalities, municipalityKey} from "./geography";
+import { corroboratedMunicipality, corroboratedPiauiScope, listMunicipalities, municipalityKey } from "./geography";
 import { HttpError } from "./http";
 import { hasWeakPublicationTitle } from "./nexus/engine";
 import { classifyComplaint, OpenAIHttpError } from "./openai";
@@ -239,15 +239,11 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
       typeof quote==="string" && quote.trim().length>=12 && quote.length<=260 && text.includes(normalizeComparable(quote))):[];
     const classified=applyClassificationPolicy({...reply.data,evidence:quotes},zeroPressure);
     const review=classified.requiresHumanReview || (classified.relevant && !quotes.length);
-    const geographicWords = (value: string) => normalizeComparable(value).replace(/[^a-z0-9]+/gu, " ").trim();
-    const headline = geographicWords(row.title ?? "");
-    const claimedCity = geographicWords(classified.municipality ?? "");
-    const location = " " + claimedCity + " ";
-    const conflictingState = /^(?:do |de |da )?(?:ma|ce|pe|ba|to|maranhao|ceara|pernambuco|bahia|tocantins)(?: |$)/u;
-    const corroborated = claimedCity && (" " + headline + " ").split(location).slice(1).some(tail => !conflictingState.test(tail));
-    const city = classified.relevant && corroborated && !row.municipality
-      ? municipalities.find(candidate => geographicWords(candidate.name) === claimedCity)
+    const city = classified.relevant && !row.municipality && !classified.riskFlags.includes("multiple_municipalities")
+      ? corroboratedMunicipality(municipalities, classified.municipality, row.title, lead, quotes)
       : undefined;
+    const statewide = classified.relevant && !row.municipality && !classified.municipality &&
+      corroboratedPiauiScope(classified.territory, row.title, lead);
     const previousStatus = row.source_mode === "radar" ? "pending" : "failed";
     disposition=review?"review":"completed";
     outcome=review?"human_review_required":"classified";
@@ -265,12 +261,13 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
       municipality=CASE WHEN municipality IS NULL AND municipality_code IS NULL THEN ? ELSE municipality END,
       municipality_code=CASE WHEN municipality IS NULL AND municipality_code IS NULL THEN ? ELSE municipality_code END,
       municipality_key=CASE WHEN municipality IS NULL AND municipality_code IS NULL THEN COALESCE(?,municipality_key) ELSE municipality_key END,
+      territory=CASE WHEN municipality IS NULL AND municipality_code IS NULL THEN COALESCE(territory, ?) ELSE territory END,
       classification_kind=?,classification_evidence_json=?,risk_flags_json=?,
       classification_policy_version=?,sentiment=?,relevance_score=?,severity=?,confidence=?,classified_at=CURRENT_TIMESTAMP,
       status=CASE WHEN ?=0 AND status='new' THEN 'dismissed' ELSE status END
       WHERE tenant_id=? AND id=? AND content_hash=? AND classification_status=? AND human_reviewed_by IS NULL AND status<>'dismissed'`)
       .bind(classified.category,classified.categoryCode,city?.name??null,city?.ibgeCode??null,
-        city?municipalityKey(city):null,classified.kind,JSON.stringify(quotes),JSON.stringify(classified.riskFlags),
+        city ? municipalityKey(city) : null,statewide ? "Piauí" : null,classified.kind,JSON.stringify(quotes),JSON.stringify(classified.riskFlags),
         CLASSIFICATION_POLICY_VERSION,classified.sentiment,classified.relevant?classified.confidence:0,classified.severity,
         classified.confidence,Number(classified.relevant),tenant,mention,row.content_hash,previousStatus));
   } catch (error) {

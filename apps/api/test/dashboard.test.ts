@@ -60,3 +60,26 @@ it('protects the dashboard endpoint, disables shared caching and accepts filters
     expect(await r.json()).toMatchObject({periodDays:7,filters:{channel:'instagram'},kpis:{mentions:0}});
   } finally {sqlite.close();}
 });
+
+it('shows current municipal pressure without linking a case and separates statewide mentions', async () => {
+  const {env, sqlite} = testDatabase();
+  try {
+    sqlite.exec(`INSERT INTO mentions(id,tenant_id,content,content_hash,channel,municipality,municipality_code,municipality_key,
+      territory,category_code,classification_kind,relevance_score,classification_status,published_at,captured_at)
+      VALUES
+      ('complaint','a','Relato','one','web','Parnaíba','2207702','ibge:2207702',NULL,'water_outage','complaint',.9,'completed',datetime('now','-15 minutes'),datetime('now','-5 minutes')),
+      ('pending','a','Em análise','two','web','Cocal','2202703','ibge:2202703',NULL,NULL,NULL,NULL,'pending',datetime('now','-15 minutes'),datetime('now','-5 minutes')),
+      ('state','a','Tarifa','three','web',NULL,NULL,'unknown','Piauí','billing','news',.9,'completed',datetime('now','-15 minutes'),datetime('now','-5 minutes')),
+      ('unknown','a','Sem identificação','four','web',NULL,NULL,'unknown',NULL,'water_outage','complaint',.9,'completed',datetime('now','-15 minutes'),datetime('now','-5 minutes')),
+      ('foreign','b','Outra organização','five','web','Cocal','2202703','ibge:2202703',NULL,'water_outage','complaint',.9,'completed',datetime('now','-15 minutes'),datetime('now','-5 minutes'));`);
+    const summary = await getDashboardSummary(env, 'a', '30');
+    expect(summary.kpis.activeClusters).toBe(0);
+    expect(summary.pressureClusters).toEqual([]);
+    expect(summary.municipalities).toEqual(expect.arrayContaining([
+      expect.objectContaining({label:'Parnaíba',hasPressureSignal:true,pressureScore:7,geographicScope:'municipal'}),
+      expect.objectContaining({label:'Cocal',hasPressureSignal:false,pendingClassifications:1,geographicScope:'municipal'}),
+      expect.objectContaining({label:'Piauí (abrangência estadual)',mentions:1,hasPressureSignal:false,geographicScope:'statewide'}),
+      expect.objectContaining({label:'Não identificado',mentions:1,hasPressureSignal:false,geographicScope:'unresolved'}),
+    ]));
+  } finally {sqlite.close();}
+});

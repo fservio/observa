@@ -128,6 +128,8 @@ export interface MunicipalityPressure {
   pressureScore: number;
   pressureLevel: PressureLevel;
   hasPressureSignal?: boolean;
+  geographicScope?: "municipal" | "statewide" | "unresolved";
+  pendingClassifications?: number;
 }
 
 export type MonitoringView = "intelligence" | "triage";

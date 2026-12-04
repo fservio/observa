@@ -10,8 +10,8 @@ type Props = {
 
 };
 const pct = (v: number | null | undefined) => typeof v === "number" && v >= 0 && v <= 100 ? `${number(v,1)}%` : "—";
-function Level({ level }: { level?: PressureCluster["pressure_level"] }) {
-  return <span className="occ-level" data-level={level}>{level ? PRESSURE_LABEL[level] : "Sem dados de pressão"}</span>;
+function Level({ level, unavailable = "Sem dados de pressão" }: { level?: PressureCluster["pressure_level"]; unavailable?: string }) {
+  return <span className="occ-level" data-level={level}>{level ? PRESSURE_LABEL[level] : unavailable}</span>;
 }
 function Metric({ label, value, note }: {label:string;value:string;note:string}) {
   return <article className="occ-metric"><span>{label}</span><strong>{value}</strong><small>{note}</small></article>;
@@ -24,7 +24,7 @@ function Geography({ rows, atlasQuery }: { rows: MunicipalityPressure[]; atlasQu
   return <section className="occ-panel occ-geography" aria-labelledby="occ-geography-title">
     <header>
       <h2 id="occ-geography-title">Matriz territorial</h2>
-      <p>Menções no recorte e pressão atual por município. A pressão considera todos os canais da localidade.</p>
+      <p>Menções capturadas no recorte. A pressão atual usa a data de publicação das reclamações elegíveis de todos os canais, com ou sem caso vinculado.</p>
     </header>
     <button type="button" className="occ-button" aria-expanded={showMap} aria-controls="occ-map-region"
       onClick={() => setShowMap(value => !value)}>{showMap ? "Ocultar mapa" : "Abrir mapa do Piauí"}</button>
@@ -34,12 +34,14 @@ function Geography({ rows, atlasQuery }: { rows: MunicipalityPressure[]; atlasQu
     </div>
     {rows.length ? <div className="occ-table-scroll" tabIndex={0} role="region" aria-label="Indicadores por município">
       <table>
-        <thead><tr><th scope="col">Município</th><th scope="col">Pressão atual</th><th scope="col">Menções</th><th scope="col">Reclamações</th><th scope="col">Alto risco</th><th scope="col">Por 10 mil ligações</th></tr></thead>
+        <thead><tr><th scope="col">Localidade</th><th scope="col">Pressão atual</th><th scope="col">Menções</th><th scope="col">Reclamações</th><th scope="col">Alto risco</th><th scope="col">Por 10 mil ligações</th></tr></thead>
         <tbody>{rows.map((row, index) => {
           const level = municipalityLevel(row);
+          const unavailable = { municipal: row.pendingClassifications ? "Classificação pendente" : "Sem reclamações elegíveis",
+            statewide: "Sem pressão municipal", unresolved: "Município sem confirmação" };
           return <tr key={row.ibgeCode ?? `${row.label}-${index}`}>
             <th scope="row">{atlasQuery && row.ibgeCode && /^22\d{5}$/u.test(row.ibgeCode) ? <a href={atlasLink(row.ibgeCode)}>{row.label}</a> : row.label}{row.ibgeCode && <small className="occ-score">IBGE {row.ibgeCode}</small>}</th>
-            <td><Level level={level} />{level && <small className="occ-score">{number(row.pressureScore)}/100</small>}</td>
+            <td><Level level={level} unavailable={row.geographicScope && unavailable[row.geographicScope]} />{level && <small className="occ-score">{number(row.pressureScore)}/100</small>}</td>
             <td>{number(row.mentions)}</td><td>{number(row.complaints)}</td><td>{number(row.highRisk)}</td>
             <td>{(row.activeConnections ?? 0) > 0 ? number(row.complaintsPer10kConnections, 2) : "—"}</td>
           </tr>;

@@ -1,3 +1,4 @@
+import { restrictExecutiveDemo } from "./executive-demo";
 import { available as institutionalAvailable } from "./institutional/repository";
 import { institutionalRoute } from "./institutional/route";
 import { available as responseAvailable } from "./response/repository";
@@ -529,6 +530,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   // Assets and /bi are served by the asset binding before this handler.
   if (path !== "/api" && !path.startsWith("/api/")) return new Response(null, { status: 404 });
 
+  const executiveDemo=restrictExecutiveDemo(request,env,path);
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request, env) });
   if (request.method === "GET" && path === "/api/health") {
     return json({ status: "ok", environment: env.APP_ENV }, 200, corsHeaders(request, env));
@@ -536,7 +538,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (request.method === "POST" && path === "/api/auth/bootstrap") return bootstrap(request, env);
   if (request.method === "POST" && path === "/api/auth/login") return login(request, env);
 
-  const internalRadio=await radioService(request,env,path);
+  const internalRadio=executiveDemo?null:await radioService(request,env,path);
   if(internalRadio) return internalRadio;
   const user = await requireUser(request, env);
   const expectedContext = request.headers.get("X-Observa-Context");
@@ -686,6 +688,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     );
   }
   if (request.method === "GET" && path === "/api/auth/me") {
+    if(executiveDemo) return json({user:{...user,canApprove:false,executiveDemo:true}},200,corsHeaders(request,env));
     return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user), aiCoreAvailable: pilotAvailable(env, user), radarAvailable:radarAvailable(env,user), memoryAvailable:memoryAvailable(env), atlasAvailable:atlasAvailable(env), semanticAvailable:semanticAvailable(env), copilotAvailable:copilotFlags(env).available, editorAvailable:editorAvailable(env),voiceAvailable:voiceAvailable(env),radioAvailable:radioAvailable(env)&&ADMIN_ROLES.includes(user.role),forecastAvailable:forecastAvailable(env),responseAvailable:responseAvailable(env),institutionalAvailable:institutionalAvailable(env) } }, 200, corsHeaders(request, env));
   }
   if (request.method === "GET" && path === "/api/reports") {
@@ -778,6 +781,7 @@ export default {
     return shieldFetch(request, env, route, handleError);
   },
   async scheduled(_controller: ScheduledController, env: Env, context: ExecutionContext): Promise<void> {
+    if (env.ENTERPRISE_DEMO==="true") return;
     if (_controller.cron === "17 * * * *") {
       if (env.SHIELD_CLOUDFLARE_INGRESS !== "true") return;
       context.waitUntil(cleanupRateWindows(env).catch(() => {
@@ -798,6 +802,7 @@ export default {
     }
   },
   async queue(batch: MessageBatch<CollectionMessage|VoiceJob>, env: Env): Promise<void> {
+    if(env.ENTERPRISE_DEMO==="true"){batch.retryAll({delaySeconds:60});return;}
     for (const message of batch.messages) {
       if (batch.queue === "observa-voice-staging") {
         if (!voiceJobs(message.body)) { message.ack(); continue; }

@@ -144,9 +144,9 @@ export function ApplicationShell({ user, page, demoMode, canAccess, onNavigate, 
       <header className="obs-shell-header">
         <button ref={mobileTrigger} type="button" className="obs-shell-mobile-trigger" aria-label="Abrir navegação" aria-haspopup="dialog" aria-controls="obs-navigation-dialog" onClick={() => { drawer.current?.showModal(); drawerClose.current?.focus(); }}><Menu aria-hidden="true"/></button>
         <div className="obs-shell-context">{current && <span className="obs-shell-area">{current.group}</span>}<small>{user.tenantName}</small><strong>{current?.label ?? "Área de trabalho"}</strong></div>
-        {demoMode && <span className="obs-shell-demo">Ambiente demonstrativo</span>}
+        {(demoMode||user.executiveDemo) && <span className="obs-shell-demo">{user.executiveDemo?"Demonstração · dados sintéticos":"Ambiente demonstrativo"}</span>}
         <button ref={searchTrigger} type="button" className="obs-shell-search-trigger" aria-haspopup="dialog" aria-controls="obs-command-dialog" aria-keyshortcuts="Control+K Meta+K" onClick={openPalette}><Search size={17} aria-hidden="true"/><span>Buscar comandos</span><kbd>Ctrl/⌘ K</kbd></button>
-        <SentinelBell />
+        {!user.executiveDemo && <SentinelBell />}
         {canAccess("settings") && <button type="button" className="obs-shell-quick-settings" aria-label="Configurações de IA" onClick={() => navigate("settings")}><Settings2 aria-hidden="true" size={18}/></button>}
       </header>
       <main id="obs-shell-main" ref={main} tabIndex={-1} className="page-content obs-shell-content">{children}</main>

@@ -34,9 +34,9 @@ function isFresh(s: Sentinel) {
 }
 
 export function SentinelProvider({ user, children }: { user: User; children: ReactNode }) {
-  const { id, tenantId } = user;
+  const { id, tenantId, executiveDemo } = user;
   const [data, setData] = useState<SentinelFeed | null>(null);
-  const [state, setState] = useState<State>(api.demoMode ? "demo" : "loading");
+  const [state, setState] = useState<State>(api.demoMode || executiveDemo ? "demo" : "loading");
   const [updating, setUpdating] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [ackError, setAckError] = useState(false);
@@ -59,7 +59,7 @@ export function SentinelProvider({ user, children }: { user: User; children: Rea
   }, []);
 
   const refresh = useCallback(async () => {
-    if (api.demoMode) return;
+    if (api.demoMode || executiveDemo) return;
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
@@ -76,7 +76,7 @@ export function SentinelProvider({ user, children }: { user: User; children: Rea
     } finally {
       if (mounted.current && !controller.signal.aborted) setUpdating(false);
     }
-  }, [id, tenantId, handleError]);
+  }, [id, tenantId, executiveDemo, handleError]);
 
   useEffect(() => {
     mounted.current = true;

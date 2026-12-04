@@ -42,7 +42,7 @@ function publicArticle(row: RecordRow) {
     const url = new URL(row.canonical_url ?? "");
     if (url.protocol !== "https:" || url.username || url.password || url.port || url.search || url.hash) return false;
     if (row.channel === "instagram") {
-      return row.provider === "scrapfly" && /^(www\.)?instagram\.com$/u.test(url.hostname) &&
+      return (row.provider === "scrapfly" || (row.source_mode === "radar" && row.provider === "openai")) && /^(www\.)?instagram\.com$/u.test(url.hostname) &&
         /^\/(?:p|reels?|tv)\/[\w-]+\/?$/u.test(url.pathname);
     }
     if (row.source_mode === "radar" && row.provider === "openai" && row.channel === "web") {

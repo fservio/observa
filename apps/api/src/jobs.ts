@@ -195,7 +195,7 @@ export async function executeJob(env: Env, message: CollectionMessage) {
     if (job.run_id) await refreshRun(env, job.run_id, job.tenant_id);
     throw error;
   } finally {
-    if (isManagedInstagram(id)) await closeManagedInstagram(env,job.tenant_id,id);
+    if (isManagedInstagram(id) || isManagedWeb(id)) await closeManagedInstagram(env,job.tenant_id,id);
     if (isManagedWeb(id)) await closeManagedWeb(env,job.tenant_id,id);
   }
   if (job.run_id) await refreshRun(env, job.run_id, job.tenant_id);

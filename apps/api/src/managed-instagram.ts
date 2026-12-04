@@ -42,6 +42,27 @@ export async function scheduleManagedInstagram(env: Env, tenantId: string) {
   }
 }
 
+export async function reserveDiscoveredInstagramRead(env: Env, tenantId: string, sourceId: string, jobId: string) {
+  if (!managedInstagramAllowed(env)) return false;
+  await env.DB.prepare(`INSERT INTO finops_meter_entries(tenant_id,service,request_id,reserved_micro_usd,cents_per_usd,rate_reference,price_version)
+    SELECT p.tenant_id,'external_api',?1,?2,q.cents_per_usd,'PTAX:'||q.quote_day,'managed-instagram-2-requests'
+    FROM managed_instagram_program p JOIN tenants t ON t.id=p.tenant_id AND t.status='active'
+    JOIN sources s ON s.id=?3 AND s.tenant_id=p.tenant_id AND s.deleted_at IS NULL
+      AND s.provider='scrapfly' AND s.type='instagram' AND s.status IN ('active','error')
+    JOIN shared_scrapfly_credentials k ON k.tenant_id=p.tenant_id
+    JOIN managed_web_program web ON web.tenant_id=p.tenant_id AND web.enabled=1
+    JOIN work_jobs w ON w.id=?1 AND w.tenant_id=p.tenant_id AND w.state='processing'
+    CROSS JOIN finops_monthly_balance b CROSS JOIN finops_active_ptax q
+    WHERE p.tenant_id=?4 AND (p.mode='running' OR (p.mode='pilot' AND p.pilot_source_id=s.id))
+      AND (b.used_cents+(?2*q.cents_per_usd+999999)/1000000)*100<=b.cap_cents*90
+    ON CONFLICT(tenant_id,service,request_id) DO NOTHING`).bind(jobId,reserveMicros,sourceId,tenantId).run();
+  return Boolean(await env.DB.prepare(`SELECT 1 FROM finops_meter_entries m
+    JOIN finops_obligations o ON o.id='meter:'||m.id AND o.tenant_id=m.tenant_id AND o.state='reserved'
+    LEFT JOIN finops_meter_dispatches d ON d.meter_id=m.id
+    WHERE m.tenant_id=? AND m.service='external_api' AND m.request_id=? AND d.meter_id IS NULL`)
+    .bind(tenantId,jobId).first());
+}
+
 export async function beginManagedInstagram(env: Env, tenantId: string, sourceId: string, jobId: string) {
   const approved = await env.DB.prepare(`SELECT 1 FROM managed_instagram_program p
     JOIN shared_scrapfly_credentials c ON c.tenant_id=p.tenant_id
@@ -62,7 +83,7 @@ export async function closeManagedInstagram(env: Env, tenantId: string, jobId: s
     WHERE tenant_id=?1 AND state='reserved' AND id=(SELECT 'meter:'||id FROM finops_meter_entries
       WHERE tenant_id=?1 AND service='external_api' AND request_id=?2)`).bind(tenantId,jobId).run();
   await env.DB.prepare(`UPDATE managed_instagram_program SET mode='paused' WHERE tenant_id=?1
-    AND EXISTS(SELECT 1 FROM collection_usage u WHERE u.tenant_id=?1 AND u.run_id=?2 AND u.request_count>0 AND (
+    AND EXISTS(SELECT 1 FROM collection_usage u WHERE u.tenant_id=?1 AND u.run_id=?2 AND u.provider='scrapfly' AND u.request_count>0 AND (
       json_extract(u.metadata_json,'$.httpStatus') IN (401,402,403,429)
     ))`).bind(tenantId,jobId).run();
 }

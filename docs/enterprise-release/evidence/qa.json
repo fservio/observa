@@ -1,0 +1,24 @@
+{
+  "commit": "d803ad988b6cbe3ba0e7a97c1f09ffe95cb1d521",
+  "node": "v24.12.0",
+  "npm_ci": "passed_in_clean_detached_worktree",
+  "lock_sha256": "a9269daa82b921ba0926b7add2b78e177ae5eeb4fe92a5a9c19b351508cf9076",
+  "build": "passed_dry_run_worker_and_frontend",
+  "lint": "not_configured",
+  "vitest_total": 242,
+  "api_tests": 149,
+  "web_tests": 93,
+  "obs009_python_tests": 12,
+  "obs020_bundle_verification": "PASS",
+  "obs020_verifier_unit": {
+    "passed": 28,
+    "blocked": 1,
+    "reason": "WinError 1314 during symlink fixture creation"
+  },
+  "radio_python": "blocked: Windows does not provide fcntl and Docker Linux Engine was not available",
+  "npm_audit_reported_before": 7,
+  "npm_ci_audit_reported_after": 0,
+  "declared_application_dependencies_changed": false,
+  "secret_pattern_spotcheck_head_matches": 0,
+  "secret_history_review": "not_run"
+}

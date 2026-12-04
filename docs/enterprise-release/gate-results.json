@@ -1,0 +1,467 @@
+{
+  "RC1": {
+    "bundle_status": "PASS",
+    "bundle_issues": [],
+    "release_status": "NOT_APPROVED",
+    "commit": "d803ad988b6cbe3ba0e7a97c1f09ffe95cb1d521",
+    "clean": true,
+    "inventory": [
+      {
+        "id": "001",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "002",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "003",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "004",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "005",
+        "missing_paths": [],
+        "migration_candidates": {
+          "sentinel.sql": [
+            "apps/api/migrations/0015_sentinel.sql"
+          ]
+        }
+      },
+      {
+        "id": "006",
+        "missing_paths": [],
+        "migration_candidates": {
+          "shield.sql": [
+            "apps/api/migrations/0016_shield.sql"
+          ]
+        }
+      },
+      {
+        "id": "007",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "008",
+        "missing_paths": [],
+        "migration_candidates": {
+          "ai_core.sql": [
+            "apps/api/migrations/0017_ai_core.sql"
+          ]
+        }
+      },
+      {
+        "id": "009",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "010",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "011",
+        "missing_paths": [],
+        "migration_candidates": {
+          "memory.sql": [
+            "apps/api/migrations/0019_memory.sql"
+          ]
+        }
+      },
+      {
+        "id": "012",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "013",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "014",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "015",
+        "missing_paths": [],
+        "migration_candidates": {
+          "editor.sql": [
+            "apps/api/migrations/0023_editor.sql"
+          ]
+        }
+      },
+      {
+        "id": "016",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "016B",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "017",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "018",
+        "missing_paths": [],
+        "migration_candidates": {
+          "response.sql": [
+            "apps/api/migrations/0027_response.sql"
+          ]
+        }
+      },
+      {
+        "id": "019",
+        "missing_paths": [],
+        "migration_candidates": {
+          "institutional.sql": [
+            "apps/api/migrations/0028_institutional.sql"
+          ]
+        }
+      }
+    ],
+    "profile": "RC1",
+    "dossier_status": "BLOCKED",
+    "blockers": [
+      "P0/P1 not explicitly zero",
+      "G01: missing PASS for commit",
+      "G02: missing PASS for commit",
+      "G03: missing PASS for commit",
+      "G04: missing PASS for commit",
+      "G05: missing PASS for commit",
+      "G06: missing PASS for commit"
+    ],
+    "exit_code": 1
+  },
+  "RC2": {
+    "bundle_status": "PASS",
+    "bundle_issues": [],
+    "release_status": "NOT_APPROVED",
+    "commit": "d803ad988b6cbe3ba0e7a97c1f09ffe95cb1d521",
+    "clean": true,
+    "inventory": [
+      {
+        "id": "001",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "002",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "003",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "004",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "005",
+        "missing_paths": [],
+        "migration_candidates": {
+          "sentinel.sql": [
+            "apps/api/migrations/0015_sentinel.sql"
+          ]
+        }
+      },
+      {
+        "id": "006",
+        "missing_paths": [],
+        "migration_candidates": {
+          "shield.sql": [
+            "apps/api/migrations/0016_shield.sql"
+          ]
+        }
+      },
+      {
+        "id": "007",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "008",
+        "missing_paths": [],
+        "migration_candidates": {
+          "ai_core.sql": [
+            "apps/api/migrations/0017_ai_core.sql"
+          ]
+        }
+      },
+      {
+        "id": "009",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "010",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "011",
+        "missing_paths": [],
+        "migration_candidates": {
+          "memory.sql": [
+            "apps/api/migrations/0019_memory.sql"
+          ]
+        }
+      },
+      {
+        "id": "012",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "013",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "014",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "015",
+        "missing_paths": [],
+        "migration_candidates": {
+          "editor.sql": [
+            "apps/api/migrations/0023_editor.sql"
+          ]
+        }
+      },
+      {
+        "id": "016",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "016B",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "017",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "018",
+        "missing_paths": [],
+        "migration_candidates": {
+          "response.sql": [
+            "apps/api/migrations/0027_response.sql"
+          ]
+        }
+      },
+      {
+        "id": "019",
+        "missing_paths": [],
+        "migration_candidates": {
+          "institutional.sql": [
+            "apps/api/migrations/0028_institutional.sql"
+          ]
+        }
+      }
+    ],
+    "profile": "RC2",
+    "dossier_status": "BLOCKED",
+    "blockers": [
+      "P0/P1 not explicitly zero",
+      "G01: missing PASS for commit",
+      "G02: missing PASS for commit",
+      "G03: missing PASS for commit",
+      "G04: missing PASS for commit",
+      "G05: missing PASS for commit",
+      "G06: missing PASS for commit",
+      "G07: missing PASS for commit",
+      "G08: missing PASS for commit",
+      "G09: missing PASS for commit",
+      "G10: missing PASS for commit",
+      "G11: missing PASS for commit",
+      "G12: missing PASS for commit"
+    ],
+    "exit_code": 1
+  },
+  "GA": {
+    "bundle_status": "PASS",
+    "bundle_issues": [],
+    "release_status": "NOT_APPROVED",
+    "commit": "d803ad988b6cbe3ba0e7a97c1f09ffe95cb1d521",
+    "clean": true,
+    "inventory": [
+      {
+        "id": "001",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "002",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "003",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "004",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "005",
+        "missing_paths": [],
+        "migration_candidates": {
+          "sentinel.sql": [
+            "apps/api/migrations/0015_sentinel.sql"
+          ]
+        }
+      },
+      {
+        "id": "006",
+        "missing_paths": [],
+        "migration_candidates": {
+          "shield.sql": [
+            "apps/api/migrations/0016_shield.sql"
+          ]
+        }
+      },
+      {
+        "id": "007",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "008",
+        "missing_paths": [],
+        "migration_candidates": {
+          "ai_core.sql": [
+            "apps/api/migrations/0017_ai_core.sql"
+          ]
+        }
+      },
+      {
+        "id": "009",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "010",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "011",
+        "missing_paths": [],
+        "migration_candidates": {
+          "memory.sql": [
+            "apps/api/migrations/0019_memory.sql"
+          ]
+        }
+      },
+      {
+        "id": "012",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "013",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "014",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "015",
+        "missing_paths": [],
+        "migration_candidates": {
+          "editor.sql": [
+            "apps/api/migrations/0023_editor.sql"
+          ]
+        }
+      },
+      {
+        "id": "016",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "016B",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "017",
+        "missing_paths": [],
+        "migration_candidates": {}
+      },
+      {
+        "id": "018",
+        "missing_paths": [],
+        "migration_candidates": {
+          "response.sql": [
+            "apps/api/migrations/0027_response.sql"
+          ]
+        }
+      },
+      {
+        "id": "019",
+        "missing_paths": [],
+        "migration_candidates": {
+          "institutional.sql": [
+            "apps/api/migrations/0028_institutional.sql"
+          ]
+        }
+      }
+    ],
+    "profile": "GA",
+    "dossier_status": "BLOCKED",
+    "blockers": [
+      "P0/P1 not explicitly zero",
+      "G01: missing PASS for commit",
+      "G02: missing PASS for commit",
+      "G03: missing PASS for commit",
+      "G04: missing PASS for commit",
+      "G05: missing PASS for commit",
+      "G06: missing PASS for commit",
+      "G07: missing PASS for commit",
+      "G08: missing PASS for commit",
+      "G09: missing PASS for commit",
+      "G10: missing PASS for commit",
+      "G11: missing PASS for commit",
+      "G12: missing PASS for commit",
+      "G13: missing PASS for commit",
+      "G14: missing PASS for commit",
+      "G15: missing PASS for commit",
+      "G16: missing PASS for commit",
+      "G17: missing PASS for commit",
+      "G18: missing PASS for commit"
+    ],
+    "exit_code": 1
+  }
+}

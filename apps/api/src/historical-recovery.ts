@@ -238,34 +238,29 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
     const quotes=Array.isArray(reply.data.evidence)?reply.data.evidence.filter(quote=>
       typeof quote==="string" && quote.trim().length>=12 && quote.length<=260 && text.includes(normalizeComparable(quote))):[];
     const classified=applyClassificationPolicy({...reply.data,evidence:quotes},zeroPressure);
-    const review=classified.requiresHumanReview || (classified.relevant && !quotes.length);
-    const city = classified.relevant && !row.municipality && !classified.riskFlags.includes("multiple_municipalities")
+    const unsupported = classified.relevant && quotes.length === 0;
+    const city = classified.relevant && !unsupported && !row.municipality && !classified.riskFlags.includes("multiple_municipalities")
       ? corroboratedMunicipality(municipalities, classified.municipality, row.title, lead, quotes)
       : undefined;
     const statewide = classified.relevant && !row.municipality && !classified.municipality &&
       corroboratedPiauiScope(classified.territory, row.title, lead);
     const previousStatus = row.source_mode === "radar" ? "pending" : "failed";
-    disposition=review?"review":"completed";
-    outcome=review?"human_review_required":"classified";
+    disposition = unsupported ? "review" : "completed";
+    outcome = unsupported ? "evidence_unverified" : "classified";
     writes.push(env.DB.prepare(`INSERT INTO ai_runs(id,tenant_id,task,model,prompt_version,input_reference,output_json,status,input_tokens,output_tokens,latency_ms)
       VALUES(?,?,?,?,?,?,?, 'completed',?,?,?)`).bind(crypto.randomUUID(),tenant,
       row.source_mode==="radar"?"classify_radar":"classify_historical",model.id,
       CLASSIFICATION_POLICY_VERSION,mention,JSON.stringify(classified),input,output,Date.now()-started));
-    if (review && city) writes.push(env.DB.prepare(`UPDATE mentions SET municipality=?,municipality_code=?,municipality_key=?
-      WHERE tenant_id=? AND id=? AND content_hash=? AND classification_status=?
-        AND municipality IS NULL AND municipality_code IS NULL AND human_reviewed_at IS NULL
-        AND human_reviewed_by IS NULL AND status<>'dismissed'`)
-      .bind(city.name,city.ibgeCode,municipalityKey(city),tenant,mention,row.content_hash,previousStatus));
-    if (!review) writes.push(env.DB.prepare(`UPDATE mentions SET classification_status='completed',
+    if (!unsupported) writes.push(env.DB.prepare(`UPDATE mentions SET classification_status='completed',
       category=?,category_code=?,
       municipality=CASE WHEN municipality IS NULL AND municipality_code IS NULL THEN ? ELSE municipality END,
       municipality_code=CASE WHEN municipality IS NULL AND municipality_code IS NULL THEN ? ELSE municipality_code END,
       municipality_key=CASE WHEN municipality IS NULL AND municipality_code IS NULL THEN COALESCE(?,municipality_key) ELSE municipality_key END,
       territory=CASE WHEN municipality IS NULL AND municipality_code IS NULL THEN COALESCE(territory, ?) ELSE territory END,
       classification_kind=?,classification_evidence_json=?,risk_flags_json=?,
-      classification_policy_version=?,sentiment=?,relevance_score=?,severity=?,confidence=?,classified_at=CURRENT_TIMESTAMP,
+      classification_policy_version=?,sentiment=?,relevance_score=?,severity=?,confidence=?,classified_at=CURRENT_TIMESTAMP,classification_error=NULL,
       status=CASE WHEN ?=0 AND status='new' THEN 'dismissed' ELSE status END
-      WHERE tenant_id=? AND id=? AND content_hash=? AND classification_status=? AND human_reviewed_by IS NULL AND status<>'dismissed'`)
+      WHERE tenant_id=? AND id=? AND content_hash=? AND classification_status=? AND human_reviewed_by IS NULL AND human_reviewed_at IS NULL AND status<>'dismissed'`)
       .bind(classified.category,classified.categoryCode,city?.name??null,city?.ibgeCode??null,
         city ? municipalityKey(city) : null,statewide ? "Piauí" : null,classified.kind,JSON.stringify(quotes),JSON.stringify(classified.riskFlags),
         CLASSIFICATION_POLICY_VERSION,classified.sentiment,classified.relevant?classified.confidence:0,classified.severity,

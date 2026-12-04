@@ -66,7 +66,7 @@ describe("classification policy", () => {
     });
     expect(result.severity).toBe("P2");
     expect(result.pressureLevel).toBe("alert");
-    expect(result.requiresHumanReview).toBe(true);
+    expect(result.requiresHumanReview).toBe(false);
   });
 
   it("reserves P1 for explicit critical risk", () => {

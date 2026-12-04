@@ -11,8 +11,8 @@ type Efficiency = {
 
 type Recovery = {phase:string|null; enabled:boolean; counts:{state:string;outcome:string|null;total:number}[];exposure:number;recoveryCap:number};
 const recoveryLabels:Record<string,string>={pending:"Pendentes",dispatched:"Na fila",processing:"Processando",
-  completed:"Concluídas",review:"Revisão humana",ineligible:"Inelegíveis",failed:"Falhas"};
-const states: Record<string, string> = { pending: 'Pendente', dispatched: 'Enviado à fila', processing: 'Processando', completed: 'Concluído', failed: 'Falha', review: 'Em revisão', ineligible: 'Inelegível' };
+  completed:"Concluídas",review:"Evidência pendente",ineligible:"Inelegíveis",failed:"Falhas"};
+const states: Record<string, string> = { pending: 'Pendente', dispatched: 'Enviado à fila', processing: 'Processando', completed: 'Concluído', failed: 'Falha', review: 'Evidência pendente', ineligible: 'Inelegível' };
 export function OperationsPage({ user }: { user: User }) {
   const canOperate = !api.demoMode && ['platform_admin', 'tenant_admin', 'technician', 'operator'].includes(user.role);
   const canViewEfficiency = !api.demoMode && ["platform_admin","tenant_admin","director"].includes(user.role);

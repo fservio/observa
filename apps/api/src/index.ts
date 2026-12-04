@@ -662,7 +662,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     const items = await env.DB.prepare(`SELECT attempt, outcome, error, created_at FROM (
         SELECT attempt, outcome, error, created_at FROM work_job_attempts WHERE job_id=?1 AND tenant_id=?2
         UNION ALL
-        SELECT a.attempt, CASE WHEN a.outcome IN ('classified','human_review_required') THEN 'completed'
+        SELECT a.attempt, CASE WHEN a.outcome IN ('classified','human_review_required','evidence_unverified') THEN 'completed'
           WHEN a.outcome='started' THEN 'started' ELSE 'failed' END, a.outcome,
           COALESCE(datetime(a.finished_ms / 1000,'unixepoch'),j.updated_at)
         FROM work_jobs j JOIN historical_recovery_items r ON r.tenant_id=j.tenant_id AND r.mention_id=j.mention_id

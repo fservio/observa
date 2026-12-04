@@ -238,8 +238,8 @@ export const api = {
   async classificationPolicy(): Promise<ClassificationPolicy> {
     if (demoMode) {
       return {
-        version: "complaint-v1",
-        name: "Norma de classificação de manifestações v1",
+        version: "complaint-v2",
+        name: "Norma de classificação de manifestações v2",
         severities: [
           { code: "P1", label: "Crítico", description: "Risco à saúde, ao meio ambiente ou a serviço essencial.", slaMinutes: 30 },
           { code: "P2", label: "Alto", description: "Impacto coletivo, interrupção relevante ou forte concentração.", slaMinutes: 120 },

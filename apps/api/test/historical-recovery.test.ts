@@ -1,7 +1,7 @@
 import {expect,it,vi} from "vitest";
 import {saveAISettings} from "../src/ai-settings";
 import {enqueueHistoricalRecovery,processHistoricalRecovery,recoveryOverview} from "../src/historical-recovery";
-import {listMentions} from "../src/data";
+import {getDashboardSummary,listMentions} from "../src/data";
 import {listJobs} from "../src/jobs";
 import {OpenAIHttpError} from "../src/openai";
 import type {HistoricalRecoveryMessage} from "../src/types";
@@ -150,7 +150,7 @@ it("removes irrelevant news from the active monitoring view while preserving the
   }
 });
 
-it("exposes a verified Piauí city and an AI category suggestion during human review", async () => {
+it("automatically classifies P1 and preserves evidence and geographic bounds", async () => {
   const {env, sqlite, sent, add} = await fixture();
   try {
     Object.assign(env, {RADAR_LIVE_RSS_ENABLED:"true",RADAR_ENABLED:"true",RADAR_RELEASE_APPROVED:"true",RADAR_EGRESS:{}});
@@ -173,9 +173,8 @@ it("exposes a verified Piauí city and an AI category suggestion during human re
     const mentions = await listMentions(env, "a", "20");
     expect(mentions).toEqual(expect.arrayContaining([
       expect.objectContaining({id:"amarante-pi",municipality:"Amarante",municipality_code:"2200509",
-        category:null,severity:null,classification_status:"pending",classification_review_reason:"human_review_required",
-        classification_suggested_category:"Qualidade da água"}),
-      expect.objectContaining({id:"amarante-ma",municipality:null,municipality_code:null,classification_review_reason:"human_review_required"}),
+        category:"Qualidade da água",severity:"P1",classification_status:"completed",classification_review_reason:null}),
+      expect.objectContaining({id:"amarante-ma",municipality:null,municipality_code:null,classification_status:"completed"}),
     ]));
     add("without-analysis", 3, "https://example.test/without-analysis");
     add("unsubstantiated", 4, "https://example.test/unsubstantiated");
@@ -220,6 +219,35 @@ it("exposes a verified Piauí city and an AI category suggestion during human re
     expect(triage.map((item) => item.id).sort()).toEqual(["unsubstantiated", "without-analysis"]);
     expect(triage.every((item) => item.content === null && item.classification_analysis === null)).toBe(true);
     expect(await listMentions(env, "b", "20", "intelligence")).toEqual([]);
+  } finally {
+    vi.unstubAllGlobals();
+    sqlite.close();
+  }
+});
+
+it("counts critical complaints with supporting quotes and holds invented evidence", async () => {
+  const {env, sqlite, sent, add} = await fixture();
+  try {
+    add("grounded-critical", 1);
+    add("ungrounded-critical", 2, "https://example.test/noticia-2");
+    sqlite.prepare("UPDATE mentions SET title=?,published_at=datetime('now','-10 minutes'),captured_at=datetime('now','-5 minutes')").run("Falta de água em Teresina");
+    const provider = (quote: string) => Response.json({output:[{content:[{type:"output_text",text:JSON.stringify({
+      relevant:true,kind:"complaint",category:"Falta de água",severity:"P1",confidence:.96,municipality:"Teresina",territory:null,
+      sentiment:"negative",summary:"Moradores relatam falta de água.",evidence:[quote],riskFlags:["critical_infrastructure"],
+      requiresHumanReview:true,
+    })}]}],usage:{input_tokens:300,output_tokens:120}});
+    vi.stubGlobal("fetch", vi.fn().mockImplementationOnce(() => provider(reference))
+      .mockImplementationOnce(() => provider("Conteúdo inexistente na fonte usada para a classificação")));
+    expect(await enqueueHistoricalRecovery(env)).toEqual({sent:2});
+    for (const job of sent) await processHistoricalRecovery(env, job);
+    expect((await getDashboardSummary(env, "a", "30")).municipalities).toContainEqual(expect.objectContaining({
+      label:"Teresina",complaints:1,hasPressureSignal:true,
+    }));
+    expect(sqlite.prepare("SELECT count(*) AS n FROM operational_incidents").get()).toMatchObject({n:0});
+    expect(sqlite.prepare("SELECT outcome FROM historical_recovery_items WHERE mention_id='ungrounded-critical'").get())
+      .toMatchObject({outcome:"evidence_unverified"});
+    expect(sqlite.prepare("SELECT classification_kind FROM mentions WHERE id='ungrounded-critical'").get())
+      .toMatchObject({classification_kind:null});
   } finally {
     vi.unstubAllGlobals();
     sqlite.close();

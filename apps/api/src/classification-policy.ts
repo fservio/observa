@@ -5,7 +5,7 @@ import type {
   PressureStats,
 } from "./types";
 
-export const CLASSIFICATION_POLICY_VERSION = "complaint-v1";
+export const CLASSIFICATION_POLICY_VERSION = "complaint-v2";
 
 export const CATEGORY_LABELS: Record<ClassificationCategoryCode, string> = {
   water_outage: "Falta de água",
@@ -23,7 +23,7 @@ export const CATEGORY_LABELS: Record<ClassificationCategoryCode, string> = {
 
 export const CLASSIFICATION_POLICY = {
   version: CLASSIFICATION_POLICY_VERSION,
-  name: "Norma de classificação de manifestações v1",
+  name: "Norma de classificação de manifestações v2",
   severities: [
     { code: "P1", label: "Crítico", description: "Risco à saúde, ao meio ambiente ou a serviço essencial.", slaMinutes: 30 },
     { code: "P2", label: "Alto", description: "Impacto coletivo, interrupção relevante ou forte concentração.", slaMinutes: 120 },
@@ -172,7 +172,7 @@ export function applyClassificationPolicy(classification: ComplaintClassificatio
     categoryCode: category.code,
     severity,
     riskFlags,
-    requiresHumanReview: classification.requiresHumanReview || severity === "P1" || severity === "P2",
+    requiresHumanReview: false,
     pressureLevel: pressure.level,
     pressureScore: pressure.score,
     velocity6h: pressure.velocity6h,

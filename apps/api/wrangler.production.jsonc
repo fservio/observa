@@ -23,7 +23,7 @@
     "SHIELD_BOOTSTRAP_ENABLED": "false",
     "SHIELD_CLOUDFLARE_INGRESS": "true",
     "COLLECTION_ENABLED": "false",
-    "SENTINEL_ENABLED": "false",
+    "SENTINEL_ENABLED": "true",
     "NEXUS_ENABLED": "false",
     "AI_CORE_ENABLED": "false",
     "ATLAS_ENABLED": "false",
@@ -99,7 +99,7 @@
     ]
   },
   "triggers": {
-    "crons": ["17 * * * *"]
+    "crons": ["17 * * * *", "*/5 * * * *"]
   }
 }
 

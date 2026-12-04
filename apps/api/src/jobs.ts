@@ -198,11 +198,18 @@ export async function retryJob(env: Env, tenantId: string, id: string) {
 }
 
 export async function listJobs(env: Env, tenantId: string, offset = 0) {
-  const rows = await env.DB.prepare(`SELECT j.id, j.kind, j.state, j.attempts, j.total_attempts, j.last_error,
+  const meteredJoin = `LEFT JOIN historical_recovery_items r ON r.tenant_id=j.tenant_id
+    AND r.mention_id=j.mention_id AND r.source_mode='radar'`;
+  const state = "COALESCE(r.state, j.state)";
+  const rows = await env.DB.prepare(`SELECT j.id, j.kind, ${state} AS state,
+    COALESCE(r.attempts,j.attempts) AS attempts, COALESCE(r.attempts,j.total_attempts) AS total_attempts,
+    CASE WHEN r.mention_id IS NULL THEN j.last_error END AS last_error, r.mention_id IS NOT NULL AS metered,
     j.found, j.created, j.run_id, j.created_at, j.updated_at, s.name AS source_name, m.title AS mention_title
     FROM work_jobs j LEFT JOIN sources s ON s.id = j.source_id AND s.tenant_id = j.tenant_id
     LEFT JOIN mentions m ON m.id = j.mention_id AND m.tenant_id = j.tenant_id
+    ${meteredJoin}
     WHERE j.tenant_id = ? ORDER BY j.created_at DESC, j.id DESC LIMIT 50 OFFSET ?`).bind(tenantId, offset).all();
-  const counts = await env.DB.prepare("SELECT state, COUNT(*) AS count FROM work_jobs WHERE tenant_id = ? GROUP BY state").bind(tenantId).all();
+  const counts = await env.DB.prepare(`SELECT ${state} AS state, COUNT(*) AS count
+    FROM work_jobs j ${meteredJoin} WHERE j.tenant_id = ? GROUP BY ${state}`).bind(tenantId).all();
   return { items: rows.results, counts: counts.results, offset };
 }

@@ -1,6 +1,7 @@
 import {expect,it,vi} from "vitest";
 import {saveAISettings} from "../src/ai-settings";
 import {enqueueHistoricalRecovery,processHistoricalRecovery,recoveryOverview} from "../src/historical-recovery";
+import {listJobs} from "../src/jobs";
 import {OpenAIHttpError} from "../src/openai";
 import type {HistoricalRecoveryMessage} from "../src/types";
 import {testDatabase} from "./database";
@@ -104,6 +105,26 @@ it("holds a weak archive title for verification before reserving or sending the 
       counts: [{state: "review", outcome: "source_text_unverified", total: 1}]});
   } finally {
     vi.unstubAllGlobals();
+    sqlite.close();
+  }
+});
+
+
+it("shows the metered Radar result in operations without modifying the legacy job", async () => {
+  const {env, sqlite, add} = await fixture();
+  try {
+    add("radar-mention", 1);
+    sqlite.exec(`INSERT INTO work_jobs(id,tenant_id,kind,mention_id)
+      VALUES('classify:radar-mention','a','classify_mention','radar-mention');
+      UPDATE historical_recovery_items SET source_mode='radar',state='completed',attempts=1
+        WHERE mention_id='radar-mention';`);
+    expect(await listJobs(env, "a")).toMatchObject({
+      items: [{id: "classify:radar-mention", state: "completed", metered: 1, total_attempts: 1}],
+      counts: [{state: "completed", count: 1}],
+    });
+    expect(await listJobs(env, "b")).toMatchObject({items: [], counts: []});
+    expect(sqlite.prepare("SELECT state FROM work_jobs").get()).toEqual({state: "pending"});
+  } finally {
     sqlite.close();
   }
 });

@@ -39,6 +39,7 @@ export function canonicalUrl(raw?: string|null): string|null {
   } catch { return null; }
 }
 export function hasWeakPublicationTitle(title: string, url?: string | null): boolean {
+  if (/^\s*[\p{L}\p{M} .’'-]{2,65}\s[-–]\s*(?:PI|MA|CE|PE|BA)\s*$/u.test(title)) return true;
   const canonical = canonicalUrl(url);
   if (!canonical) return false;
   try {

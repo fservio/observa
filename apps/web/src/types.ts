@@ -25,7 +25,8 @@ export interface CaseDetail {
   mentions: Array<{ id: string; title: string; content: string; channel: string; canonical_url?: string; published_at?: string }>;
 }
 export interface WorkJob {
-  id: string; kind: string; state: string; attempts: number; total_attempts: number;
+  id: string; kind: string; metered?: number;
+  state: string; attempts: number; total_attempts: number;
   last_error?: string; found: number; created: number; run_id?: string;
   created_at: string; updated_at: string; source_name?: string; mention_title?: string;
 }

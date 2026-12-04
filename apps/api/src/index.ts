@@ -642,8 +642,16 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (path === '/api/operations/jobs' && request.method === 'GET') return json(await listJobs(env, user.tenantId, offset), 200, corsHeaders(request, env));
   const jobHistoryMatch = path.match(/^\/api\/operations\/jobs\/([^/]+)\/history$/u);
   if (jobHistoryMatch && request.method === 'GET') {
-    const items = await env.DB.prepare(`SELECT attempt, outcome, error, created_at FROM work_job_attempts
-      WHERE job_id = ? AND tenant_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 100`)
+    const items = await env.DB.prepare(`SELECT attempt, outcome, error, created_at FROM (
+        SELECT attempt, outcome, error, created_at FROM work_job_attempts WHERE job_id=?1 AND tenant_id=?2
+        UNION ALL
+        SELECT a.attempt, CASE WHEN a.outcome IN ('classified','human_review_required') THEN 'completed'
+          WHEN a.outcome='started' THEN 'started' ELSE 'failed' END, a.outcome,
+          COALESCE(datetime(a.finished_ms / 1000,'unixepoch'),j.updated_at)
+        FROM work_jobs j JOIN historical_recovery_items r ON r.tenant_id=j.tenant_id AND r.mention_id=j.mention_id
+        JOIN historical_recovery_attempts a ON a.tenant_id=r.tenant_id AND a.mention_id=r.mention_id
+        WHERE j.id=?1 AND j.tenant_id=?2 AND r.source_mode='radar'
+      ) ORDER BY created_at DESC, attempt DESC LIMIT 100`)
       .bind(decodeURIComponent(jobHistoryMatch[1]), user.tenantId).all();
     return json({ items: items.results }, 200, corsHeaders(request, env));
   }

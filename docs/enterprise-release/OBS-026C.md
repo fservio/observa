@@ -24,13 +24,15 @@ A última captura do acervo é de 13 de outubro de 2026 às 06h07, horário de B
 | Radar | A configuração interna está disponível. Sete de oito URLs candidatas responderam 200. O feed Somos Notícia retornou RSS com itens. A rota /feed/ verificada de Riachaonet retornou 404. A verificação HTTP não executou coletas do Observa. Zero novas coletas |
 | Sentinel | A varredura interna registrou checkpoint em produção. O histórico não disparou alertas automaticamente. O fluxo volta a considerar os casos quando atualizados localmente |
 | Memory, Semantic, AI Core e Copilot | Memory está acessível sem acervo. Semantic, AI Core e Copilot seguem desabilitados. Zero documentos, embeddings e consultas reais do Copilot nesta execução |
-| OpenAI | Há credencial criptografada do tenant. A consulta de catálogo via Worker falhou com erro de transporte e retornou 502. Nenhum conteúdo ou inferência foi enviado e a aceitação da credencial pelo provedor continua sem confirmação |
+| OpenAI | Em nova verificação, a OpenAI aceitou a credencial criptografada e confirmou o modelo configurado no catálogo. O teste consultou metadados, sem enviar conteúdo ou executar inferência |
 | Editor | Interface interna disponível. Geração externa desabilitada. Zero minutas produzidas nesta execução |
 | Voice e Radio Capture | Desabilitados. Zero capturas e transcrições. Infraestrutura, direitos de captação e limites financeiros carecem de homologação |
 | Atlas | Módulo interno disponível sob as permissões do tenant. Áreas e concessões continuam condicionadas ao cadastro autorizado |
 | Response e Institutional | Leitura interna disponível. Escrita em produção segue desabilitada e sem homologação nesta execução |
 | Forecast | Restrito ao modo de avaliação em paralelo. Séries operacionais ainda insuficientes para ativação |
 | Piloto e Customer Success | Preparação e onboarding administrativos disponíveis. A execução segue condicionada à aprovação RC2 e ao aceite do cliente |
+
+A correção do catálogo foi publicada no Worker `13e6e92e-5289-45b2-b7c0-bafe9a00c7b4` a partir de `d34baf2`. O teste autenticado encontrou `gpt-5.4-mini-2026-03-17`, `text-embedding-3-small` e `gpt-transcribe` entre os modelos disponíveis. O Worker trata redirecionamentos explicitamente e rejeita caracteres incompatíveis com o cabeçalho HTTP. Passaram 159 testes da API, 93 do Web, typecheck e build. As políticas financeiras continuam bloqueando novas reservas.
 
 ## Controle financeiro
 

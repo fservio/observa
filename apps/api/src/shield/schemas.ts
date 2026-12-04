@@ -92,6 +92,7 @@ const schemas: Schema[] = [
   ["PATCH", /^\/api\/cases\/[^/]+$/, { ...note, status: id, assignedTo: nullable(id) }],
   ["POST", /^\/api\/drafts\/[^/]+\/approve$/, { content: text(20_000) }],
   ["POST", /^\/api\/settings\/openai$/, { model: text(120), enabled: boolean, apiKey: text(2048) }],
+  ["POST", /^\/api\/settings\/openai\/test$/, { probe: value => value === "text" || value === "embedding" }],
   ["POST", /^\/api\/web-discoveries\/[^/]+\/review$/, { action: id, content: text(30000), title: text(500), confirmed: boolean }],
 ];
 

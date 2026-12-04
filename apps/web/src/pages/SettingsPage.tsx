@@ -29,11 +29,13 @@ export function SettingsPage({ user }: { user: User }) {
     } catch (error) { setNotice(error instanceof Error ? error.message : "Não foi possível salvar."); }
     finally { setBusy(false); }
   }
-  async function test() {
+  async function test(probe?: "text" | "embedding") {
     setBusy(true); setNotice("");
     try {
-      const result=await api.testAI();
-      setNotice(result.mode==="catalog"
+      const result=await api.testAI(probe);
+      setNotice(result.mode==="probe"
+        ? `Teste pago confirmado com ${result.model}. ${result.estimatedMicroUsd == null ? "Consumo não informado." : `Estimativa de US$ ${(result.estimatedMicroUsd / 1_000_000).toFixed(6)}.`}`
+        : result.mode==="catalog"
         ? "Credencial aceita para consulta. "+(result.selectedAvailable?"Modelo configurado disponível. ":"Modelo configurado ausente do catálogo. ")+
           "Modelos encontrados: "+(result.availableModels?.join(", ")||"nenhum do catálogo previsto")+"."
         : `Conexão e resposta estruturada confirmadas com ${result.model}.`);
@@ -52,7 +54,12 @@ export function SettingsPage({ user }: { user: User }) {
         <label><span><KeyRound size={16} /> Chave da API</span><input type="password" autoComplete="new-password" value={apiKey} disabled={!settings.vaultReady || busy || api.demoMode} onChange={(event) => setApiKey(event.target.value)} placeholder={settings.configured ? "Deixe vazio para manter a chave atual" : "Insira a chave da OpenAI"} /><small>A chave salva não é devolvida ao navegador.</small></label>
         {!settings.vaultReady && <p className="settings-warning">O técnico precisa configurar a chave mestra do cofre no servidor antes de cadastrar credenciais pelo CMS.</p>}
         <label className="settings-check"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /> Habilitar classificação e geração de respostas</label>
-        <div className="header-actions"><button className="primary-button" type="submit"><Save />Salvar configuração</button><button className="secondary-button" type="button" disabled={!settings.configured || !enabled || Boolean(dirty)} onClick={test}><ShieldCheck />Testar conexão</button></div>
+        <div className="header-actions"><button className="primary-button" type="submit"><Save />Salvar configuração</button><button className="secondary-button" type="button" disabled={!settings.configured || !enabled || Boolean(dirty)} onClick={() => test()}><ShieldCheck />Testar conexão</button></div>
+        {user.aiCoreAvailable && (user.role === "platform_admin" || user.role === "tenant_admin") &&
+          <div className="header-actions">
+            <button className="secondary-button" type="button" disabled={!settings.configured || !enabled || Boolean(dirty)} onClick={() => test("text")}>Testar geração de texto</button>
+            <button className="secondary-button" type="button" disabled={!settings.configured || !enabled || Boolean(dirty)} onClick={() => test("embedding")}>Testar embeddings</button>
+          </div>}
       </fieldset>
       <p>Em produção, o teste consulta os modelos disponíveis com a chave salva. A geração de conteúdo depende do orçamento e das permissões do serviço.</p>
     </form>}

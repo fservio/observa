@@ -32,6 +32,7 @@ async function structuredResponse<T>(
     instructions: string;
     input: string;
     safetyIdentifier: string;
+    requestId?: string;
   },
 ): Promise<{ data: T; usage: OpenAIResponse["usage"]; model: string }> {
   if (!env.OPENAI_API_KEY) {
@@ -39,10 +40,15 @@ async function structuredResponse<T>(
   }
 
   const model = env.OPENAI_MODEL || "gpt-5.4-mini";
-  const clientRequestId = crypto.randomUUID();
+  const clientRequestId = parameters.requestId ?? crypto.randomUUID();
   const policy = modelPolicy(parameters.schemaName === "drafted_response" ? "draft" : "classify");
-  const response = await fetch("https://api.openai.com/v1/responses", {
-    signal: AbortSignal.timeout(45_000),
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45_000);
+  let body: OpenAIResponse;
+  try {
+    const response = await globalThis.fetch("https://api.openai.com/v1/responses", {
+    signal: controller.signal,
+    redirect: "manual",
     method: "POST",
     headers: {
       Authorization: `Bearer ${env.OPENAI_API_KEY}`,
@@ -68,13 +74,14 @@ async function structuredResponse<T>(
     }),
   });
 
-  const body = (await response.json()) as OpenAIResponse;
-  if (!response.ok) {
-    console.error("OpenAI request failed", {
-      status: response.status,
-      clientRequestId,
-    });
-    throw new HttpError(502, "A OpenAI não conseguiu processar a solicitação.", "ai_provider_error");
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      console.error("OpenAI request failed", { status: response.status, clientRequestId });
+      throw new HttpError(502, "A OpenAI não conseguiu processar a solicitação.", "ai_provider_error");
+    }
+    body = await readBoundedJson<OpenAIResponse>(response, 262144);
+  } finally {
+    clearTimeout(timer);
   }
 
   try {
@@ -85,16 +92,17 @@ async function structuredResponse<T>(
   }
 }
 
-export async function testOpenAI(env: Env) {
+export async function testOpenAI(env: Env, requestId?: string) {
   const result = await structuredResponse<{ ok: boolean }>(env, {
     schemaName: "connection_test",
+    requestId,
     safetyIdentifier: "configuration-test",
     instructions: "Responda com ok igual a true.",
     input: "Teste técnico sem dados de clientes.",
     schema: { type: "object", additionalProperties: false, properties: { ok: { type: "boolean" } }, required: ["ok"] },
   });
   if (result.data.ok !== true) throw new HttpError(502, "O modelo não confirmou o teste.", "ai_test_failed");
-  return { ok: true, model: result.model };
+  return { ok: true, model: result.model, usage: result.usage };
 }
 
 export async function inspectOpenAIModels(env: Env, allowedModels: readonly string[], transport?: typeof fetch) {

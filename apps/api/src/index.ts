@@ -63,6 +63,7 @@ import { listMunicipalities } from "./geography";
 import { corsHeaders, handleError, HttpError, json, readJson } from "./http";
 import { classifyComplaint, draftResponse, testOpenAI, inspectOpenAIModels } from "./openai";
 import { refreshPtax } from "./finops/ptax";
+import { paidOpenAIProbe } from "./finops/probe";
 import { getAISettings, saveAISettings, resolveAIEnv } from "./ai-settings";
 import type { AuthUser, CollectionJobMessage, CollectionMessage, Env, UserRole } from "./types";
 
@@ -697,6 +698,14 @@ async function route(request: Request, env: Env): Promise<Response> {
       const resolved=await resolveAIEnv(env,user.tenantId);
       if(env.APP_ENV==="production"){
         await enforceRequestRate(request,env,"openai_catalog",5,[user.tenantId,user.id]);
+        const { probe } = await readJson<{probe?: unknown}>(request);
+        if (probe !== undefined) {
+          requireRole(user, ["platform_admin", "tenant_admin"]);
+          if (probe !== "text" && probe !== "embedding") throw new HttpError(400,"Tipo de teste inválido.");
+          const checked = await paidOpenAIProbe(resolved, user, probe);
+          await audit(env,user,user.tenantId,"ai.paid_probe", "tenant", user.tenantId, {...checked,probe});
+          return json(checked,200,corsHeaders(request,env));
+        }
         const models=[resolved.OPENAI_MODEL,...generationModels.map(row=>row.id),...Object.keys(semanticPrices),transcriptionModel];
         const result=await inspectOpenAIModels(resolved,models);
         await audit(env,user,user.tenantId,"ai.catalog_checked","tenant",user.tenantId,{available:result.availableModels,selectedAvailable:result.selectedAvailable});

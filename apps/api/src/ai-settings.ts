@@ -36,7 +36,7 @@ export function validateAISettings(input: { model?: unknown; enabled?: unknown; 
     throw new HttpError(400, "Configuração de IA inválida.", "invalid_ai_settings");
   }
   const apiKey = typeof input.apiKey === "string" ? input.apiKey.trim() : "";
-  if (apiKey && (apiKey.length > 512 || /\s/u.test(apiKey))) {
+  if (apiKey && (apiKey.length > 512 || !/^[!-~]+$/u.test(apiKey))) {
     throw new HttpError(400, "A chave informada é inválida.", "invalid_api_key");
   }
   return { model: input.model, enabled: input.enabled, apiKey };

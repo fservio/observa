@@ -180,6 +180,7 @@ it("checks the encrypted tenant credential through model metadata only",async()=
       expect(url).toBe("https://api.openai.com/v1/models");
       expect(init?.method).toBe("GET");
       expect(init?.body).toBeUndefined();
+      expect(init?.redirect).toBe("manual");
       expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer qa-tenant-key");
       return Response.json({data:[{id:"gpt-5.4-mini"},{id:"gpt-transcribe"},{id:"private-ft-model"}]});
     });

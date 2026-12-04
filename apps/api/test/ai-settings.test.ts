@@ -23,6 +23,7 @@ describe("OpenAI configuration", () => {
   it("rejects malformed settings and unauthorized roles", () => {
     expect(() => validateAISettings({ model: "https://untrusted.test", enabled: true })).toThrow();
     expect(() => validateAISettings({ model: "gpt-5.4-mini", enabled: "true" })).toThrow();
+    expect(() => validateAISettings({ model: "gpt-5.4-mini", enabled: true, apiKey: "sk-proj-…" })).toThrow("chave informada");
     for (const role of ["director", "operator"] as const) {
       expect(() => requireRole({ role } as AuthUser, ["platform_admin", "tenant_admin", "technician"])).toThrow();
     }

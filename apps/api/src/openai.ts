@@ -97,19 +97,31 @@ export async function testOpenAI(env: Env) {
   return { ok: true, model: result.model };
 }
 
-export async function inspectOpenAIModels(env:Env,allowedModels:readonly string[],transport:typeof fetch=(input,init)=>fetch(input,init)) {
-  if(!env.OPENAI_API_KEY)throw new HttpError(503,"Credencial OpenAI da organização indisponível.","ai_not_configured");
+export async function inspectOpenAIModels(env: Env, allowedModels: readonly string[], transport?: typeof fetch) {
+  const key = env.OPENAI_API_KEY;
+  if (!key) throw new HttpError(503, "Credencial OpenAI da organização indisponível.", "ai_not_configured");
+  if (key.length > 512 || !/^[!-~]+$/u.test(key)) {
+    throw new HttpError(422, "A chave OpenAI salva contém caracteres inválidos. Cole novamente a chave completa em Configurações de IA.", "invalid_api_key");
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);
   try {
     let reply: Response;
     try {
-      reply = await transport("https://api.openai.com/v1/models", {
-        method: "GET", headers: { Authorization: "Bearer " + env.OPENAI_API_KEY, Accept: "application/json" },
-        redirect: "error", signal: controller.signal,
-      });
+      const url = "https://api.openai.com/v1/models";
+      const init: RequestInit = {
+        method: "GET", headers: new Headers({ Authorization: `Bearer ${key}`, Accept: "application/json" }),
+        redirect: "manual", signal: controller.signal,
+      };
+      reply = await (transport ? transport(url, init) : globalThis.fetch(url, init));
     } catch (error) {
-      console.warn("openai.catalog_transport_failed", { name: error instanceof Error ? error.name : "unknown" });
+      const message = error instanceof Error ? error.message : "";
+      const reason = controller.signal.aborted ? "timeout"
+        : /illegal invocation|incompatible receiver/iu.test(message) ? "binding"
+        : /byte.?string|header|latin.?1/iu.test(message) ? "header"
+        : /redirect/iu.test(message) ? "redirect"
+        : /dns|resolve|certificate|tls|ssl|network|connection/iu.test(message) ? "network" : "unknown";
+      console.warn("openai.catalog_transport_failed", { reason });
       throw new HttpError(502, "Não foi possível consultar o catálogo da OpenAI.", "ai_catalog_unavailable");
     }
     return await readOpenAIModelCatalog(reply, env.OPENAI_MODEL, allowedModels);
@@ -121,7 +133,12 @@ export async function inspectOpenAIModels(env:Env,allowedModels:readonly string[
 async function readOpenAIModelCatalog(reply: Response, selectedModel: string, allowedModels: readonly string[]) {
   if(!reply.ok){
     await reply.body?.cancel().catch(()=>{});
-    if(reply.status===401||reply.status===403)throw new HttpError(422,"A OpenAI recusou a credencial ou a permissão de leitura de modelos.","ai_credential_denied");
+    if (reply.status === 401) throw new HttpError(422, "A OpenAI recusou a chave salva. Confirme se ela está ativa no projeto OpenAI.", "ai_credential_denied");
+    if (reply.status === 403) throw new HttpError(422, "A OpenAI recusou o acesso ao catálogo. Confirme a permissão de leitura de modelos no projeto OpenAI.", "ai_catalog_forbidden");
+    if (reply.status >= 300 && reply.status < 400) {
+      console.warn("openai.catalog_redirect_refused", { status: reply.status });
+      throw new HttpError(502, "A consulta ao catálogo recebeu um redirecionamento inesperado.", "ai_catalog_redirect");
+    }
     throw new HttpError(502,"Catálogo da OpenAI temporariamente indisponível.","ai_catalog_unavailable");
   }
   let result:unknown;

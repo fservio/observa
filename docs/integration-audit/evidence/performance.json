@@ -1,0 +1,32 @@
+{
+  "audit_commit": "63074e803f6c478debe809b60efa818abc3186a0",
+  "warmHttpRequests": 15,
+  "measurements": {
+    "/api/dashboard?days=30": {
+      "n": 15,
+      "p50Ms": 15.28,
+      "p95Ms": 18.78,
+      "bytes": 1458
+    },
+    "/api/mentions": {
+      "n": 15,
+      "p50Ms": 12.05,
+      "p95Ms": 15.87,
+      "bytes": 45798
+    },
+    "/api/reports?kind=critical": {
+      "n": 15,
+      "p50Ms": 15.15,
+      "p95Ms": 18.74,
+      "bytes": 1649
+    },
+    "/api/incidents": {
+      "n": 15,
+      "p50Ms": 9.61,
+      "p95Ms": 12.09,
+      "bytes": 646
+    }
+  },
+  "providerCalls": 0,
+  "externalSpendUsd": 0
+}

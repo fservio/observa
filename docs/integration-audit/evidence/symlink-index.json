@@ -1,0 +1,6 @@
+{
+  "audit_commit": "63074e803f6c478debe809b60efa818abc3186a0",
+  "check": "synthetic index mode 120000 omitted by OBS-021 audit tree inventory",
+  "pass": true,
+  "scope": "additional check; original Windows symlink test remains blocked"
+}

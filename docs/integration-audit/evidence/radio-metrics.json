@@ -1,0 +1,13 @@
+{
+  "audit_commit": "63074e803f6c478debe809b60efa818abc3186a0",
+  "inboundSeconds": 15,
+  "bytes": 480044,
+  "ingestMs": 104.62,
+  "availableMs": 255.84,
+  "identicalReplay": true,
+  "conflictingManifestDenied": true,
+  "crossTenantDenied": true,
+  "playbackHashMatches": true,
+  "providerCalls": 0,
+  "costUsd": 0
+}

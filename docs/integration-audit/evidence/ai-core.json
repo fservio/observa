@@ -1,0 +1,29 @@
+{
+  "audit_commit": "63074e803f6c478debe809b60efa818abc3186a0",
+  "generatedQueries": 192,
+  "calibrationQueries": 96,
+  "evaluationQueries": 96,
+  "data": "synthetic_provider_fixtures_not_model_output",
+  "expectedOutcomesMatched": 96,
+  "byScenario": {
+    "approved": 12,
+    "missing": 12,
+    "version": 12,
+    "cross-tenant": 12,
+    "invented": 12,
+    "injected": 12,
+    "unsupported-hypothesis": 12,
+    "editorial": 12
+  },
+  "providerTransportCalls": 0,
+  "syntheticUsageEnvelope": {
+    "input": 430,
+    "output": 120,
+    "estimatedMicroUsd": 863
+  },
+  "gateLatencyMsP50": 0.01770000000000138,
+  "gateLatencyMsP95": 0.060499999999997556,
+  "modelQuality": "not_measured",
+  "remoteModelLatency": "not_measured",
+  "actualCost": "not_measured"
+}

@@ -1,0 +1,345 @@
+{
+  "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+  "profile": "RC2",
+  "manifest_sha256": "e7af9c9c25b8d203aea42adecb4f7e41282aff6fa4530220cd052bed8c1ba0d0",
+  "open_p0": null,
+  "open_p1": null,
+  "scope": {
+    "001": "IN_SCOPE",
+    "002": "IN_SCOPE",
+    "003": "IN_SCOPE",
+    "004": "IN_SCOPE",
+    "005": "IN_SCOPE",
+    "006": "IN_SCOPE",
+    "007": "IN_SCOPE",
+    "008": "IN_SCOPE",
+    "009": "AUDIT_ONLY",
+    "010": "IN_SCOPE",
+    "011": "IN_SCOPE",
+    "012": "IN_SCOPE",
+    "013": "IN_SCOPE",
+    "014": "IN_SCOPE",
+    "015": "IN_SCOPE",
+    "016": "DISABLED",
+    "016B": "DISABLED",
+    "017": "IN_SCOPE",
+    "018": "IN_SCOPE",
+    "019": "IN_SCOPE"
+  },
+  "gates": [
+    {
+      "id": "G01",
+      "status": "REVIEW_PENDING",
+      "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+      "executor": "Codex · OBS-021",
+      "reviewer": "",
+      "summary": "Root e workspaces explicitamente aprovados. Nenhum teste ignorado relatado.",
+      "evidence": [
+        {
+          "path": "qa.json",
+          "sha256": "1f1670e03ccab752972b10fb649e3b20521fdca2b54aa6f4dbbe71cdd2c81545"
+        },
+        {
+          "path": "obs009.json",
+          "sha256": "da166493aa3e000bd9bd9ab26c2afe48fa271f85cdeb2fea7d034bb735beeb61"
+        }
+      ]
+    },
+    {
+      "id": "G02",
+      "status": "REVIEW_PENDING",
+      "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+      "executor": "Codex · OBS-021",
+      "reviewer": "",
+      "summary": "Ancestralidade, diffs e integração dos módulos verificados no candidato.",
+      "evidence": [
+        {
+          "path": "git.json",
+          "sha256": "59f68f58a0198b4300f66cd2152248c0e01097629e178b73dcd89ee9db62a6eb"
+        },
+        {
+          "path": "structural-candidate.json",
+          "sha256": "d384acce3e3b21615094b9a98a4cd14dbb82dc1b55820a3d0aefcef4bba8a614"
+        },
+        {
+          "path": "engineering.json",
+          "sha256": "466dc2d6e330e4714ca9d444ab1c60e229c1263209f3cd0024b636cc4b23ae70"
+        }
+      ]
+    },
+    {
+      "id": "G03",
+      "status": "PARTIAL",
+      "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+      "executor": "Codex · OBS-021",
+      "reviewer": "",
+      "summary": "Dois tenants, cinco perfis, sessão e objetos testados. R2 e filas locais avaliados separadamente. Revisão independente e edge distribuído pendentes.",
+      "evidence": [
+        {
+          "path": "demo-access.json",
+          "sha256": "d25bc47301f6e860a70dd58557c776afd22e87f6729d59df1fa974c404b2b343"
+        },
+        {
+          "path": "radio-state.json",
+          "sha256": "b24eb242390dd12f9713ec25a161aaf7e41a9d12ae8ceca119e0b1dc47b0925e"
+        },
+        {
+          "path": "radio-metrics.json",
+          "sha256": "1d3590473af9781fc9e1103c15e50c3a7b1f07e23eaa9652adda61879699a768"
+        }
+      ]
+    },
+    {
+      "id": "G04",
+      "status": "REVIEW_PENDING",
+      "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+      "executor": "Codex · OBS-021",
+      "reviewer": "",
+      "summary": "Demo isolada em loopback, dados sintéticos identificados e sem chamadas a provedores.",
+      "evidence": [
+        {
+          "path": "browser.json",
+          "sha256": "0d01e360d2bc448c4e763b8099a8962969fc63dd2f7be196d362fb578e8f4ca6"
+        },
+        {
+          "path": "performance.json",
+          "sha256": "88a09cf0373419dc8d76446e657d7068120b19f53518dbd9bfe8c273296e65c3"
+        },
+        {
+          "path": "desktop.png",
+          "sha256": "878f697ebed8f26d9c7661294b4147ad5b75055f4366072b9c5566a7adbd7675"
+        },
+        {
+          "path": "mobile.png",
+          "sha256": "418e940ccd3cffebd25fde2ce83344aaaeeb913c51f27282e0a5b2c940a4546b"
+        }
+      ]
+    },
+    {
+      "id": "G05",
+      "status": "PARTIAL",
+      "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+      "executor": "Codex · OBS-021",
+      "reviewer": "",
+      "summary": "Nome acessível da senha corrigido e testado. Navegação, zoom e contrastes amostrais cobertos. Avaliação humana com leitor de tela pendente.",
+      "evidence": [
+        {
+          "path": "browser.json",
+          "sha256": "0d01e360d2bc448c4e763b8099a8962969fc63dd2f7be196d362fb578e8f4ca6"
+        },
+        {
+          "path": "login.png",
+          "sha256": "f1a0acd31410862fd307c08700551e15f0aa7dede7d25f0d89273de3dd036e10"
+        }
+      ]
+    },
+    {
+      "id": "G06",
+      "status": "REVIEW_PENDING",
+      "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+      "executor": "Codex · OBS-021",
+      "reviewer": "",
+      "summary": "Rotas, flags, bootstrap e alterações operacionais recusados na demo. Aceite de escopo pendente.",
+      "evidence": [
+        {
+          "path": "demo-access.json",
+          "sha256": "d25bc47301f6e860a70dd58557c776afd22e87f6729d59df1fa974c404b2b343"
+        },
+        {
+          "path": "qa.json",
+          "sha256": "1f1670e03ccab752972b10fb649e3b20521fdca2b54aa6f4dbbe71cdd2c81545"
+        }
+      ]
+    },
+    {
+      "id": "G07",
+      "status": "REVIEW_PENDING",
+      "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+      "executor": "Codex · OBS-021",
+      "reviewer": "",
+      "summary": "28 migrações no banco vazio, atualização do snapshot e restauração íntegra.",
+      "evidence": [
+        {
+          "path": "d1.json",
+          "sha256": "5e2bc9bf3d763fb1e0789d61e458534d5cb880fd30f97697ab33c74cf7c77427"
+        },
+        {
+          "path": "restored-flow.json",
+          "sha256": "fcf91f1f9aa3653c7875a9f64ea8fcb58c93993c9a8090b71c67a5934550244f"
+        }
+      ]
+    },
+    {
+      "id": "G08",
+      "status": "PARTIAL",
+      "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+      "executor": "Codex · OBS-021",
+      "reviewer": "",
+      "summary": "Fila/R2/D1 locais, reprodução, deduplicação e revogação validados em WAV sintético. DLQ distribuída e coletor Linux pendentes.",
+      "evidence": [
+        {
+          "path": "radio-state.json",
+          "sha256": "b24eb242390dd12f9713ec25a161aaf7e41a9d12ae8ceca119e0b1dc47b0925e"
+        },
+        {
+          "path": "radio-metrics.json",
+          "sha256": "1d3590473af9781fc9e1103c15e50c3a7b1f07e23eaa9652adda61879699a768"
+        },
+        {
+          "path": "qa.json",
+          "sha256": "1f1670e03ccab752972b10fb649e3b20521fdca2b54aa6f4dbbe71cdd2c81545"
+        }
+      ]
+    },
+    {
+      "id": "G09",
+      "status": "BLOCKED",
+      "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+      "executor": "Codex · OBS-021",
+      "reviewer": "",
+      "summary": "Autorização de fontes e dados reais, egress e descarte operacional pendentes.",
+      "evidence": [
+        {
+          "path": "radio-state.json",
+          "sha256": "b24eb242390dd12f9713ec25a161aaf7e41a9d12ae8ceca119e0b1dc47b0925e"
+        }
+      ]
+    },
+    {
+      "id": "G10",
+      "status": "PARTIAL",
+      "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+      "executor": "Codex · OBS-021",
+      "reviewer": "",
+      "summary": "Controles e ledger integrado em fixtures. O fluxo legado ainda não tem controle financeiro unificado.",
+      "evidence": [
+        {
+          "path": "ai-core.json",
+          "sha256": "ae462e73d1d548c8e62e9c866d6495868db2cd1d34f1834dc184715585b9e0ab"
+        },
+        {
+          "path": "engineering.json",
+          "sha256": "466dc2d6e330e4714ca9d444ab1c60e229c1263209f3cd0024b636cc4b23ae70"
+        }
+      ]
+    },
+    {
+      "id": "G11",
+      "status": "PARTIAL",
+      "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+      "executor": "Codex · OBS-021",
+      "reviewer": "",
+      "summary": "Métricas e backup locais. Interrupção e retomada em staging isolado sem ensaio distribuído.",
+      "evidence": [
+        {
+          "path": "performance.json",
+          "sha256": "88a09cf0373419dc8d76446e657d7068120b19f53518dbd9bfe8c273296e65c3"
+        },
+        {
+          "path": "restored-flow.json",
+          "sha256": "fcf91f1f9aa3653c7875a9f64ea8fcb58c93993c9a8090b71c67a5934550244f"
+        }
+      ]
+    },
+    {
+      "id": "G12",
+      "status": "NOT_RUN",
+      "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+      "executor": "Codex · OBS-021",
+      "reviewer": "",
+      "summary": "Plano de piloto e onboarding sem aceite. Nenhum usuário real no teste.",
+      "evidence": []
+    },
+    {
+      "id": "G13",
+      "status": "NOT_RUN",
+      "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+      "executor": "Codex · OBS-021",
+      "reviewer": "",
+      "summary": "Latência local medida. Carga remota, disponibilidade e SLO pendentes.",
+      "evidence": [
+        {
+          "path": "performance.json",
+          "sha256": "88a09cf0373419dc8d76446e657d7068120b19f53518dbd9bfe8c273296e65c3"
+        }
+      ]
+    },
+    {
+      "id": "G14",
+      "status": "PARTIAL",
+      "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+      "executor": "Codex · OBS-021",
+      "reviewer": "",
+      "summary": "Contratos de IA e métricas Nexus avaliados com fixtures. Qualidade real e Forecast com amostra autorizada pendentes.",
+      "evidence": [
+        {
+          "path": "ai-core.json",
+          "sha256": "ae462e73d1d548c8e62e9c866d6495868db2cd1d34f1834dc184715585b9e0ab"
+        },
+        {
+          "path": "nexus.json",
+          "sha256": "c3a0c2796ee1cbfd873d1d13d38287faecd008717061f347dc1677c2de935bc2"
+        }
+      ]
+    },
+    {
+      "id": "G15",
+      "status": "BLOCKED",
+      "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+      "executor": "Codex · OBS-021",
+      "reviewer": "",
+      "summary": "Revisão de segurança independente e aceite de riscos residuais pendentes.",
+      "evidence": [
+        {
+          "path": "qa.json",
+          "sha256": "1f1670e03ccab752972b10fb649e3b20521fdca2b54aa6f4dbbe71cdd2c81545"
+        },
+        {
+          "path": "demo-access.json",
+          "sha256": "d25bc47301f6e860a70dd58557c776afd22e87f6729d59df1fa974c404b2b343"
+        }
+      ]
+    },
+    {
+      "id": "G16",
+      "status": "NOT_RUN",
+      "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+      "executor": "Codex · OBS-021",
+      "reviewer": "",
+      "summary": "Backup local verificado. Ensaio de desastre com RPO/RTO contratado pendente.",
+      "evidence": [
+        {
+          "path": "d1.json",
+          "sha256": "5e2bc9bf3d763fb1e0789d61e458534d5cb880fd30f97697ab33c74cf7c77427"
+        },
+        {
+          "path": "restored-flow.json",
+          "sha256": "fcf91f1f9aa3653c7875a9f64ea8fcb58c93993c9a8090b71c67a5934550244f"
+        }
+      ]
+    },
+    {
+      "id": "G17",
+      "status": "NOT_RUN",
+      "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+      "executor": "Codex · OBS-021",
+      "reviewer": "",
+      "summary": "Sem faturamento de produção ou reconciliação de custo integral.",
+      "evidence": [
+        {
+          "path": "performance.json",
+          "sha256": "88a09cf0373419dc8d76446e657d7068120b19f53518dbd9bfe8c273296e65c3"
+        }
+      ]
+    },
+    {
+      "id": "G18",
+      "status": "NOT_RUN",
+      "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+      "executor": "Codex · OBS-021",
+      "reviewer": "",
+      "summary": "Aceite contratual, privacidade e procedimento de saída pendentes.",
+      "evidence": []
+    }
+  ]
+}

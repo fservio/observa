@@ -1,0 +1,15 @@
+{
+  "audit_commit": "63074e803f6c478debe809b60efa818abc3186a0",
+  "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+  "synthetic": true,
+  "backupMs": 104.69,
+  "snapshot_sha256": "32ca83f220c84e2a60d99c3d38c6641621507eea247776ab188b4c28b323772f",
+  "integrity": "ok",
+  "foreign_key_violations": 0,
+  "response_events": 5,
+  "editor_revisions": 1,
+  "editor_decisions": 1,
+  "institutional_revisions": 2,
+  "institutional_commitments": 1,
+  "gateway_ledger_rows": 0
+}

@@ -1,0 +1,250 @@
+{
+  "audit_commit": "63074e803f6c478debe809b60efa818abc3186a0",
+  "corpus": "synthetic_single_review_repeated_variations",
+  "calibrationPairs": 180,
+  "evaluationPairs": 180,
+  "calibration": {
+    "same_document": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "possible_republication": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "possible_related": {
+      "tp": 30,
+      "fp": 30,
+      "fn": 30,
+      "precision": 0.5,
+      "recall": 0.5
+    },
+    "unrelated": {
+      "tp": 30,
+      "fp": 30,
+      "fn": 30,
+      "precision": 0.5,
+      "recall": 0.5
+    }
+  },
+  "evaluation": {
+    "same_document": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "possible_republication": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "possible_related": {
+      "tp": 30,
+      "fp": 30,
+      "fn": 30,
+      "precision": 0.5,
+      "recall": 0.5
+    },
+    "unrelated": {
+      "tp": 30,
+      "fp": 30,
+      "fn": 30,
+      "precision": 0.5,
+      "recall": 0.5
+    }
+  },
+  "byMunicipality": {
+    "2207702": {
+      "same_document": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1
+      },
+      "possible_republication": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1
+      },
+      "possible_related": {
+        "tp": 10,
+        "fp": 10,
+        "fn": 10,
+        "precision": 0.5,
+        "recall": 0.5
+      },
+      "unrelated": {
+        "tp": 10,
+        "fp": 10,
+        "fn": 10,
+        "precision": 0.5,
+        "recall": 0.5
+      }
+    },
+    "2208007": {
+      "same_document": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1
+      },
+      "possible_republication": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1
+      },
+      "possible_related": {
+        "tp": 10,
+        "fp": 10,
+        "fn": 10,
+        "precision": 0.5,
+        "recall": 0.5
+      },
+      "unrelated": {
+        "tp": 10,
+        "fp": 10,
+        "fn": 10,
+        "precision": 0.5,
+        "recall": 0.5
+      }
+    },
+    "2211001": {
+      "same_document": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1
+      },
+      "possible_republication": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1
+      },
+      "possible_related": {
+        "tp": 10,
+        "fp": 10,
+        "fn": 10,
+        "precision": 0.5,
+        "recall": 0.5
+      },
+      "unrelated": {
+        "tp": 10,
+        "fp": 10,
+        "fn": 10,
+        "precision": 0.5,
+        "recall": 0.5
+      }
+    }
+  },
+  "byCategory": {
+    "esgoto": {
+      "same_document": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1
+      },
+      "possible_republication": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1
+      },
+      "possible_related": {
+        "tp": 10,
+        "fp": 10,
+        "fn": 10,
+        "precision": 0.5,
+        "recall": 0.5
+      },
+      "unrelated": {
+        "tp": 10,
+        "fp": 10,
+        "fn": 10,
+        "precision": 0.5,
+        "recall": 0.5
+      }
+    },
+    "abastecimento": {
+      "same_document": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1
+      },
+      "possible_republication": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1
+      },
+      "possible_related": {
+        "tp": 10,
+        "fp": 10,
+        "fn": 10,
+        "precision": 0.5,
+        "recall": 0.5
+      },
+      "unrelated": {
+        "tp": 10,
+        "fp": 10,
+        "fn": 10,
+        "precision": 0.5,
+        "recall": 0.5
+      }
+    },
+    "vazamento": {
+      "same_document": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1
+      },
+      "possible_republication": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1
+      },
+      "possible_related": {
+        "tp": 10,
+        "fp": 10,
+        "fn": 10,
+        "precision": 0.5,
+        "recall": 0.5
+      },
+      "unrelated": {
+        "tp": 10,
+        "fp": 10,
+        "fn": 10,
+        "precision": 0.5,
+        "recall": 0.5
+      }
+    }
+  }
+}

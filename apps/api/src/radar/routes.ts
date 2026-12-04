@@ -66,7 +66,7 @@ async function discover(env: Env, user: AuthUser, city: {code:string;name:string
   if (claimed.meta.changes !== 1) throw new HttpError(409, "Limite, bloqueio do fornecedor ou reserva duplicada.");
   await startReservation(env,user.tenantId,job);
   let result: Record<string, unknown>;
-  try { result = await callGateway(env,"search",{ queryBatch:JSON.stringify(queries), requestId:job }); }
+  try { result = await callGateway(env,"search",{ queryBatch:JSON.stringify(queries), requestId:job },user.tenantId); }
   catch (error) {
     await finalize(env,user.tenantId,job,null);
     if (error instanceof RadarGatewayError && error.retryAt) await applyBackoff(env,"verified_search","verified_search",error.retryAt);

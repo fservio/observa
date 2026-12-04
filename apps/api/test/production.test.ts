@@ -1,3 +1,5 @@
+import {claimMeteredDispatch} from "../src/finops/dispatch";
+import {getAISettings,resolveAIEnv} from "../src/ai-settings";
 import {expect,it,vi} from "vitest";
 import {createSession} from "../src/auth";
 import app from "../src/index";
@@ -138,5 +140,32 @@ it("atomically links metered producer reservations and retains uncertain exposur
     sqlite.exec("UPDATE finops_meter_policy SET cents_per_usd=700");
     sqlite.exec("UPDATE ai_core_runs SET state='reconciled',charged_micro_usd=500000,provider_reference='invoice-identifier' WHERE request_id='quoted'");
     expect(sqlite.prepare("SELECT cents,state FROM finops_obligations").get()).toMatchObject({cents:300,state:"realized"});
+  }finally{sqlite.close();}
+});
+
+it("fails closed without a production reservation and consumes each metered hold at most once",async()=>{
+  const {env,sqlite}=testDatabase(),now=Date.now();
+  Object.assign(env,flags,{OPENAI_API_KEY:"fixture_global"});
+  try{
+    expect(await getAISettings(env,"a")).toMatchObject({configured:false,credentialSource:"none"});
+    expect((await resolveAIEnv(env,"a")).OPENAI_API_KEY).toBeUndefined();
+    await expect(claimMeteredDispatch(env,"a","openai","fixture")).rejects.toMatchObject({status:503});
+    env.FINOPS_METERED_EGRESS_ENABLED="true";
+    await expect(claimMeteredDispatch(env,"a","openai","fixture")).rejects.toMatchObject({status:503});
+    sqlite.prepare("INSERT INTO finops_program VALUES('observa',?,?,249000,249000,'qa','qa')").run(now-2000,now+60000);
+    sqlite.prepare("INSERT INTO finops_allocations VALUES('a',1000,?,'qa')").run(now+60000);
+    sqlite.prepare("INSERT INTO finops_meter_policy VALUES('a','openai',600,'original-rate',?)").run(now+60000);
+    sqlite.exec("INSERT INTO finops_meter_entries(tenant_id,service,request_id,reserved_micro_usd,cents_per_usd,rate_reference,price_version) "+
+      "VALUES ('a','openai','one',500000,600,'original-rate','quote'),('a','openai','two',500000,600,'original-rate','quote')");
+    await expect(claimMeteredDispatch(env,"b","openai","one")).rejects.toMatchObject({status:503});
+    await expect(claimMeteredDispatch(env,"a","embedding","one")).rejects.toMatchObject({status:503});
+    const double=await Promise.allSettled([
+      claimMeteredDispatch(env,"a","openai","one"),claimMeteredDispatch(env,"a","openai","one"),
+    ]);
+    expect(double.map(x=>x.status).sort()).toEqual(["fulfilled","rejected"]);
+    sqlite.exec("UPDATE finops_meter_policy SET rate_reference='replaced-rate'");
+    await expect(claimMeteredDispatch(env,"a","openai","two")).rejects.toMatchObject({status:503});
+    expect(sqlite.prepare("SELECT count(*) AS n FROM finops_meter_dispatches").get()).toMatchObject({n:1});
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM finops_obligations WHERE state='reserved'").get()).toMatchObject({n:2});
   }finally{sqlite.close();}
 });

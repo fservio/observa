@@ -1,3 +1,4 @@
+import {meteredEnvironment} from "../finops/dispatch";
 import {productionInternal} from "../production";
 import { corsHeaders, HttpError, json, readJson } from "../http";
 import { enforceRequestRate } from "../shield/worker";
@@ -15,7 +16,7 @@ export function memoryAvailable(env: Env) {
   return memoryReleased(env) || (productionInternal(env) && env.MEMORY_ENABLED==="true" && env.MEMORY_RELEASE_APPROVED==="true");
 }
 export function memoryEgress(env: Env) {
-  return memoryReleased(env) && env.MEMORY_AI_EGRESS_ENABLED === "true" && env.MEMORY_PREVIEW_ENABLED !== "true";
+  return meteredEnvironment(env) && memoryAvailable(env) && env.MEMORY_AI_EGRESS_ENABLED === "true" && env.MEMORY_PREVIEW_ENABLED !== "true";
 }
 
 export async function memoryRoute(request: Request, env: Env, user: AuthUser, path: string) {

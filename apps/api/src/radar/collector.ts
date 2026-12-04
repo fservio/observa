@@ -23,7 +23,7 @@ export async function collectRadar(env: Env, source: CollectionSource, terms: Mo
     .bind(started,source.tenant_id,source.id).run();
   let output: Record<string, unknown>;
   try {
-    output = await callGateway(env, "rss", { url: source.base_url, host: policy.approved_host, requestId: job });
+    output = await callGateway(env, "rss", { url: source.base_url, host: policy.approved_host, requestId: job },source.tenant_id);
   } catch (error) {
     await finalize(env,source.tenant_id,job,null);
     const until = error instanceof RadarGatewayError ? error.retryAt : null;

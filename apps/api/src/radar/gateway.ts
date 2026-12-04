@@ -1,3 +1,4 @@
+import {claimMeteredDispatch} from "../finops/dispatch";
 import { HttpError } from "../http";
 import { readBoundedJson } from "../shield/perimeter";
 import type { Env } from "../types";
@@ -21,13 +22,14 @@ export function retryAfter(value: string | null, now = Date.now()) {
 
 // The public connection is exclusively the responsibility of a separately verified service.
 // This Worker makes only a service-binding call to a fixed internal route.
-export async function callGateway(env: Env, operation: "search" | "rss", payload: Record<string, string>) {
+export async function callGateway(env: Env, operation: "search" | "rss", payload: Record<string, string>, tenantId?:string) {
   if (!radarExecutionAllowed(env) || (operation === "search" && env.RADAR_DISCOVERY_ENABLED !== "true")) {
     throw new HttpError(503, "Conector Radar indisponível.", "radar_gateway_unavailable");
   }
   if (operation === "rss" && candidateUrl(payload.url)?.hostname !== payload.host) {
     throw new HttpError(400, "Destino fora do host aprovado.", "radar_destination_denied");
   }
+  await claimMeteredDispatch(env,tenantId??"","external_api",payload.requestId);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12_000);
   try {

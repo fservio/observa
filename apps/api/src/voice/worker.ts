@@ -1,3 +1,4 @@
+import {claimMeteredDispatch} from "../finops/dispatch";
 import { reserveCost, runVoice, type AudioGrant } from "./engine";
 import { sha256 } from "./wav";
 import { audioFromR2, available, clipFromSql, external, model, nowSql, ownerLive, price, priceVersion,
@@ -86,6 +87,8 @@ export async function runVoiceJob(env:Env,job:VoiceJob, transport:typeof fetch=f
         return true;
       },
       transcribe:async(bytes,requested)=>{
+        if(!reservation)throw Error("reservation_missing");
+        await claimMeteredDispatch(env,job.tenantId,"transcription",reservation);
         sent=true;
         return openAITranscriber(prefs.OPENAI_API_KEY!,model,transport)(bytes,requested);
       },

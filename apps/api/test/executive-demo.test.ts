@@ -23,7 +23,9 @@ it("keeps the executive demo read-only, scoped to the tenant and disconnected fr
       expect(authorized.status).toBe(200);
       expect(authorized.headers.get("cache-control")).toBe("no-store");
       expect((await get("/api/cases/case-b")).status).toBe(404);
-      expect(await (await get("/api/reports")).text()).not.toContain("Caso sintético privado B");
+      const report=await (await get("/api/reports")).text();
+      expect(report).not.toContain("Caso sintético privado B");
+      expect(report).toContain("Demonstração executiva com dados sintéticos.");
       expect(await (await get("/api/auth/me")).json()).toMatchObject({user:{role,executiveDemo:true,canApprove:false}});
       for(const path of ["/api/institutional/cities","/api/sentinel/inbox","/api/operations/jobs","/api/settings/openai"])
         expect((await get(path)).status).toBe(404);

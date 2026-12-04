@@ -101,7 +101,7 @@ export function App() {
   const page = allowed(requestedPage) ? requestedPage : "dashboard";
 
   const pageContent = {
-    dashboard: <DashboardPage key={user.tenantId + ":" + user.id} tenantId={user.tenantId} tenantName={user.tenantName} atlasAvailable={user.atlasAvailable} forecastAvailable={user.forecastAvailable} />,
+    dashboard: <DashboardPage key={user.tenantId + ":" + user.id} tenantId={user.tenantId} tenantName={user.tenantName} synthetic={user.executiveDemo} atlasAvailable={user.atlasAvailable} forecastAvailable={user.forecastAvailable} />,
     monitoring: <MonitoringPage user={user} />,
     sources: <SourcesPage user={user} />,
     terms: <TermsPage user={user} />,
@@ -135,7 +135,7 @@ export function App() {
         {!user.executiveDemo && <SentinelBell />}
         <button type="button" className="icon-button" onClick={logout} disabled={logoutPending} aria-label={logoutPending ? "Saindo…" : "Sair"}><LogOut aria-hidden="true" /></button>
       </header>
-      <main className="bi-content">{logoutError && <p className="form-error" role="alert">Não foi possível sair. Tente novamente.</p>}<Suspense fallback={<LoadingState label="Carregando BI…" />}><DashboardPage key={user.tenantId + ":" + user.id} tenantId={user.tenantId} tenantName={user.tenantName} standalone /></Suspense></main>
+      <main className="bi-content">{logoutError && <p className="form-error" role="alert">Não foi possível sair. Tente novamente.</p>}<Suspense fallback={<LoadingState label="Carregando BI…" />}><DashboardPage key={user.tenantId + ":" + user.id} tenantId={user.tenantId} tenantName={user.tenantName} synthetic={user.executiveDemo} standalone /></Suspense></main>
     </div>
     </SentinelProvider>
   );

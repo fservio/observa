@@ -692,7 +692,9 @@ async function route(request: Request, env: Env): Promise<Response> {
     return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user), aiCoreAvailable: pilotAvailable(env, user), radarAvailable:radarAvailable(env,user), memoryAvailable:memoryAvailable(env), atlasAvailable:atlasAvailable(env), semanticAvailable:semanticAvailable(env), copilotAvailable:copilotFlags(env).available, editorAvailable:editorAvailable(env),voiceAvailable:voiceAvailable(env),radioAvailable:radioAvailable(env)&&ADMIN_ROLES.includes(user.role),forecastAvailable:forecastAvailable(env),responseAvailable:responseAvailable(env),institutionalAvailable:institutionalAvailable(env) } }, 200, corsHeaders(request, env));
   }
   if (request.method === "GET" && path === "/api/reports") {
-    return json(await generateReport(env,user.tenantId,url.searchParams.get('days'),url.searchParams.get('kind')),200,{...corsHeaders(request,env),'Cache-Control':'no-store'});
+    const report=await generateReport(env,user.tenantId,url.searchParams.get("days"),url.searchParams.get("kind"));
+    if(executiveDemo) report.notes.unshift("Demonstração executiva com dados sintéticos.");
+    return json(report,200,{...corsHeaders(request,env),"Cache-Control":"no-store"});
   }
   if (request.method === "GET" && path === "/api/dashboard") {
     const expectedTenant = url.searchParams.get("expectedTenant");

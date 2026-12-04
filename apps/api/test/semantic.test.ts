@@ -178,3 +178,13 @@ it("requires territory, theme, time, and human review for local Nexus suggestion
     {...duplicate,id:"d",categoryCode:"quality"},{...duplicate,id:"e",publishedAt:"2026-12-04T10:00:00Z"},
     {...duplicate,id:"f",text:"Não "+duplicate.text}]).suggestions).toEqual([{from:"a",to:"b",requiresReview:true}]);
 });
+
+
+it("requires shared headline terms before suggesting a link from a repeated sidebar", () => {
+  const base = { id: "a", tenantId: "a", municipalityCode: "2211001", categoryCode: "water", sourceId: null,
+    title: "Futebol municipal tem rodada dupla", publishedAt: "2026-12-01T09:00:00Z",
+    text: "Últimas matérias: moradores relatam falta de água e equipes inspecionam a rede de abastecimento no município.".repeat(10) };
+  const unrelated = { ...base, id: "b", title: "Secretaria promove feira de artesanato regional" };
+  const related = { ...base, id: "c", title: "Rodada dupla do futebol municipal reúne torcedores" };
+  expect(nexusSuggestions("a", [base, unrelated, related]).suggestions).toEqual([{from: "a", to: "c", requiresReview: true}]);
+});

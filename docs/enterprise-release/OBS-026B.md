@@ -1,5 +1,7 @@
 # OBS-026B · Onboarding, controles financeiros e preparação da coleta
 
+Registro de implantação. A regra geral de conciliação para novas despesas registrada nesta etapa foi substituída pelo orçamento de [OBS-026D](OBS-026D.md). A autorização de recuperação [OBS-027B](OBS-027B.md) vale dentro desse orçamento.
+
 Publicação inicial verificada em 4 de dezembro de 2026. Commit c64e60b0fea95efe11a20977b5142da1fd37afbb. Worker 8d8cbdd6-d4a3-4620-a7a7-929ba9f85d0c com 100% do tráfego e D1 com 32 migrações. Página inicial, BI e health responderam 200. O onboarding sem sessão retornou 401.
 
 O resultado posterior da carga e da verificação em produção está em [OBS-026C](OBS-026C.md).

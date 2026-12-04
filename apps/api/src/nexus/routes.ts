@@ -6,7 +6,7 @@ import { requireRole } from "../auth";
 import { corsHeaders, HttpError, json, readJson } from "../http";
 import { enforceRequestRate } from "../shield/worker";
 import type { AuthUser, Env, UserRole } from "../types";
-import { inspectMentions } from "./adapter";
+import { inspectMentions, NEXUS_PERIODS } from "./adapter";
 import { coverage, territorialAnomaly } from "./coverage";
 
 const REVIEW_ROLES: UserRole[] = ["platform_admin", "tenant_admin"];
@@ -27,7 +27,7 @@ export async function nexusRoute(request: Request, env: Env, user: AuthUser, pat
     throw new HttpError(403, "A sessão mudou. Reabra o Observa para continuar.", "nexus_session_changed");
   }
   const days = input.days ?? 2;
-  if (![1, 2, 7].includes(days)) throw new HttpError(400, "Escolha uma janela de 1, 2 ou 7 dias.", "invalid_period");
+  if (!NEXUS_PERIODS.some(period => period === days)) throw new HttpError(400, "Escolha uma janela de 1, 2, 7 ou 90 dias.", "invalid_period");
   // Atomic cap across isolates; includes user and tenant, with no raw IP persisted by Shield.
   await enforceRequestRate(request, env, "nexus_analysis", 6, [user.tenantId, user.id]);
   const now = Date.now();

@@ -91,6 +91,7 @@ export function NexusPage({ user }: { user: User }) {
     <form className="nexus-controls" onSubmit={analyze}>
       <label>Período de publicação<select value={days} disabled={pending} onChange={e => setDays(Number(e.target.value))}>
         <option value={1}>Últimas 24 horas</option><option value={2}>Últimas 48 horas</option><option value={7}>Últimos 7 dias</option>
+        <option value={90}>Últimos 90 dias · histórico</option>
       </select></label>
       <button className="primary-button" disabled={pending}>Analisar relações</button>
     </form>

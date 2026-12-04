@@ -99,16 +99,26 @@ export async function testOpenAI(env: Env) {
 
 export async function inspectOpenAIModels(env:Env,allowedModels:readonly string[],transport:typeof fetch=(input,init)=>fetch(input,init)) {
   if(!env.OPENAI_API_KEY)throw new HttpError(503,"Credencial OpenAI da organização indisponível.","ai_not_configured");
-  let reply:Response;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
   try {
-    reply=await transport("https://api.openai.com/v1/models",{
-      method:"GET",headers:{Authorization:"Bearer "+env.OPENAI_API_KEY,Accept:"application/json"},
-      redirect:"error",signal:AbortSignal.timeout(10000),
-    });
-  }catch(error){
-    console.warn("openai.catalog_transport_failed",{name:error instanceof Error?error.name:"unknown"});
-    throw new HttpError(502,"Não foi possível consultar o catálogo da OpenAI.","ai_catalog_unavailable");
+    let reply: Response;
+    try {
+      reply = await transport("https://api.openai.com/v1/models", {
+        method: "GET", headers: { Authorization: "Bearer " + env.OPENAI_API_KEY, Accept: "application/json" },
+        redirect: "error", signal: controller.signal,
+      });
+    } catch (error) {
+      console.warn("openai.catalog_transport_failed", { name: error instanceof Error ? error.name : "unknown" });
+      throw new HttpError(502, "Não foi possível consultar o catálogo da OpenAI.", "ai_catalog_unavailable");
+    }
+    return await readOpenAIModelCatalog(reply, env.OPENAI_MODEL, allowedModels);
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+async function readOpenAIModelCatalog(reply: Response, selectedModel: string, allowedModels: readonly string[]) {
   if(!reply.ok){
     await reply.body?.cancel().catch(()=>{});
     if(reply.status===401||reply.status===403)throw new HttpError(422,"A OpenAI recusou a credencial ou a permissão de leitura de modelos.","ai_credential_denied");
@@ -120,8 +130,8 @@ export async function inspectOpenAIModels(env:Env,allowedModels:readonly string[
   const items=(result as {data?:unknown}|null)?.data;
   if(!Array.isArray(items))throw new HttpError(502,"Catálogo da OpenAI inválido.","ai_catalog_invalid");
   const ids=new Set(items.map(row=>(row as {id?:unknown}|null)?.id));
-  return {ok:true,model:env.OPENAI_MODEL,mode:"catalog" as const,
-    selectedAvailable:ids.has(env.OPENAI_MODEL),availableModels:[...new Set(allowedModels)].filter(id=>ids.has(id))};
+  return {ok:true,model:selectedModel,mode:"catalog" as const,
+    selectedAvailable:ids.has(selectedModel),availableModels:[...new Set(allowedModels)].filter(id=>ids.has(id))};
 }
 
 export function classifyComplaint(

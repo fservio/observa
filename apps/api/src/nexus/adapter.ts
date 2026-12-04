@@ -28,6 +28,8 @@ interface MentionRow {
   case_id: string | null;
 }
 
+export const NEXUS_PERIODS = [1, 2, 7, 90] as const;
+
 export const limits = { signals: 120, edges: 200, candidates: 800, maxHours: 48, text: 2500 } as const;
 
 // First walk the tenant/captured index with a hard row cap. Date formats in published_at
@@ -66,7 +68,7 @@ function safeEvidenceUrl(value: string | null) {
 
 export async function inspectMentions(db: Database, tenantId: string, since: string, until: string, semantic = false) {
   const start = parseTime(since), end = parseTime(until);
-  if (!tenantId || !Number.isFinite(start) || !Number.isFinite(end) || start >= end || end - start > 7 * 86_400_000) {
+  if (!tenantId || !Number.isFinite(start) || !Number.isFinite(end) || start >= end || end - start > Math.max(...NEXUS_PERIODS) * 86_400_000) {
     throw new Error("invalid scope");
   }
   const window = { since: new Date(start).toISOString(), until: new Date(end).toISOString() };

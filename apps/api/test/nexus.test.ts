@@ -67,6 +67,13 @@ describe("Nexus staging", () => {
       expect((await send(analysis, { ...body, expectedTenant: "b" })).status).toBe(403);
       expect((await send(analysis, { ...body, tenantId: "b" })).status).toBe(400);
       expect((await send(analysis, { ...body, days: 30 })).status).toBe(400);
+      const historical = new Date(Date.now() - 50 * 86_400_000).toISOString();
+      const updatePeriod = sqlite.prepare("UPDATE mentions SET published_at = ?, captured_at = ? WHERE id IN ('a1', 'a2', 'b1')");
+      updatePeriod.run(historical, historical);
+      const historicResponse = await send(analysis, { ...body, days: 90 });
+      expect(historicResponse.status).toBe(200);
+      const historicResult = await historicResponse.json() as Awaited<ReturnType<typeof inspectMentions>>;
+      expect(historicResult.mentions.map(mention => mention.id)).toEqual(["a1", "a2"]);
       env.APP_ENV = "production";
       expect((await send(analysis, body)).status).toBe(404);
       expect(countRows(sqlite, "case_mentions")).toBe(2);

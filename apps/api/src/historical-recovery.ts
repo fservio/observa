@@ -252,12 +252,12 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
       municipality_key=CASE WHEN municipality IS NULL AND municipality_code IS NULL THEN COALESCE(?,municipality_key) ELSE municipality_key END,
       classification_kind=?,classification_evidence_json=?,risk_flags_json=?,
       classification_policy_version=?,sentiment=?,relevance_score=?,severity=?,confidence=?,classified_at=CURRENT_TIMESTAMP,
-      status=CASE WHEN ?='irrelevant' AND status='new' THEN 'dismissed' ELSE status END
+      status=CASE WHEN ?=0 AND status='new' THEN 'dismissed' ELSE status END
       WHERE tenant_id=? AND id=? AND content_hash=? AND classification_status=? AND human_reviewed_by IS NULL AND status<>'dismissed'`)
       .bind(classified.category,classified.categoryCode,city?.name??null,city?.ibgeCode??null,
         city?municipalityKey(city):null,classified.kind,JSON.stringify(quotes),JSON.stringify(classified.riskFlags),
         CLASSIFICATION_POLICY_VERSION,classified.sentiment,classified.relevant?classified.confidence:0,classified.severity,
-        classified.confidence,classified.kind,tenant,mention,row.content_hash,row.source_mode==="radar"?"pending":"failed"));
+        classified.confidence,Number(classified.relevant),tenant,mention,row.content_hash,row.source_mode==="radar"?"pending":"failed"));
   } catch (error) {
     const failure=typeOfFailure(error);
     outcome=failure.outcome; providerStatus=failure.status??providerStatus; retry=failure.retry; providerDelay=failure.delay??0;

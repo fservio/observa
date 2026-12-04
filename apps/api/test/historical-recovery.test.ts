@@ -129,3 +129,22 @@ it("shows the metered Radar result in operations without modifying the legacy jo
     sqlite.close();
   }
 });
+
+
+it("removes irrelevant news from the active monitoring view while preserving the classification", async () => {
+  const {env, sqlite, sent, add} = await fixture();
+  try {
+    add("unrelated", 1);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({output:[{content:[{type:"output_text",text:JSON.stringify({
+      relevant:false,kind:"news",category:"Outros",severity:"P4",confidence:.8,municipality:null,territory:null,
+      sentiment:"neutral",summary:"Tema sem relação",evidence:[],riskFlags:[],requiresHumanReview:false,
+    })}]}],usage:{input_tokens:300,output_tokens:120}})));
+    expect(await enqueueHistoricalRecovery(env)).toEqual({sent:1});
+    await processHistoricalRecovery(env,sent[0]);
+    expect(sqlite.prepare("SELECT status,classification_status FROM mentions WHERE id='unrelated'").get())
+      .toEqual({status:"dismissed",classification_status:"completed"});
+  } finally {
+    vi.unstubAllGlobals();
+    sqlite.close();
+  }
+});

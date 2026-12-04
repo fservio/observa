@@ -49,6 +49,12 @@ it("releases internal operations in production and keeps egress, object permissi
     for(const route of ["/api/memory/documents","/api/response/rooms","/api/editor/options","/api/institutional/cities","/api/forecast/options"])
       expect((await request(route)).status,route).toBe(200);
     expect(await (await request("/api/forecast/options")).json()).toEqual({options:[]});
+    const efficiency = await request("/api/operations/efficiency");
+    expect(efficiency.status).toBe(200);
+    expect(efficiency.headers.get("server-timing")).toMatch(/^worker;dur=[0-9.]+$/u);
+    expect(await efficiency.json()).toMatchObject({score:null,inventory:{catalogSources:1,activeSources:1},
+      windows:[{days:7,runs:{observed:0}},{days:30,runs:{observed:0}}]});
+    expect((await request("/api/operations/efficiency",tech)).status).toBe(403);
     const radar=await request("/api/radar/overview");
     expect(radar.status).toBe(200);
     expect(await radar.json()).toMatchObject({sources:[{id:"a-source"}],schedulingAvailable:false,discoveryAvailable:false});

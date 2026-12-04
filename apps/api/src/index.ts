@@ -63,6 +63,7 @@ import { listMunicipalities } from "./geography";
 import { corsHeaders, handleError, HttpError, json, readJson } from "./http";
 import { classifyComplaint, draftResponse, testOpenAI, inspectOpenAIModels } from "./openai";
 import { refreshPtax } from "./finops/ptax";
+import { efficiencySnapshot } from "./efficiency";
 import { paidOpenAIProbe } from "./finops/probe";
 import { getAISettings, saveAISettings, resolveAIEnv } from "./ai-settings";
 import type { AuthUser, CollectionJobMessage, CollectionMessage, Env, UserRole } from "./types";
@@ -622,6 +623,11 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (caseMatch && request.method === 'PATCH') {
     requireRole(user, CONTENT_ROLES);
     return json(await updateCase(env, user, caseMatch[1], await readJson(request)), 200, corsHeaders(request, env));
+  }
+  if (path === '/api/operations/efficiency' && request.method === 'GET') {
+    requireRole(user, ["platform_admin","tenant_admin","director"]);
+    await enforceRequestRate(request,env,"efficiency_read",20,[user.tenantId,user.id]);
+    return json(await efficiencySnapshot(env,user.tenantId),200,corsHeaders(request,env));
   }
   if (path === '/api/operations/jobs' && request.method === 'GET') return json(await listJobs(env, user.tenantId, offset), 200, corsHeaders(request, env));
   const jobHistoryMatch = path.match(/^\/api\/operations\/jobs\/([^/]+)\/history$/u);

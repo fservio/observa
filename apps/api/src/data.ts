@@ -133,7 +133,7 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
     return rank[b.pressure_level] - rank[a.pressure_level] || b.pressure_score - a.pressure_score;
   });
 
-  const clusterByLocation = new Map<string | null, (typeof liveClusters)[number]>();
+  const clusterByLocation = new Map<unknown, (typeof liveClusters)[number]>();
   for (const cluster of liveClusters) {
     if (!clusterByLocation.has(cluster.municipality_key)) clusterByLocation.set(cluster.municipality_key, cluster);
   }

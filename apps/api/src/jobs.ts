@@ -44,6 +44,7 @@ export async function createCollectionRun(env: Env, tenantId: string, actorId: s
 // Transactional outbox recovery includes pre-existing pending mentions. No provider
 // request is repeated merely because publication to the queue failed.
 export async function recoverClassificationJobs(env: Env, tenantId: string) {
+  if (env.APP_ENV === "production") return;
   await env.DB.prepare(`INSERT OR IGNORE INTO work_jobs (id, tenant_id, kind, mention_id, trigger_type)
     SELECT 'classify:' || id, tenant_id, 'classify_mention', id, 'scheduled' FROM mentions
     WHERE tenant_id = ? AND status <> 'dismissed' AND (classification_status IN ('pending', 'failed') OR
@@ -53,7 +54,7 @@ export async function recoverClassificationJobs(env: Env, tenantId: string) {
 
 export async function dispatchJobs(env: Env, tenantId: string, onlyRunId?: string) {
   if (env.COLLECTION_ENABLED !== "true") return { sent: 0, deferred: 0 };
-  const settings = await getAISettings(env, tenantId);
+  const settings = env.APP_ENV === "production" ? null : await getAISettings(env, tenantId);
   const expired = await env.DB.prepare(`UPDATE work_jobs SET state = 'failed', last_error = 'Processamento interrompido após três tentativas. Reprocessamento manual necessário.',
     lease_token = NULL, lease_until = NULL, updated_at = CURRENT_TIMESTAMP
     WHERE tenant_id = ? AND state = 'processing' AND datetime(lease_until) < CURRENT_TIMESTAMP AND attempts >= 3 RETURNING run_id`).bind(tenantId).all<{ run_id: string | null }>();
@@ -61,7 +62,7 @@ export async function dispatchJobs(env: Env, tenantId: string, onlyRunId?: strin
   const jobs = await env.DB.prepare(`SELECT * FROM work_jobs WHERE tenant_id = ?
     AND (state = 'pending' OR (state IN ('dispatched', 'processing') AND datetime(lease_until) < CURRENT_TIMESTAMP))
     AND (kind = 'collect_source' OR ? = 1) AND (id NOT LIKE 'radar:%' OR ? = 1) AND (? IS NULL OR run_id = ?) ORDER BY created_at, id LIMIT 100`)
-    .bind(tenantId, settings.enabled && settings.configured ? 1 : 0, radarExecutionAllowed(env) ? 1 : 0, onlyRunId ?? null, onlyRunId ?? null).all<WorkJob>();
+    .bind(tenantId, settings?.enabled && settings.configured ? 1 : 0, radarExecutionAllowed(env) ? 1 : 0, onlyRunId ?? null, onlyRunId ?? null).all<WorkJob>();
   let sent = 0, deferred = 0;
   for (const job of jobs.results) {
     const token = crypto.randomUUID();
@@ -131,6 +132,7 @@ export async function executeJob(env: Env, message: CollectionMessage) {
   }
   const token = crypto.randomUUID();
   if (stored.kind === 'classify_mention') {
+    if (env.APP_ENV === "production") return;
     const settings = await getAISettings(env, message.tenantId);
     if (!settings.enabled || !settings.configured) return;
   }

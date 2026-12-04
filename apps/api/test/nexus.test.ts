@@ -3,7 +3,7 @@ import { createSession } from "../src/auth";
 import worker from "../src/index";
 import { inspectMentions, SAMPLE_SQL } from "../src/nexus/adapter";
 import { coverage, territorialAnomaly } from "../src/nexus/coverage";
-import { canonicalUrl } from "../src/nexus/engine";
+import { canonicalUrl, correlate } from "../src/nexus/engine";
 import { testDatabase } from "./database";
 
 const words = "interrupção abastecimento região moradores fiscalização pressão baixa distribuição rede reservatório manutenção vistoria emergencial vazamento";
@@ -125,4 +125,19 @@ it("respects Fortaleza midnight, skips missing or incomparable days and distingu
   expect(coverage(input, [], now).status).toBe("unknown");
   expect(coverage(input, [{ id: "a", state: "error", lastSuccessfulAt: null }], now).status).toBe("blind_spot");
   expect(canonicalUrl("https://example.com/?page=1&sort=2")).not.toBe(canonicalUrl("https://example.com/?sort=2&page=1"));
+});
+
+it("preserves result order while omitting unrelated comparisons", () => {
+  const inputs = Array.from({length:120}, (_, index) => ({
+    id: String(index).padStart(3,"0"), tenantId:"a", title:words, text:words,
+    publishedAt:new Date(Date.UTC(2026,10,16,12,index)).toISOString(),
+    municipalityCode:String(2200000+index), categoryCode:"water_test", sourceId:null,
+    url:index<3?"https://example.test/article":null,
+  }));
+  const result=correlate("a",inputs,{maxSignals:120,maxEdges:2});
+  expect(result.comparedPairs).toBe(3);
+  expect(result.omittedEdges).toBe(1);
+  expect(result.edges.map(edge=>[edge.from,edge.to,edge.kind])).toEqual([
+    ["000","001","same_document"],["000","002","same_document"],
+  ]);
 });

@@ -14,6 +14,7 @@ export async function shieldFetch<E extends ShieldEnv>(request:Request, env:E,
   const config:PerimeterConfig = {webOrigin:env.WEB_ORIGIN,
     bootstrapEnabled:env.SHIELD_BOOTSTRAP_ENABLED === "true" && env.ENTERPRISE_DEMO !== "true"};
   const requestId = crypto.randomUUID();
+  const started = performance.now();
   let response:Response;
   try {
     guardRequest(request,config);
@@ -34,6 +35,7 @@ export async function shieldFetch<E extends ShieldEnv>(request:Request, env:E,
   }
   const hardened = hardenResponse(request.method === "HEAD" ? new Response(null, { status: response.status, headers: response.headers }) : response, request, config);
   hardened.headers.set("X-Request-Id",requestId);
+  hardened.headers.set("Server-Timing",`worker;dur=${(performance.now()-started).toFixed(2)}`);
   return hardened;
 }
 

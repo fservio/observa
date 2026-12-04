@@ -25,6 +25,7 @@ it("runs an explicitly authorized Instagram pilot once with a reservation while 
     vi.stubGlobal("fetch",vi.fn(async (url: URL, options: RequestInit) => {
       expect(options.redirect).toBe("manual");
       expect(url.hostname).toBe("api.scrapfly.io");
+      expect(url.searchParams.get("correlation_id")).toMatch(/^[a-f0-9]{24}$/);
       expect(url.searchParams.get("cost_budget")).toBe("55");
       expect(sqlite.prepare("SELECT count(*) AS n FROM finops_meter_dispatches").get()).toEqual({n:1});
       return Response.json({result:{content:profile},context:{cost:12}});

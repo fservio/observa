@@ -93,9 +93,10 @@ async function collectInstagramLocked(env: Env, source: CollectionSource, terms:
     FROM collection_usage WHERE tenant_id=? AND source_id=? AND run_id=? AND provider='scrapfly' AND request_count>0`)
     .bind(source.tenant_id,source.id,runId).first<{n:number;credits:number;unknown:number}>() : null;
   const fingerprint = await sha256(JSON.stringify(terms.map(t => [t.term, t.action]).sort((a,b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))));
+  const correlationId = managed ? (await sha256(runId)).slice(0, 24) : runId;
   async function scrape(url: string) {
     const endpoint = new URL('https://api.scrapfly.io/scrape');
-    for (const [k, v] of Object.entries({ key: credentials.apiKey, url, asp: 'true', render_js: 'true', country: 'br', correlation_id: runId })) endpoint.searchParams.set(k, v);
+    for (const [k, v] of Object.entries({ key: credentials.apiKey, url, asp: 'true', render_js: 'true', country: 'br', correlation_id: correlationId })) endpoint.searchParams.set(k, v);
     if (managed) {
       if (requests === 0) await managed.beforeSend();
       endpoint.searchParams.set('cost_budget','55');
@@ -109,6 +110,14 @@ async function collectInstagramLocked(env: Env, source: CollectionSource, terms:
       const data = await response.json().catch(() => { throw new Error(`Scrapfly HTTP ${response.status}: resposta não JSON.`); }) as Data;
       const code = data.error?.code ?? data.result?.error?.code ?? response.headers.get('X-Scrapfly-Reject-Code');
       errorCode = typeof code === 'string' && /^[A-Z0-9_:.-]{1,120}$/u.test(code) ? code : null;
+      if (managed && !response.ok) {
+        const diagnostic = [data.message, data.error?.message, data.result?.error?.message,
+          response.headers.get('X-Scrapfly-Reject-Description')].filter(value => typeof value === 'string').join(' ').slice(0, 4000);
+        if (/correlation[_ -]id/i.test(diagnostic)) errorCode = 'REJECTED_CORRELATION_ID';
+        else if (/api[_ -]key|authentication|unauthorized/i.test(diagnostic)) errorCode = 'REJECTED_API_KEY';
+        else if (/cost[_ -]budget/i.test(diagnostic)) errorCode = 'REJECTED_COST_BUDGET';
+        else if (/country|proxy[_ -]pool/i.test(diagnostic)) errorCode = 'REJECTED_COUNTRY_OR_PROXY';
+      }
       if ((data.error?.code ?? data.result?.error?.code) === 'ERR::SCRAPE::QUOTA_LIMIT_REACHED') throw new ProviderQuotaError();
       const raw = typeof data.context?.cost === 'number' ? data.context.cost : data.context?.cost?.total;
       if (cost === null && typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) cost = raw;

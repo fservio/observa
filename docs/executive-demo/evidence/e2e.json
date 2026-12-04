@@ -1,0 +1,100 @@
+{
+  "commit": "d9e7a1b28183123c78a683bd232ded9cc34f2221",
+  "api": [
+    {
+      "role": "platform_admin",
+      "tenant": "a",
+      "referenceCount": 2,
+      "crossTenantDenied": true,
+      "offScopeRoutesDenied": 14,
+      "sessionRevoked": true
+    },
+    {
+      "role": "tenant_admin",
+      "tenant": "a",
+      "referenceCount": 2,
+      "crossTenantDenied": true,
+      "offScopeRoutesDenied": 14,
+      "sessionRevoked": true
+    },
+    {
+      "role": "technician",
+      "tenant": "a",
+      "referenceCount": 2,
+      "crossTenantDenied": true,
+      "offScopeRoutesDenied": 14,
+      "sessionRevoked": true
+    },
+    {
+      "role": "director",
+      "tenant": "a",
+      "referenceCount": 2,
+      "crossTenantDenied": true,
+      "offScopeRoutesDenied": 14,
+      "sessionRevoked": true
+    },
+    {
+      "role": "operator",
+      "tenant": "a",
+      "referenceCount": 2,
+      "crossTenantDenied": true,
+      "offScopeRoutesDenied": 14,
+      "sessionRevoked": true
+    },
+    {
+      "role": "platform_admin",
+      "tenant": "b",
+      "referenceCount": 0,
+      "crossTenantDenied": true,
+      "offScopeRoutesDenied": 14,
+      "sessionRevoked": true
+    }
+  ],
+  "browser": {
+    "viewports": [
+      {
+        "width": 320,
+        "steps": 7,
+        "keyboard": true,
+        "reset": true,
+        "overflow": []
+      },
+      {
+        "width": 390,
+        "steps": 7,
+        "keyboard": true,
+        "reset": true,
+        "overflow": []
+      },
+      {
+        "width": 768,
+        "steps": 7,
+        "keyboard": true,
+        "reset": true,
+        "overflow": []
+      },
+      {
+        "width": 1024,
+        "steps": 7,
+        "keyboard": true,
+        "reset": true,
+        "overflow": []
+      },
+      {
+        "width": 1440,
+        "steps": 7,
+        "keyboard": true,
+        "reset": true,
+        "overflow": [],
+        "zoom200": "all steps",
+        "headingContrast": 14.45
+      }
+    ],
+    "blockedExternalRequests": 0,
+    "secondTenantEmpty": true,
+    "authenticatedCaseLink": true,
+    "screenReader": "not_run"
+  },
+  "providerCalls": 0,
+  "externalSpendUsd": 0
+}

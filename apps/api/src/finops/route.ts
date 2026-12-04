@@ -1,4 +1,5 @@
 import {corsHeaders,HttpError,json} from "../http";
+import {meteredEnvironment} from "./dispatch";
 import {productionInternal} from "../production";
 import {enforceRequestRate} from "../shield/worker";
 import type {AuthUser,Env} from "../types";
@@ -17,6 +18,25 @@ export async function finopsRoute(request:Request,env:Env,user:AuthUser,path:str
   if(request.method!=="GET")throw new HttpError(405,"O controle financeiro é de leitura.");
   await enforceRequestRate(request,env,"finops_read",30,[user.tenantId,user.id]);
   const now=Date.now();
+  const monthly=await env.DB.prepare("SELECT cap_cents AS cap,used_cents AS used,month FROM finops_monthly_balance")
+    .first<{cap:number;used:number;month:string}>();
+  if(monthly){
+    const [services,rate]=await Promise.all([
+      env.DB.prepare(`SELECT service,
+        SUM(CASE WHEN state='realized' THEN cents END) AS realized,
+        SUM(CASE WHEN state='reserved' THEN cents END) AS reserved,
+        SUM(CASE WHEN state='uncertain' THEN cents END) AS uncertain,
+        SUM(CASE WHEN state='committed' THEN cents END) AS committed
+        FROM finops_monthly_items WHERE tenant_id=? GROUP BY service ORDER BY service`).bind(user.tenantId).all(),
+      env.DB.prepare(`SELECT quote_day AS day,sale_brl_micros AS saleMicros,cents_per_usd AS reserveCents,valid_until_ms AS validUntil
+        FROM finops_active_ptax`).first(),
+    ]);
+    const percent=Math.floor(monthly.used*100/monthly.cap);
+    return json({services:services.results,monthly:{...monthly,available:Math.max(0,monthly.cap-monthly.used),percent,rate},
+      allocation:null,infrastructureCap:250000,programCap:5000000,
+      admission:percent>=100?"blocked":"budget_registered",externalProcessingConnected:meteredEnvironment(env)&&Boolean(rate)},
+    200,corsHeaders(request,env));
+  }
   const allocation=await env.DB.prepare("SELECT cap_cents AS cap,expires_ms AS expires FROM finops_allocations WHERE tenant_id=?")
     .bind(user.tenantId).first<{cap:number;expires:number}>();
   const services=await env.DB.prepare(`SELECT service,

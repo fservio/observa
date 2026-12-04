@@ -21,14 +21,18 @@ export async function claimMeteredDispatch(env:Env,tenant:string,service:Metered
     FROM finops_meter_entries m
     JOIN finops_obligations o ON o.id='meter:'||m.id AND o.tenant_id=m.tenant_id AND o.state='reserved'
     JOIN tenants t ON t.id=m.tenant_id AND t.status='active'
-    JOIN finops_meter_policy p ON p.tenant_id=m.tenant_id AND p.service=m.service
+    CROSS JOIN current_ms n
+    LEFT JOIN finops_monthly_balance monthly ON m.rate_reference LIKE 'PTAX:%'
+    LEFT JOIN finops_meter_policy p ON p.tenant_id=m.tenant_id AND p.service=m.service
       AND p.rate_reference=m.rate_reference AND p.cents_per_usd=m.cents_per_usd
-    JOIN finops_allocations a ON a.tenant_id=m.tenant_id
-    CROSS JOIN finops_program b CROSS JOIN current_ms n CROSS JOIN finops_exposure x
+    LEFT JOIN finops_allocations a ON a.tenant_id=m.tenant_id
+    LEFT JOIN finops_program b ON b.id='observa' CROSS JOIN finops_exposure x
     WHERE m.tenant_id=? AND m.service=? AND m.request_id=?
-      AND p.expires_ms>n.value AND a.expires_ms>n.value AND b.valid_from_ms<=n.value AND b.expires_ms>n.value
-      AND x.total_cents+b.prior_global_cents<=5000000 AND x.infrastructure_cents+b.prior_infrastructure_cents<=250000
-      AND (SELECT COALESCE(SUM(e.cents),0) FROM finops_obligations e WHERE e.tenant_id=m.tenant_id AND e.state<>'released')<=a.cap_cents
+      AND (monthly.cap_cents IS NOT NULL OR (
+        NOT EXISTS(SELECT 1 FROM finops_monthly_balance) AND m.rate_reference NOT LIKE 'PTAX:%'
+        AND p.expires_ms>n.value AND a.expires_ms>n.value AND b.valid_from_ms<=n.value AND b.expires_ms>n.value
+        AND x.total_cents+b.prior_global_cents<=5000000 AND x.infrastructure_cents+b.prior_infrastructure_cents<=250000
+        AND (SELECT COALESCE(SUM(e.cents),0) FROM finops_obligations e WHERE e.tenant_id=m.tenant_id AND e.state<>'released')<=a.cap_cents))
     ON CONFLICT(meter_id) DO NOTHING`).bind(tenant,service,requestId).run();
   if(result.meta.changes!==1)throw unavailable();
 }

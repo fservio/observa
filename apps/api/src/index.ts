@@ -62,6 +62,7 @@ import {
 import { listMunicipalities } from "./geography";
 import { corsHeaders, handleError, HttpError, json, readJson } from "./http";
 import { classifyComplaint, draftResponse, testOpenAI, inspectOpenAIModels } from "./openai";
+import { refreshPtax } from "./finops/ptax";
 import { getAISettings, saveAISettings, resolveAIEnv } from "./ai-settings";
 import type { AuthUser, CollectionJobMessage, CollectionMessage, Env, UserRole } from "./types";
 
@@ -813,6 +814,11 @@ export default {
     if (env.ENTERPRISE_DEMO==="true"||env.PILOT_PREVIEW_ENABLED==="true") return;
     if (_controller.cron === "17 * * * *") {
       if (env.SHIELD_CLOUDFLARE_INGRESS !== "true") return;
+      const tick = new Date(_controller.scheduledTime);
+      const weekday = tick.getUTCDay();
+      if (env.APP_ENV === "production" && tick.getUTCHours() === 21 && weekday >= 1 && weekday <= 5) {
+        context.waitUntil(refreshPtax(env).catch(() => { console.error("finops.ptax_refresh_failed"); }));
+      }
       context.waitUntil(cleanupRateWindows(env).catch(() => {
         console.error("shield.cleanup_failed");
         throw new Error("Falha ao limpar contadores expirados.");

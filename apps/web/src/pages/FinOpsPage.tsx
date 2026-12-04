@@ -8,7 +8,9 @@ const serviceNames:Record<string,string>={
   storage:"Armazenamento",workers:"Workers",queues:"Filas",vps:"VPS",external_api:"APIs externas",other:"Outros",
 };
 type Overview={
-  services:{service:string;realized:number|null;reserved:number|null;uncertain:number|null}[];
+  services:{service:string;realized:number|null;reserved:number|null;uncertain:number|null;committed?:number|null}[];
+  monthly?:{cap:number;used:number;available:number;percent:number;month:string;
+    rate:{day:string;saleMicros:number;reserveCents:number;validUntil:number}|null};
   allocation:{cap:number;expires:number}|null;
   infrastructureCap:number;programCap:number;admission:"reconciliation_required"|"blocked"|"budget_registered";
   externalProcessingConnected:boolean;
@@ -32,12 +34,20 @@ export function FinOpsPage(){
     <PageHeader title="Controle financeiro" description="Custos e reservas da organização por serviço." />
     {error?<ErrorState description={error} onRetry={()=>setRetry(n=>n+1)}/>:!summary?<LoadingState label="Consultando o livro financeiro…"/>:<>
       <section className="obs-card pilot-card">
-        <h2>Limites e conciliação</h2>
+        {summary.monthly?<><h2>Orçamento mensal compartilhado</h2>
+          <p>{summary.monthly.month} · {money(summary.monthly.used)} comprometidos de {money(summary.monthly.cap)} · {money(summary.monthly.available)} disponíveis.</p>
+          <p role="status">{summary.monthly.percent>=100?"Limite mensal atingido. Novas despesas suspensas."
+            :summary.monthly.percent>=90?"Somente operações essenciais podem iniciar novas reservas."
+            :summary.monthly.percent>=75?"Atenção: o consumo atingiu 75% do orçamento.":"Operação automática dentro do saldo."}</p>
+          <p>{summary.monthly.rate?`PTAX venda de ${summary.monthly.rate.day}: ${(summary.monthly.rate.saleMicros/1_000_000).toFixed(4).replace(".",",")} BRL/USD. Reserva com margem de 15%.`
+            :"Cotação indisponível. Novas despesas em USD estão suspensas."}</p>
+          <p>Histórico pendente de conciliação. Referências de acompanhamento: {money(summary.infrastructureCap)} em infraestrutura e {money(summary.programCap)} no programa.</p>
+        </>:<><h2>Limites e conciliação</h2>
         <p>Infraestrutura {money(summary.infrastructureCap)} nos primeiros seis meses · Programa {money(summary.programCap)}.</p>
         <p>Limite da organização {summary.allocation?money(summary.allocation.cap):"sem alocação aprovada"}.</p>
         <p role="status">{summary.admission==="reconciliation_required"?"Reconciliação de despesas pendente. Novas reservas bloqueadas.":
           summary.admission==="blocked"?"Novas reservas bloqueadas. Consulte a vigência e os limites registrados.":"Orçamento registrado. Reservas sujeitas à verificação de saldo."}</p>
-        {!summary.externalProcessingConnected&&<p>Processamento pago aguardando integração com o controle financeiro.</p>}
+        {!summary.externalProcessingConnected&&<p>Processamento pago aguardando integração com o controle financeiro.</p>}</>}
       </section>
       {summary.services.length?<section className="obs-card pilot-card">
         <h2>Custos por serviço</h2>
@@ -47,6 +57,7 @@ export function FinOpsPage(){
             <dt>Realizado</dt><dd>{money(row.realized)}</dd>
             <dt>Reservado</dt><dd>{money(row.reserved)}</dd>
             <dt>Incerto</dt><dd>{money(row.uncertain)}</dd>
+            {row.committed!=null&&<><dt>Recorrente</dt><dd>{money(row.committed)}</dd></>}
           </dl>
         </section>)}</div>
       </section>:<EmptyState title="Nenhum lançamento no livro" description="Os custos dos provedores existentes aguardam conciliação."/>}

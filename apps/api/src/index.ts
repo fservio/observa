@@ -1,3 +1,6 @@
+import {MODELS as generationModels} from "./ai-core/config";
+import {semanticPrices} from "./semantic/config";
+import {model as transcriptionModel} from "./voice/access";
 import {customerSuccessAvailable,customerSuccessRoute} from "./customer-success";
 import {finopsAvailable,finopsRoute,requireLegacyEgressAdmission} from "./finops/route";
 import { pilotPreview,pilotRoute,restrictPilotPreview } from "./pilot/route";
@@ -58,7 +61,7 @@ import {
 } from "./classification-service";
 import { listMunicipalities } from "./geography";
 import { corsHeaders, handleError, HttpError, json, readJson } from "./http";
-import { classifyComplaint, draftResponse, testOpenAI } from "./openai";
+import { classifyComplaint, draftResponse, testOpenAI, inspectOpenAIModels } from "./openai";
 import { getAISettings, saveAISettings, resolveAIEnv } from "./ai-settings";
 import type { AuthUser, CollectionJobMessage, CollectionMessage, Env, UserRole } from "./types";
 
@@ -690,10 +693,17 @@ async function route(request: Request, env: Env): Promise<Response> {
       return json(result, 200, corsHeaders(request, env));
     }
     if (request.method === "POST" && path === "/api/settings/openai/test") {
-      requireLegacyEgressAdmission(env);
-      const result = await testOpenAI(await resolveAIEnv(env, user.tenantId));
-      await audit(env, user, user.tenantId, "ai.connection_tested", "tenant", user.tenantId, { model: result.model });
-      return json(result, 200, corsHeaders(request, env));
+      const resolved=await resolveAIEnv(env,user.tenantId);
+      if(env.APP_ENV==="production"){
+        await enforceRequestRate(request,env,"openai_catalog",5,[user.tenantId,user.id]);
+        const models=[resolved.OPENAI_MODEL,...generationModels.map(row=>row.id),...Object.keys(semanticPrices),transcriptionModel];
+        const result=await inspectOpenAIModels(resolved,models);
+        await audit(env,user,user.tenantId,"ai.catalog_checked","tenant",user.tenantId,{available:result.availableModels,selectedAvailable:result.selectedAvailable});
+        return json(result,200,corsHeaders(request,env));
+      }
+      const result=await testOpenAI(resolved);
+      await audit(env,user,user.tenantId,"ai.connection_tested","tenant",user.tenantId,{model:result.model});
+      return json(result,200,corsHeaders(request,env));
     }
   }
   if (request.method === "POST" && path === "/api/auth/logout") {

@@ -31,7 +31,13 @@ export function SettingsPage({ user }: { user: User }) {
   }
   async function test() {
     setBusy(true); setNotice("");
-    try { const result = await api.testAI(); setNotice(`Conexão e resposta estruturada confirmadas com ${result.model}.`); }
+    try {
+      const result=await api.testAI();
+      setNotice(result.mode==="catalog"
+        ? "Credencial aceita para consulta. "+(result.selectedAvailable?"Modelo configurado disponível. ":"Modelo configurado ausente do catálogo. ")+
+          "Modelos encontrados: "+(result.availableModels?.join(", ")||"nenhum do catálogo previsto")+"."
+        : `Conexão e resposta estruturada confirmadas com ${result.model}.`);
+    }
     catch (error) { setNotice(error instanceof Error ? error.message : "Falha no teste."); }
     finally { setBusy(false); }
   }
@@ -48,7 +54,7 @@ export function SettingsPage({ user }: { user: User }) {
         <label className="settings-check"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /> Habilitar classificação e geração de respostas</label>
         <div className="header-actions"><button className="primary-button" type="submit"><Save />Salvar configuração</button><button className="secondary-button" type="button" disabled={!settings.configured || !enabled || Boolean(dirty)} onClick={test}><ShieldCheck />Testar conexão</button></div>
       </fieldset>
-      <p>O teste usa a configuração salva e faz uma pequena chamada à OpenAI, com consumo de tokens. Nenhum dado de cliente é enviado no teste.</p>
+      <p>Em produção, o teste consulta os modelos disponíveis com a chave salva. A geração de conteúdo depende do orçamento e das permissões do serviço.</p>
     </form>}
   </div>;
 }

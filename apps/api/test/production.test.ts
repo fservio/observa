@@ -1,5 +1,5 @@
 import {claimMeteredDispatch} from "../src/finops/dispatch";
-import {getAISettings,resolveAIEnv} from "../src/ai-settings";
+import {getAISettings,resolveAIEnv,saveAISettings} from "../src/ai-settings";
 import {expect,it,vi} from "vitest";
 import {createSession} from "../src/auth";
 import app from "../src/index";
@@ -168,4 +168,30 @@ it("fails closed without a production reservation and consumes each metered hold
     expect(sqlite.prepare("SELECT count(*) AS n FROM finops_meter_dispatches").get()).toMatchObject({n:1});
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM finops_obligations WHERE state='reserved'").get()).toMatchObject({n:2});
   }finally{sqlite.close();}
+});
+
+it("checks the encrypted tenant credential through model metadata only",async()=>{
+  const {env,sqlite}=testDatabase();
+  Object.assign(env,flags,{OPENAI_MODEL:"gpt-5.4-mini"});
+  sqlite.exec("UPDATE users SET role='tenant_admin' WHERE id='user-a'");
+  try{
+    await saveAISettings(env,"a","user-a",{model:"gpt-5.4-mini",enabled:true,apiKey:"qa-tenant-key"});
+    const transport=vi.fn(async (url:URL|string|Request,init?:RequestInit)=>{
+      expect(url).toBe("https://api.openai.com/v1/models");
+      expect(init?.method).toBe("GET");
+      expect(init?.body).toBeUndefined();
+      expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer qa-tenant-key");
+      return Response.json({data:[{id:"gpt-5.4-mini"},{id:"gpt-transcribe"},{id:"private-ft-model"}]});
+    });
+    vi.stubGlobal("fetch",transport);
+    const session=await createSession(env,"user-a");
+    const request=new Request(origin+"/api/settings/openai/test",{method:"POST",headers:{Origin:origin,
+      "CF-Connecting-IP":"127.0.0.1",Cookie:"observa_session="+session,"Content-Type":"application/json"},body:"{}"});
+    const response=await app.fetch(request,env);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ok:true,mode:"catalog",model:"gpt-5.4-mini",selectedAvailable:true,
+      availableModels:["gpt-5.4-mini","gpt-transcribe"]});
+    expect(transport).toHaveBeenCalledOnce();
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM ai_runs").get()).toMatchObject({n:0});
+  }finally{vi.unstubAllGlobals();sqlite.close();}
 });

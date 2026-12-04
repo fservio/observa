@@ -187,7 +187,7 @@ export const api = {
     if (demoMode) throw new Error("Credenciais não podem ser salvas no modo demonstrativo.");
     return request("/api/settings/openai", { method: "POST", body: JSON.stringify(input) });
   },
-  async testAI(): Promise<{ ok: boolean; model: string }> {
+  async testAI(): Promise<{ ok: boolean; model: string; mode?: "catalog"; selectedAvailable?: boolean; availableModels?: string[] }> {
     if (demoMode) throw new Error("O teste exige conexão com o servidor real.");
     return request("/api/settings/openai/test", { method: "POST", body: "{}" });
   },

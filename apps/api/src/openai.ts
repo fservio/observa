@@ -1,3 +1,4 @@
+import {readBoundedJson} from "./shield/perimeter";
 import { EVIDENCE_INSTRUCTIONS, modelPolicy } from "./shield/governance";
 import { HttpError } from "./http";
 import type { ComplaintClassification, DraftedResponse, Env } from "./types";
@@ -94,6 +95,32 @@ export async function testOpenAI(env: Env) {
   });
   if (result.data.ok !== true) throw new HttpError(502, "O modelo não confirmou o teste.", "ai_test_failed");
   return { ok: true, model: result.model };
+}
+
+export async function inspectOpenAIModels(env:Env,allowedModels:readonly string[],transport:typeof fetch=fetch) {
+  if(!env.OPENAI_API_KEY)throw new HttpError(503,"Credencial OpenAI da organização indisponível.","ai_not_configured");
+  let reply:Response;
+  try {
+    reply=await transport("https://api.openai.com/v1/models",{
+      method:"GET",headers:{Authorization:"Bearer "+env.OPENAI_API_KEY,Accept:"application/json"},
+      redirect:"error",signal:AbortSignal.timeout(10000),
+    });
+  }catch{
+    throw new HttpError(502,"Não foi possível consultar o catálogo da OpenAI.","ai_catalog_unavailable");
+  }
+  if(!reply.ok){
+    await reply.body?.cancel().catch(()=>{});
+    if(reply.status===401||reply.status===403)throw new HttpError(422,"A OpenAI recusou a credencial ou a permissão de leitura de modelos.","ai_credential_denied");
+    throw new HttpError(502,"Catálogo da OpenAI temporariamente indisponível.","ai_catalog_unavailable");
+  }
+  let result:unknown;
+  try { result=await readBoundedJson(reply,524288); }
+  catch { throw new HttpError(502,"Catálogo da OpenAI inválido.","ai_catalog_invalid"); }
+  const items=(result as {data?:unknown}|null)?.data;
+  if(!Array.isArray(items))throw new HttpError(502,"Catálogo da OpenAI inválido.","ai_catalog_invalid");
+  const ids=new Set(items.map(row=>(row as {id?:unknown}|null)?.id));
+  return {ok:true,model:env.OPENAI_MODEL,mode:"catalog" as const,
+    selectedAvailable:ids.has(env.OPENAI_MODEL),availableModels:[...new Set(allowedModels)].filter(id=>ids.has(id))};
 }
 
 export function classifyComplaint(

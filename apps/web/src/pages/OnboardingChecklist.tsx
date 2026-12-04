@@ -49,7 +49,7 @@ export function OnboardingChecklist(){
           <option value="">Selecione uma etapa</option>
           {Object.entries(data.checkpoints).map(([id,label])=><option key={id} value={id}>{label}</option>)}
         </select></label>
-        <label>Código da evidência<input required value={reference} maxLength={150} pattern="[A-Za-z0-9][A-Za-z0-9_.\\-]{0,149}"
+        <label>Código da evidência<input required value={reference} maxLength={150} pattern={"[A-Za-z0-9][A-Za-z0-9_.\\-]{0,149}"}
           onChange={event=>setReference(event.target.value)} autoComplete="off"/></label>
         <button className="secondary-button" type="submit" disabled={busy||!selection||!reference}>Registrar para revisão</button>
       </form>}

@@ -10,7 +10,8 @@ function safeDays(value: string | null): number {
 
 export async function getDashboardSummary(env: Env, tenantId: string, daysValue: string | null, filtersInput: DashboardFilters = {}) {
   const days = safeDays(daysValue);
-  const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  const asOf = new Date();
+  const since = new Date(asOf.getTime() - days * 86_400_000).toISOString();
 
   // Keep the exact datetime comparison while letting SQLite seek the capture index.
   // The lexical margin includes timestamps carrying explicit UTC offsets.
@@ -89,10 +90,10 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
        LEFT JOIN municipalities mu ON mu.ibge_code = m.municipality_code
        LEFT JOIN case_mentions cm ON cm.mention_id = m.id
        LEFT JOIN cases c ON c.id = cm.case_id AND c.tenant_id = m.tenant_id AND c.status NOT IN ('resolved', 'dismissed') AND c.merged_into IS NULL
-       WHERE m.tenant_id = ? AND m.status <> 'dismissed' AND m.captured_at >= ? AND datetime(m.captured_at) >= datetime(?)${scope.aliasSql}
+       WHERE m.tenant_id = ? AND m.status <> 'dismissed' AND m.captured_at >= ? AND julianday(m.captured_at) >= julianday(?) AND julianday(m.captured_at) < julianday(?)${scope.aliasSql}
        GROUP BY COALESCE(m.municipality_code, ${dashboardLabel('m.municipality', 'Não identificado')})
        ORDER BY complaints DESC`,
-    ).bind(tenantId, capturedFloor, since, ...scope.values).all<{
+    ).bind(tenantId, capturedFloor, since, asOf.toISOString(), ...scope.values).all<{
       label: string;
       location_key: string;
       ibge_code: string | null;
@@ -148,7 +149,7 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
     coverage: { total: Number(coverage?.total ?? 0), active: Number(coverage?.active ?? 0), errors: Number(coverage?.errors ?? 0), lastCollection: coverage?.last_collection ?? null },
     since,
     periodDays: days,
-    generatedAt: new Date().toISOString(),
+    generatedAt: asOf.toISOString(),
     kpis: {
       mentions: Number(totals?.mentions ?? 0),
       relevantMentions: Number(totals?.relevant_mentions ?? 0),

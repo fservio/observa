@@ -1,3 +1,4 @@
+import { dashboardFilters } from "../dashboard-filters";
 import {productionInternal} from "../production";
 import { corsHeaders, HttpError, json } from "../http";
 import type { AuthUser, Env } from "../types";
@@ -16,16 +17,26 @@ export async function atlasRoute(request:Request,env:Env,user:AuthUser,path:stri
   const code=/^\/api\/atlas\/municipalities\/(22\d{5})$/u.exec(path)?.[1];
   const lookup=path==="/api/atlas/lookup";
   if (!lookup && !code && path!=="/api/atlas/overview") throw new HttpError(404,"Rota Atlas indisponível.");
-  const allowed=lookup ? "q" : "days";
-  if ([...params.keys()].some(key=>key!==allowed) || params.getAll(allowed).length>1)
+  const basis=params.get("basis");
+  const linked=basis==="executive";
+  const allowed=lookup?["q"]:linked?["days","basis","asOf","channel","territory","category"]:["days"];
+  if ([...params.keys()].some(key=>!allowed.includes(key)||params.getAll(key).length>1))
     throw new HttpError(400,"Parâmetro Atlas não reconhecido.");
   const days=params.get("days")??"30";
-  if (!["7","30","90"].includes(days)) throw new HttpError(400,"Escolha 7, 30 ou 90 dias completos.");
+  if (!(linked?["7","30","90","180","365"]:["7","30","90"]).includes(days))
+    throw new HttpError(400,"Período Atlas indisponível.");
+  const now=Date.now();
+  const asOf=linked?Date.parse(params.get("asOf")??""):now;
+  if (!Number.isFinite(asOf)||asOf>now) throw new HttpError(400,"Horário da Visão Executiva inválido.");
   const q=params.get("q")??"";
   if (q.length>160) throw new HttpError(400,"Consulta municipal muito longa.");
+  const executive=linked?dashboardFilters({
+    channel:params.get("channel")??undefined, territory:params.get("territory")??undefined,
+    category:params.get("category")??undefined,
+  }):undefined;
   const c=await catalogFor(env);
   const headers=corsHeaders(request,env);
   if (lookup) return json(resolveMunicipality(c,q),200,headers);
-  const now=Date.now(), window=atlasWindow(Number(days),now);
-  return json(code ? await municipality(env,user,c,code,window,now) : await overview(env,user,c,window,now),200,headers);
+  const window=linked?{startMs:asOf-Number(days)*86_400_000,endMs:asOf}:atlasWindow(Number(days),now);
+  return json(code ? await municipality(env,user,c,code,window,now,executive) : await overview(env,user,c,window,now,executive),200,headers);
 }

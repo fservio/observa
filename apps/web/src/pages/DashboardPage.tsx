@@ -120,7 +120,7 @@ export function DashboardPage({ tenantId, tenantName, standalone = false, atlasA
         <label><span>Tema</span><select aria-label="Tema" value={filters.category ?? ''} disabled={api.demoMode} onChange={event => changeFilter('category', event.target.value)}><option value="">Todos os temas</option>{[...new Set([...(data.filterOptions?.categories ?? []), ...(filters.category ? [filters.category] : [])])].map(value => <option key={value}>{value}</option>)}</select></label>
         {Object.keys(filters).length > 0 && <button className="text-button" onClick={() => setFilters({})}>Limpar filtros</button>}
       </section>
-      <CommandCenter data={data} demo={api.demoMode} synthetic={synthetic} updating={updating} failed={failed} atlasDays={!standalone && atlasAvailable && [7,30,90].includes(days) ? days : (!standalone && atlasAvailable ? 30 : undefined)} />
+      <CommandCenter data={data} demo={api.demoMode} synthetic={synthetic} updating={updating} failed={failed} atlasEnabled={!standalone && atlasAvailable} />
       <section className="dashboard-grid dashboard-grid-main">
         <article className="panel chart-panel wide-panel">
           <div className="panel-heading"><div><h2>Evolução das menções</h2><p>Capturas por dia em Fortaleza; alto risco inclui P1 e P2.</p></div><div className="chart-legend"><span><i className="legend-aqua" />Menções</span><span><i className="legend-red" />Alta criticidade</span></div></div>

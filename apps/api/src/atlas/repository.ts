@@ -1,3 +1,4 @@
+import type { dashboardFilters } from "../dashboard-filters";
 import type { AuthUser, Env } from "../types";
 import { HttpError } from "../http";
 import { access as memoryAccess, current as memoryCurrent } from "../memory/documents";
@@ -65,23 +66,29 @@ const scopedRows=`WITH w AS (
   SELECT json_extract(value,'$.code') AS code,json_extract(value,'$.since') AS since,? AS until,? AS tenant
   FROM json_each(?)
 )`;
-const joined=(stream:typeof streams[number])=>`FROM w JOIN ${stream.table} r ON r.tenant_id=w.tenant
-  AND r.municipality_code=w.code WHERE ${stream.predicate} AND ${periodFilter("r."+stream.time)}`;
-const countSQL=`${scopedRows}
+type ExecutiveSelection = ReturnType<typeof dashboardFilters>;
+const joined=(stream:typeof streams[number],executive?:ExecutiveSelection)=>{
+  const predicate=stream.key==="signals"&&executive
+    ? "r.status<>'dismissed'"+executive.aliasSql.replaceAll("m.","r.")
+    : stream.predicate;
+  return `FROM w JOIN ${stream.table} r ON r.tenant_id=w.tenant
+    AND r.municipality_code=w.code WHERE ${predicate} AND ${periodFilter("r."+stream.time)}`;
+};
+const countSQL=(executive?:ExecutiveSelection)=>`${scopedRows}
  SELECT code,
    SUM(CASE WHEN kind='signals' THEN total ELSE 0 END) AS signals,
    SUM(CASE WHEN kind='cases' THEN total ELSE 0 END) AS cases,
    SUM(CASE WHEN kind='incidents' THEN total ELSE 0 END) AS incidents
- FROM (${streams.map(stream=>`SELECT w.code,'${stream.key}' AS kind,COUNT(*) AS total ${joined(stream)} GROUP BY w.code`).join(" UNION ALL ")})
+ FROM (${streams.map(stream=>`SELECT w.code,'${stream.key}' AS kind,COUNT(*) AS total ${joined(stream,executive)} GROUP BY w.code`).join(" UNION ALL ")})
  GROUP BY code`;
 
 function effectiveGrants(grants:Grant[],window:Window) {
   return grants.filter(g=>g.historyFrom<window.endMs).map(g=>({code:g.code,since:iso(Math.max(g.historyFrom,window.startMs))}));
 }
-async function snapshots(env:Env,user:AuthUser,grants:Grant[],window:Window,now:number) {
+async function snapshots(env:Env,user:AuthUser,grants:Grant[],window:Window,now:number,executive?:ExecutiveSelection) {
   const choices=effectiveGrants(grants,window);
-  const counts=choices.length ? (await env.DB.prepare(countSQL)
-    .bind(iso(window.endMs),user.tenantId,JSON.stringify(choices)).all<Metrics>()).results : [];
+  const counts=choices.length ? (await env.DB.prepare(countSQL(executive))
+    .bind(iso(window.endMs),user.tenantId,JSON.stringify(choices),...(executive?.values??[])).all<Metrics>()).results : [];
   const countByCode=new Map(counts.map(row=>[row.code,row]));
   const coverage = radarAvailable(env,user) && grants.length
     ? await territorialCoverage(env,user.tenantId,grants.map(g=>({code:g.code,signals:countByCode.get(g.code)?.signals??0})),now) : [];
@@ -114,9 +121,9 @@ function totals(data:ReturnType<typeof aggregateRegion>) {
   const compact = ({evidence:_,...metric}:ReturnType<typeof aggregateRegion>["signals"])=>metric;
   return {territoryId:data.territoryId,signals:compact(data.signals),cases:compact(data.cases),incidents:compact(data.incidents)};
 }
-export async function overview(env:Env,user:AuthUser,c:Catalog,window:Window,now:number) {
+export async function overview(env:Env,user:AuthUser,c:Catalog,window:Window,now:number,executive?:ExecutiveSelection) {
   const grants=await activeGrants(env,user,now);
-  const data=await snapshots(env,user,grants,window,now);
+  const data=await snapshots(env,user,grants,window,now,executive);
   await validateGrants(env,user,grants);
   const byCode=new Map(data.map(row=>[row.code,row]));
   const territoryByCode=new Map(c.municipalities.map(city=>[city.code,city.territoryId]));
@@ -140,15 +147,15 @@ const incidentHistoryStatus = `CASE WHEN r.status IN ('confirmed','in_progress',
     (r.confirmed_by IS NULL OR r.confirmed_at IS NULL OR julianday(r.valid_until) IS NULL OR
       julianday(r.valid_until)<=julianday('now')) THEN 'confirmation_unavailable' ELSE r.status END`;
 
-async function history(env:Env,user:AuthUser,grant:Grant,window:Window) {
+async function history(env:Env,user:AuthUser,grant:Grant,window:Window,executive?:ExecutiveSelection) {
   const choices=effectiveGrants([grant],window);
   if (!choices.length) return null;
   const sql=`${scopedRows}
     SELECT * FROM (
       ${streams.map(stream=>`SELECT '${stream.key}' AS kind, strftime('%Y-%m-%dT%H:%M:%fZ',r.${stream.time}) AS occurredAt,
-      r.id AS id,${stream.key==="incidents"?incidentHistoryStatus:"r.status"} AS status ${joined(stream)}`).join(" UNION ALL ")}
+      r.id AS id,${stream.key==="incidents"?incidentHistoryStatus:"r.status"} AS status ${joined(stream,executive)}`).join(" UNION ALL ")}
     ) ORDER BY occurredAt DESC,kind,id LIMIT 21`;
-  const {results}=await env.DB.prepare(sql).bind(iso(window.endMs),user.tenantId,JSON.stringify(choices))
+  const {results}=await env.DB.prepare(sql).bind(iso(window.endMs),user.tenantId,JSON.stringify(choices),...(executive?.values??[]))
     .all<{kind:string;id:string;occurredAt:string;status:string}>();
   return {items:results.slice(0,20).map(({id:_,...row})=>row),truncated:results.length>20};
 }
@@ -198,15 +205,15 @@ async function documents(env:Env,user:AuthUser,grant:Grant,now:number) {
   return {items:results.slice(0,20).map(({id:_,...item})=>item),truncated:results.length>20};
 }
 
-export async function municipality(env:Env,user:AuthUser,c:Catalog,code:string,window:Window,now:number) {
+export async function municipality(env:Env,user:AuthUser,c:Catalog,code:string,window:Window,now:number,executive?:ExecutiveSelection) {
   const city=c.municipalities.find(item=>item.code===code);
   if (!city) throw new HttpError(404,"Município indisponível no catálogo.");
   const [grant]=await activeGrants(env,user,now,code);
   const blank:Snapshot={tenantId:user.tenantId,code,window,scope,signals:null,cases:null,incidents:null,
     population:population(code,now),coverage:null};
   const [snapshot,events,nexus,sentinel,memory]=grant ? await Promise.all([
-    snapshots(env,user,[grant],window,now).then(rows=>rows[0]),
-    history(env,user,grant,window),territorialRelations(env,user,grant,window),alerts(env,user,grant,window),documents(env,user,grant,now),
+    snapshots(env,user,[grant],window,now,executive).then(rows=>rows[0]),
+    history(env,user,grant,window,executive),territorialRelations(env,user,grant,window),alerts(env,user,grant,window),documents(env,user,grant,now),
   ]) : [null,null,null,null,null];
   if (grant) await validateGrants(env,user,[grant]);
   const result=profile(c,snapshot??blank,user.tenantId,now);

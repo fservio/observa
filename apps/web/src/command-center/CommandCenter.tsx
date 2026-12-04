@@ -6,7 +6,7 @@ import { SentinelSummary } from "../sentinel/SentinelProvider";
 import "./command-center.css";
 
 type Props = {
-  data: DashboardData; demo: boolean; synthetic?: boolean; updating: boolean; failed: boolean; atlasDays?: number;
+  data: DashboardData; demo: boolean; synthetic?: boolean; updating: boolean; failed: boolean; atlasEnabled?: boolean;
 
 };
 const pct = (v: number | null | undefined) => typeof v === "number" && v >= 0 && v <= 100 ? `${number(v,1)}%` : "—";
@@ -18,7 +18,8 @@ function Metric({ label, value, note }: {label:string;value:string;note:string})
 }
 const GeoMap = lazy(() => import("./GeoMap"));
 
-function Geography({ rows, atlasDays }: { rows: MunicipalityPressure[]; atlasDays?:number }) {
+function Geography({ rows, atlasQuery }: { rows: MunicipalityPressure[]; atlasQuery?:string }) {
+  const atlasLink = (code?:string) => "#/atlas?" + atlasQuery + (code?"&code="+code:"");
   const [showMap, setShowMap] = useState(false);
   return <section className="occ-panel occ-geography" aria-labelledby="occ-geography-title">
     <header>
@@ -27,7 +28,7 @@ function Geography({ rows, atlasDays }: { rows: MunicipalityPressure[]; atlasDay
     </header>
     <button type="button" className="occ-button" aria-expanded={showMap} aria-controls="occ-map-region"
       onClick={() => setShowMap(value => !value)}>{showMap ? "Ocultar mapa" : "Abrir mapa do Piauí"}</button>
-    {atlasDays && <a className="occ-button" href={`#/atlas?days=${atlasDays}`}>Explorar no Atlas</a>}
+    {atlasQuery && <a className="occ-button" href={atlasLink()}>Explorar no Atlas</a>}
     <div id="occ-map-region" hidden={!showMap}>
       {showMap && <Suspense fallback={<LoadingState label="Preparando mapa…" />}><GeoMap rows={rows} /></Suspense>}
     </div>
@@ -37,7 +38,7 @@ function Geography({ rows, atlasDays }: { rows: MunicipalityPressure[]; atlasDay
         <tbody>{rows.map((row, index) => {
           const level = municipalityLevel(row);
           return <tr key={row.ibgeCode ?? `${row.label}-${index}`}>
-            <th scope="row">{atlasDays && row.ibgeCode && /^22\d{5}$/u.test(row.ibgeCode) ? <a href={`#/atlas?code=${row.ibgeCode}&days=${atlasDays}`}>{row.label}</a> : row.label}{row.ibgeCode && <small className="occ-score">IBGE {row.ibgeCode}</small>}</th>
+            <th scope="row">{atlasQuery && row.ibgeCode && /^22\d{5}$/u.test(row.ibgeCode) ? <a href={atlasLink(row.ibgeCode)}>{row.label}</a> : row.label}{row.ibgeCode && <small className="occ-score">IBGE {row.ibgeCode}</small>}</th>
             <td><Level level={level} />{level && <small className="occ-score">{number(row.pressureScore)}/100</small>}</td>
             <td>{number(row.mentions)}</td><td>{number(row.complaints)}</td><td>{number(row.highRisk)}</td>
             <td>{(row.activeConnections ?? 0) > 0 ? number(row.complaintsPer10kConnections, 2) : "—"}</td>
@@ -49,7 +50,7 @@ function Geography({ rows, atlasDays }: { rows: MunicipalityPressure[]; atlasDay
   </section>;
 }
 
-export function CommandCenter({ data, demo, synthetic = false, updating, failed, atlasDays }:Props) {
+export function CommandCenter({ data, demo, synthetic = false, updating, failed, atlasEnabled }:Props) {
   const cases=useMemo(()=>rankCases(data.pressureClusters),[data.pressureClusters]);
   const municipalities=useMemo(()=>rankMunicipalities(data.municipalities),[data.municipalities]);
   const insights=useMemo(()=>buildInsights(data),[data]);
@@ -86,6 +87,8 @@ export function CommandCenter({ data, demo, synthetic = false, updating, failed,
         <p className="occ-muted">Ausência de captura não significa ausência de ocorrência. A pressão é um indicador atual que considera todos os canais da localidade, mesmo com filtros no BI.</p>
       </section>
     </div>
-    <Geography rows={municipalities} atlasDays={!demo ? atlasDays : undefined} />
+    <Geography rows={municipalities} atlasQuery={!demo && atlasEnabled
+      ? new URLSearchParams({basis:"executive",days:String(data.periodDays),asOf:data.generatedAt,...data.filters}).toString()
+      : undefined} />
   </section>;
 }

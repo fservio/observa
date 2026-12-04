@@ -123,7 +123,14 @@ export function AtlasPage({semanticAvailable=false}:{semanticAvailable?:boolean}
   const [detail,setDetail]=useState<AtlasDetail>();
   const params=new URLSearchParams(window.location.hash.split("?")[1]);
   const linkedDays=params.get("days")??"";
-  const [days,setDays]=useState(["7","30","90"].includes(linkedDays)?linkedDays:"30");
+  const [linked,setLinked]=useState(params.get("basis")==="executive"&&Boolean(params.get("asOf")));
+  const [days,setDays]=useState((linked?["7","30","90","180","365"]:["7","30","90"]).includes(linkedDays)?linkedDays:"30");
+  const apiQuery=new URLSearchParams({days});
+  if(linked) for(const key of ["basis","asOf","channel","territory","category"]) {
+    const value=params.get(key);
+    if(value) apiQuery.set(key,value);
+  }
+  const selection=apiQuery.toString();
   const [query,setQuery]=useState("");
   const [territory,setTerritory]=useState("");
   const [layer,setLayer]=useState<Layer>("territories");
@@ -137,18 +144,18 @@ export function AtlasPage({semanticAvailable=false}:{semanticAvailable?:boolean}
   useEffect(()=>{
     const controller=new AbortController();
     setError("");setOverview(undefined);
-    request<AtlasOverview>("/api/atlas/overview?days="+days,{signal:controller.signal}).then(setOverview)
+    request<AtlasOverview>("/api/atlas/overview?"+selection,{signal:controller.signal}).then(setOverview)
       .catch((err:Error)=>{if(!controller.signal.aborted)setError(err.message);});
     return ()=>controller.abort();
-  },[days,retry]);
+  },[selection,retry]);
   useEffect(()=>{
     setDetail(undefined);setDetailError("");
     if(!selected) return;
     const controller=new AbortController();
-    request<AtlasDetail>("/api/atlas/municipalities/"+selected+"?days="+days,{signal:controller.signal}).then(setDetail)
+    request<AtlasDetail>("/api/atlas/municipalities/"+selected+"?"+selection,{signal:controller.signal}).then(setDetail)
       .catch((err:Error)=>{if(!controller.signal.aborted)setDetailError(err.message);});
     return ()=>controller.abort();
-  },[selected,days,retry]);
+  },[selected,selection,retry]);
   const term=normalizeSearch(query);
   const visible=useMemo(()=>(overview?.municipalities??[]).filter(city=>
     (!territory||city.territoryId===territory)&&(!term||[city.name,city.code,...(city.aliases??[])].some(value=>normalizeSearch(value).includes(term)))),
@@ -162,9 +169,11 @@ export function AtlasPage({semanticAvailable=false}:{semanticAvailable?:boolean}
         onChange={e=>{setQuery(e.target.value);setPage(0);}}/></label>
       <label><span id="atlas-filter-territory">Território de desenvolvimento</span><select aria-labelledby="atlas-filter-territory" value={territory} onChange={e=>{setTerritory(e.target.value);setPage(0);}}>
         <option value="">Todos os territórios</option>{overview?.territories.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-      <label><span id="atlas-filter-period">Período</span><select aria-labelledby="atlas-filter-period" value={days} onChange={e=>{setDays(e.target.value);setPage(0);}}>
+      <label><span id="atlas-filter-period">Período</span><select aria-labelledby="atlas-filter-period" value={linked?"executive":days} onChange={e=>{setLinked(false);setDays(e.target.value);setPage(0);}}>
+        {linked&&<option value="executive">Visão Executiva · últimos {days} dias</option>}
         <option value="7">7 dias completos</option><option value="30">30 dias completos</option><option value="90">90 dias completos</option></select></label>
     </div>
+    {linked&&<p className="atlas-gap">As manifestações usam o mesmo período e filtros da Visão Executiva. Casos e incidentes são contados por cadastro no período.</p>}
     {error && <div className="panel atlas-section"><p role="alert" className="form-error">{error}</p>
       <button className="secondary-button" onClick={()=>setRetry(retry+1)}>Tentar novamente</button></div>}
     {!overview&&!error&&<LoadingState label="Carregando recorte territorial…" />}

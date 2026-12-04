@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
+import { getDashboardSummary } from "../src/data";
 import { createSession } from "../src/auth";
 import { atlasAvailable } from "../src/atlas/routes";
 import { atlasWindow, catalogFor, editions, municipality, territorialContext } from "../src/atlas/repository";
@@ -176,5 +177,29 @@ it("uses completed Fortaleza dates and requires release approval outside loopbac
     expect(atlasAvailable(env)).toBe(true);
     env.APP_ENV="production";
     expect(atlasAvailable(env)).toBe(false);
+  } finally { sqlite.close(); }
+});
+
+it("keeps the Executive Matrix count when opening an Atlas municipality with today's capture",async()=>{
+  const db=fixture(),{env,sqlite}=db;
+  const cocal="2202703";
+  try {
+    sqlite.prepare("INSERT INTO atlas_service_grants VALUES ('a','user-a',?,?,?,?,?)")
+      .run(cocal,now-10000,now+100000,0,"fixture");
+    sqlite.prepare(`INSERT INTO mentions(id,tenant_id,content,content_hash,channel,captured_at,municipality_code,classification_status,status)
+      VALUES ('cocal-new','a','Relato novo','cocal-web','web',?,?, 'pending','new'),
+             ('cocal-other','a','Outro canal','cocal-rss','rss',?,?, 'completed','new')`)
+      .run(after,cocal,after,cocal);
+    const dashboard=await getDashboardSummary(env,"a","30",{channel:"web"});
+    expect(dashboard.municipalities.find(row=>row.ibgeCode===cocal)).toMatchObject({mentions:1});
+    const token=await createSession(env,"user-a");
+    const route=root+"/municipalities/"+cocal;
+    expect(await json(await call(db,token,route))).toMatchObject({signals:{value:0}});
+    const query=new URLSearchParams({basis:"executive",days:"30",asOf:dashboard.generatedAt,channel:"web"});
+    const detail=await json(await call(db,token,route+"?"+query));
+    expect(detail).toMatchObject({signals:{value:1},cases:{value:0},incidents:{value:0}});
+    expect(detail.events.items.filter((row:{kind:string})=>row.kind==="signals")).toHaveLength(1);
+    expect((await json(await call(db,token,root+"/overview?"+query))).municipalities
+      .find((row:{code:string})=>row.code===cocal)).toMatchObject({signals:{value:1}});
   } finally { sqlite.close(); }
 });

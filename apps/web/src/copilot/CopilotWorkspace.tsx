@@ -21,7 +21,7 @@ type Reference={id:string;version:string;kind:"public_report"|"approved_fact"|"i
   period?:{start:string;endExclusive:string}};
 type Options={revision:string;modes:Mode[];municipalities:{id:string;name:string}[];preview:boolean;hybrid:boolean};
 type Reply={mode:Mode;status:"insufficient";reason:"no_evidence"|"incomplete_scope"}
-  |{mode:Mode;status:"evidence_only";references:Reference[]}
+  |{mode:Mode;status:"evidence_only";reason?:"unverified_analysis";references:Reference[]}
   |{mode:Mode;status:"answered";references:Reference[];result:CoreResult};
 const validId=(x:unknown)=>typeof x==="string"&&/^[A-Za-z0-9_.:-]{1,128}$/u.test(x);
 const string=(x:unknown,max=8000)=>typeof x==="string"&&x.length<=max;
@@ -80,7 +80,7 @@ function Analysis({data}:{data:Exclude<Reply,{status:"insufficient"}>}) {
   const references=new Map(data.references.map(ref=>[ref.id,ref]));
   if(data.status==="evidence_only") return <section className="panel copilot-panel" aria-labelledby="copilot-evidence">
     <h2 id="copilot-evidence">Evidências autorizadas</h2>
-    <p className="copilot-muted">Consulta local. Nenhuma análise foi gerada por modelo.</p>
+    <p className="copilot-muted">{data.reason==="unverified_analysis" ? "O modelo respondeu, mas a análise não passou pela verificação. Confira as evidências disponíveis abaixo." : "Consulta local das evidências autorizadas."}</p>
     <ul className="copilot-references">{data.references.map(ref=><li key={ref.id}>
       <h3>{ref.source}</h3><blockquote>{ref.excerpt}</blockquote>{provenance(ref)}</li>)}</ul>
   </section>;

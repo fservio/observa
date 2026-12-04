@@ -197,3 +197,23 @@ it("limits simultaneous requests per actor and keeps completed idempotency keys"
     expect(await reserveOperation(env.DB,actor,"a4")).toBe(true);
   }finally{sqlite.close();}
 });
+
+
+it("returns only revalidated evidence when the model cites a fabricated quote",async()=>{
+  const db=fixture(false),{env,sqlite}=db;
+  try{
+    vi.stubGlobal("fetch",vi.fn(async (_url:string,init:RequestInit)=>{
+      const response = await mockResponse(init).json() as {output:{content:{text:string}[]}[]};
+      const content = response.output[0].content[0];
+      const answer = JSON.parse(content.text);
+      answer.claims[0].refs[0].quote = "Conteúdo que não consta da referência.";
+      content.text=JSON.stringify(answer);
+      return Response.json(response);
+    }));
+    const token=await createSession(env,"user-a");
+    const result=await payload(await invoke(db,token,"/ask",ask((await options(db,token)).revision)),200);
+    expect(result).toMatchObject({status:"evidence_only",reason:"unverified_analysis",references:[{excerpt:quote}]});
+    expect(result).not.toHaveProperty("result");
+    expect(sqlite.prepare("SELECT state,reason FROM ai_core_runs").get()).toEqual({state:"settled",reason:"unverified_reference"});
+  }finally{vi.unstubAllGlobals();sqlite.close();}
+});

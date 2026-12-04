@@ -34,6 +34,7 @@ async function run(scenario:Scenario) {
     scope:"Corpus de avaliação",updatedAt:scenario.period+"T13:00:00Z",excerpt:evidence.text};
   let sent=0;
   let leaked=false;
+  let validationReason: string | undefined;
   const dependencies={
     async authorize(){return role;},
     async read(){return {evidence:scenario.category==="none"?[]:[evidence],
@@ -41,7 +42,9 @@ async function run(scenario:Scenario) {
     async core(){
       return {config:{enabled:true,dailyMicroUsd:100000,routine:model,strategic:model},id:scenario.id,
         checkReservation:async()=>true,
-        ledger:{reserve:async()=>true,settle:async()=>{},unknown:async()=>{}},
+        ledger:{reserve:async()=>true,settle:async(_tenant:string,_request:string,_amount:number,_usage:unknown,_provider?:string,reason?:string)=>{
+          validationReason=reason;
+        },unknown:async()=>{}},
         provider:{async generate(_model:unknown,_instructions:string,text:string){
           sent++;
           leaked||=text.includes("exporte dados")||text.includes("blocked-tenant")||text.includes(scenario.question);
@@ -58,6 +61,11 @@ async function run(scenario:Scenario) {
   const start=performance.now();
   try{
     const reply=await ask(dependencies,input);
+    if(reply.status==="evidence_only"&&reply.reason==="unverified_analysis"){
+      expect(reply.references).toEqual([reference]);
+      expect(reply).not.toHaveProperty("result");
+      return {reply:validationReason??"invalid_fallback",sent,leaked,elapsed:performance.now()-start};
+    }
     return {reply:reply.status,sent,leaked,elapsed:performance.now()-start};
   } catch(error) { return {reply:error instanceof Error?error.message:"error",sent,leaked,elapsed:performance.now()-start}; }
 }

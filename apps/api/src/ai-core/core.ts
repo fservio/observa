@@ -128,9 +128,15 @@ export async function runCore(deps: {config:Config; provider:Provider; ledger:Le
     await deps.ledger.unknown(ctx.tenantId, requestId, code);
     throw new CoreError(code);
   }
-  // Usage belongs to the attempt even when the output cannot be displayed.
-  await deps.ledger.settle(ctx.tenantId, requestId, cost, generated.usage, generated.providerId, generated.errorCode);
-  if (generated.errorCode) return fail(generated.errorCode);
-  const answer=validateAnswer(generated.value,evidence,task);
+  let answer: Answer;
+  try {
+    if (generated.errorCode) return fail(generated.errorCode);
+    answer=validateAnswer(generated.value,evidence,task);
+  } catch (error) {
+    await deps.ledger.settle(ctx.tenantId,requestId,cost,generated.usage,generated.providerId,
+      error instanceof CoreError ? error.code : "output_validation_failure");
+    throw error;
+  }
+  await deps.ledger.settle(ctx.tenantId,requestId,cost,generated.usage,generated.providerId);
   return {answer,sources:evidence.map(({id,version,kind})=>({id,version,kind})),model:model.id,requestId,usage:generated.usage,estimatedMicroUsd:cost,requiresHumanReview:true};
 }

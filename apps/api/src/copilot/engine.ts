@@ -10,7 +10,7 @@ export type Reference = {id:string;version:string;kind:Evidence["kind"];source:s
 export type ReadResult = {evidence:readonly Evidence[];references:readonly Reference[];complete:boolean};
 export type Reply =
   | {mode:Mode;status:"answered";result:Result;references:readonly Reference[]}
-  | {mode:Mode;status:"evidence_only";references:readonly Reference[]}
+  | {mode:Mode;status:"evidence_only";reason?:"unverified_analysis";references:readonly Reference[]}
   | {mode:Mode;status:"insufficient";reason:"no_evidence"|"incomplete_scope"};
 
 export interface Dependencies {
@@ -97,7 +97,10 @@ export async function ask(deps:Dependencies,input:Input):Promise<Reply> {
     })) throw new CopilotError("evidence_changed",409);
     references=current.references.filter(ref=>sent.some(item=>item.id===ref.id));
   }
-  const result=await runCore({...core,id:()=>core.id,providerQuestion:p.providerQuestion+(deps.editorialFormat? " Formato editorial: "+deps.editorialFormat+". Preserve incertezas. Use apenas afirmações operacionais literalmente sustentadas.":""),
+  const providerQuestion = p.providerQuestion + (deps.editorialFormat
+    ? " Formato editorial: "+deps.editorialFormat+". Preserve incertezas. Use apenas afirmações operacionais literalmente sustentadas."
+    : " Para cada registro observado, copie seu texto integral em claims.text e em refs.quote. Use o mesmo ID e a mesma versão da evidência e uma referência por afirmação. Registre sugestões de análise em nextSteps e informações ausentes em gaps. Deixe draft vazio.");
+  const result=await runCore({...core,id:()=>core.id,providerQuestion,
     retrieval:{async search(ctx,query) {
       if(ctx.tenantId!==scope.ctx.tenantId || ctx.actorId!==scope.ctx.actorId || query!==p.query)
         throw new CopilotError("forbidden",403);
@@ -106,9 +109,15 @@ export async function ask(deps:Dependencies,input:Input):Promise<Reply> {
     beforeGenerate:async sent=>{
       await verify(sent);
       if(!await core.checkReservation()) throw new CopilotError("reservation_changed",409);
-    }},scope.ctx,p.task,p.query,p.strategic);
+    }},scope.ctx,p.task,p.query,p.strategic).catch(error=>{
+    if (!deps.editorialFormat && error instanceof CoreError && [
+      "invalid_answer","invalid_claim","insufficient_evidence","invalid_reference","unverified_reference","unconfirmed_fact",
+    ].includes(error.code)) return null;
+    throw error;
+  });
   await verify(initial.evidence);
-  return {mode:input.mode,status:"answered",result,references};
+  return result ? {mode:input.mode,status:"answered",result,references}
+    : {mode:input.mode,status:"evidence_only",reason:"unverified_analysis",references};
 }
 
 export function publicError(error:unknown) {

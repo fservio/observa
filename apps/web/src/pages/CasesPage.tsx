@@ -8,7 +8,7 @@ const statuses: Record<string, string> = { open: 'Aberto', monitoring: 'Em acomp
 function date(value?: string) { return value ? new Date(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`).toLocaleString('pt-BR') : '—'; }
 
 export function CasesPage({ user, initialCaseId }: { user: User; initialCaseId?: string }) {
-  const canEdit = !api.demoMode && ['platform_admin', 'tenant_admin', 'operator'].includes(user.role);
+  const canEdit = !api.demoMode && !user.executiveDemo && ['platform_admin', 'tenant_admin', 'operator'].includes(user.role);
   const [items, setItems] = useState<OperationalCase[]>([]);
   const [status, setStatus] = useState(''); const [search, setSearch] = useState(''); const [offset, setOffset] = useState(0);
   const [detail, setDetail] = useState<CaseDetail | null>(null);

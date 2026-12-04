@@ -33,6 +33,8 @@ export function pageFromHash(hash: string): PageId {
   return (Object.keys(SLUGS) as PageId[]).find((page) => SLUGS[page] === slug) ?? "dashboard";
 }
 
+export const executiveDemoPages:ReadonlySet<PageId> = new Set(["dashboard","monitoring","cases","incidents","reports"]);
+
 // UI policy only. The API remains responsible for authorization.
 export function canAccessPage(page: PageId, role: User["role"], demoMode = false, nexusAvailable = false, aiCoreAvailable = false, radarAvailable = false, atlasAvailable = false, copilotAvailable = false, editorAvailable = false, voiceAvailable = false, radioAvailable = false, forecastAvailable = false, responseAvailable = false, institutionalAvailable = false): boolean {
   if (page === "institutional") return !demoMode && institutionalAvailable;

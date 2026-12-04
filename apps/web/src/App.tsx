@@ -7,7 +7,7 @@ import { ApplicationShell } from "./shell/ApplicationShell";
 import { api, setSessionContext } from "./api";
 import { LoginPage } from "./pages/LoginPage";
 import type { PageId, User } from "./types";
-import { canAccessPage, pageFromHash, pageHash, resolvePage } from "./navigation";
+import { canAccessPage, executiveDemoPages, pageFromHash, pageHash } from "./navigation";
 
 const RadarPage = lazy(() => import('./pages/RadarPage').then(module => ({ default:module.RadarPage })));
 const InstitutionalWorkspace = lazy(() => import("./institutional/InstitutionalWorkspace").then(module => ({default:module.InstitutionalWorkspace})));
@@ -66,8 +66,14 @@ export function App() {
     return () => window.removeEventListener("hashchange", syncPage);
   }, []);
 
+  function allowed(next: PageId) {
+    if (!user) return false;
+    if (user.executiveDemo) return executiveDemoPages.has(next);
+    return canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable, user.editorAvailable, user.voiceAvailable, user.radioAvailable, user.forecastAvailable, user.responseAvailable, user.institutionalAvailable);
+  }
+
   function navigate(next: PageId) {
-    if (!user || !canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable, user.editorAvailable, user.voiceAvailable, user.radioAvailable, user.forecastAvailable, user.responseAvailable, user.institutionalAvailable)) return;
+    if (!allowed(next)) return;
     setHash(pageHash(next));
     if (window.location.hash !== pageHash(next)) window.location.hash = pageHash(next);
   }
@@ -92,10 +98,10 @@ export function App() {
     return <div className="app-loading"><div className="loading-mark">{branding.symbol}</div><p>Preparando o monitoramento…</p></div>;
   }
   if (!user) return <LoginPage onAuthenticated={updateSession} />;
-  const page = resolvePage(requestedPage, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable, user.editorAvailable, user.voiceAvailable, user.radioAvailable, user.forecastAvailable, user.responseAvailable, user.institutionalAvailable);
+  const page = allowed(requestedPage) ? requestedPage : "dashboard";
 
   const pageContent = {
-    dashboard: <DashboardPage key={user.tenantId + ":" + user.id} tenantId={user.tenantId} tenantName={user.tenantName} atlasAvailable={user.atlasAvailable} forecastAvailable={user.forecastAvailable} />,
+    dashboard: <DashboardPage key={user.tenantId + ":" + user.id} tenantId={user.tenantId} tenantName={user.tenantName} synthetic={user.executiveDemo} atlasAvailable={user.atlasAvailable} forecastAvailable={user.forecastAvailable} />,
     monitoring: <MonitoringPage user={user} />,
     sources: <SourcesPage user={user} />,
     terms: <TermsPage user={user} />,
@@ -124,12 +130,12 @@ export function App() {
   if (window.location.pathname.replace(/\/$/u, '') === '/bi') return (
     <SentinelProvider key={user.tenantId + ":" + user.id} user={user}>
     <div className="bi-standalone">
-      <header className="bi-topbar"><Brand /><div><strong>{user.tenantName}</strong><span>Dashboard executivo</span></div>
+      <header className="bi-topbar"><Brand /><div><strong>{user.tenantName}</strong><span>{user.executiveDemo?"Demonstração · dados sintéticos":"Dashboard executivo"}</span></div>
         <a className="secondary-button" href="/">Abrir monitoramento</a>
-        <SentinelBell />
+        {!user.executiveDemo && <SentinelBell />}
         <button type="button" className="icon-button" onClick={logout} disabled={logoutPending} aria-label={logoutPending ? "Saindo…" : "Sair"}><LogOut aria-hidden="true" /></button>
       </header>
-      <main className="bi-content">{logoutError && <p className="form-error" role="alert">Não foi possível sair. Tente novamente.</p>}<Suspense fallback={<LoadingState label="Carregando BI…" />}><DashboardPage key={user.tenantId + ":" + user.id} tenantId={user.tenantId} tenantName={user.tenantName} standalone /></Suspense></main>
+      <main className="bi-content">{logoutError && <p className="form-error" role="alert">Não foi possível sair. Tente novamente.</p>}<Suspense fallback={<LoadingState label="Carregando BI…" />}><DashboardPage key={user.tenantId + ":" + user.id} tenantId={user.tenantId} tenantName={user.tenantName} synthetic={user.executiveDemo} standalone /></Suspense></main>
     </div>
     </SentinelProvider>
   );
@@ -141,7 +147,7 @@ export function App() {
       user={user}
       page={page}
       demoMode={api.demoMode}
-      canAccess={(next) => canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable, user.editorAvailable, user.voiceAvailable, user.radioAvailable, user.forecastAvailable, user.responseAvailable, user.institutionalAvailable)}
+      canAccess={allowed}
       onNavigate={navigate}
       onLogout={logout}
       logoutPending={logoutPending}

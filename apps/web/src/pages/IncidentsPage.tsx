@@ -10,7 +10,7 @@ function local(value?: string | null) { return value ? new Date(Date.parse(value
 function iso(value: string) { return value ? new Date(`${value}:00-03:00`).toISOString() : null; }
 
 export function IncidentsPage({ user }: { user: User }) {
-  const canEdit = !api.demoMode && ['platform_admin', 'tenant_admin', 'operator'].includes(user.role);
+  const canEdit = !api.demoMode && !user.executiveDemo && ['platform_admin', 'tenant_admin', 'operator'].includes(user.role);
   const [items, setItems] = useState<Incident[]>([]); const [detail, setDetail] = useState<IncidentDetail | null>(null);
   const [cities, setCities] = useState<MunicipalityReference[]>([]);
   const [search, setSearch] = useState(''); const [status, setStatus] = useState(''); const [offset, setOffset] = useState(0);
@@ -30,7 +30,7 @@ export function IncidentsPage({ user }: { user: User }) {
     finally { if (seq === selection.current) setBusy(false); }
   }
   return <div>
-    <section className="page-header compact-header"><div><span className="eyebrow">Informação operacional</span><h1>Incidentes operacionais</h1><p>Obras, interrupções e normalizações, com confirmação rastreável.</p></div><button className="primary-button" disabled={busy} onClick={() => { setDetail(null); setFormKey((v) => v + 1); setNotice(''); }}><Plus />Novo incidente</button></section>
+    <section className="page-header compact-header"><div><span className="eyebrow">Informação operacional</span><h1>Incidentes operacionais</h1><p>Obras, interrupções e normalizações, com confirmação rastreável.</p></div><button className="primary-button" disabled={!canEdit || busy} onClick={() => { setDetail(null); setFormKey((v) => v + 1); setNotice(''); }}><Plus />Novo incidente</button></section>
     {notice && <div className="inline-notice" role="status">{notice}</div>}
     {api.demoMode && <p className="settings-warning">Prévia sem incidentes fictícios. O cadastro e os vínculos exigem o ambiente conectado; os campos abaixo são somente leitura.</p>}
     <div className="workflow-filters"><label>Buscar título ou município<input value={search} onChange={(e) => { setSearch(e.target.value); setOffset(0); }} /></label><label>Situação<select value={status} onChange={(e) => { setStatus(e.target.value); setOffset(0); }}><option value="">Todas</option>{Object.entries(incidentStatuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><button className="secondary-button" disabled={busy} onClick={() => setRevision((v) => v + 1)}><RefreshCw />Atualizar</button></div>

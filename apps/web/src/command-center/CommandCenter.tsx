@@ -6,7 +6,7 @@ import { SentinelSummary } from "../sentinel/SentinelProvider";
 import "./command-center.css";
 
 type Props = {
-  data: DashboardData; demo: boolean; updating: boolean; failed: boolean; atlasDays?: number;
+  data: DashboardData; demo: boolean; synthetic?: boolean; updating: boolean; failed: boolean; atlasDays?: number;
 
 };
 const pct = (v: number | null | undefined) => typeof v === "number" && v >= 0 && v <= 100 ? `${number(v,1)}%` : "—";
@@ -49,7 +49,7 @@ function Geography({ rows, atlasDays }: { rows: MunicipalityPressure[]; atlasDay
   </section>;
 }
 
-export function CommandCenter({ data, demo, updating, failed, atlasDays }:Props) {
+export function CommandCenter({ data, demo, synthetic = false, updating, failed, atlasDays }:Props) {
   const cases=useMemo(()=>rankCases(data.pressureClusters),[data.pressureClusters]);
   const municipalities=useMemo(()=>rankMunicipalities(data.municipalities),[data.municipalities]);
   const insights=useMemo(()=>buildInsights(data),[data]);
@@ -57,10 +57,11 @@ export function CommandCenter({ data, demo, updating, failed, atlasDays }:Props)
   const ratio = sourceRatio(data);
   const generated = timestamp(data.generatedAt);
   const stale = !demo && (failed || (generated !== null && Date.now() - generated > 600_000));
-  const status = demo ? "Demonstração" : stale ? "Leitura desatualizada" : updating ? "Atualizando" : generated === null ? "Data da leitura indisponível" : "Dados reais";
+  const status = demo ? "Demonstração" : stale ? "Leitura desatualizada" : updating ? "Atualizando" : generated === null ? "Data da leitura indisponível" : synthetic ? "Dados sintéticos" : "Dados reais";
   const relevance = data.kpis.mentions > 0 ? data.kpis.relevantMentions * 100 / data.kpis.mentions : null;
   return <section className="occ" aria-label="Centro de comando Observa">
     <header className="occ-hero"><div><h2>Inteligência situacional</h2><p>Prioridades, sinais territoriais e qualidade da informação.</p></div><div className="occ-meta"><strong>{status}</strong><small>{demo ? "Amostra fixa" : `Leitura: ${dateLabel(data.generatedAt)} · Fortaleza`}</small></div></header>
+    {synthetic && <p className="occ-warning" role="status">Demonstração executiva com dados sintéticos. Os filtros consultam a base local da demonstração.</p>}
     {demo && <p className="occ-warning" role="status">Amostra demonstrativa: os números não representam a operação real, e os filtros de período não recalculam a amostra.</p>}
     {stale && <p className="occ-warning">Os números são da última leitura disponível. Consulte a data da leitura antes de usar o painel.</p>}
     <div className="occ-metrics">

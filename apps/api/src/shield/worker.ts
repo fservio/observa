@@ -4,7 +4,7 @@ import {securityRecord, type SecurityEvent} from "./audit";
 type Db = Parameters<typeof d1Counter>[0];
 export interface ShieldEnv {
   DB: Db; WEB_ORIGIN:string; SHIELD_RATE_SECRET?:string;
-  SHIELD_BOOTSTRAP_ENABLED?:string; SHIELD_CLOUDFLARE_INGRESS?:string;
+  SHIELD_BOOTSTRAP_ENABLED?:string; SHIELD_CLOUDFLARE_INGRESS?:string; ENTERPRISE_DEMO?:string;
 }
 export async function shieldFetch<E extends ShieldEnv>(request:Request, env:E,
   route:(request:Request,env:E)=>Promise<Response>,
@@ -12,7 +12,7 @@ export async function shieldFetch<E extends ShieldEnv>(request:Request, env:E,
   const path = apiPath(request);
   if (path !== "/api" && !path.startsWith("/api/")) return route(request,env);
   const config:PerimeterConfig = {webOrigin:env.WEB_ORIGIN,
-    bootstrapEnabled:env.SHIELD_BOOTSTRAP_ENABLED === "true"};
+    bootstrapEnabled:env.SHIELD_BOOTSTRAP_ENABLED === "true" && env.ENTERPRISE_DEMO !== "true"};
   const requestId = crypto.randomUUID();
   let response:Response;
   try {

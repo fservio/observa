@@ -31,7 +31,7 @@ import type { DashboardData, DashboardFilters } from "../types";
 const chartColors = ["#253e92", "#00a9ac", "#6ccdd0", "#7b8ab8"];
 const channelName = (value: string) => ({web:'Portais', instagram:'Instagram', news:'Notícias', facebook:'Facebook', youtube:'YouTube'}[value] ?? value);
 
-export function DashboardPage({ tenantId, tenantName, standalone = false, atlasAvailable = false, forecastAvailable = false }: { tenantId: string; tenantName: string; standalone?: boolean; atlasAvailable?: boolean; forecastAvailable?: boolean }) {
+export function DashboardPage({ tenantId, tenantName, standalone = false, atlasAvailable = false, forecastAvailable = false, synthetic = false }: { tenantId: string; tenantName: string; standalone?: boolean; atlasAvailable?: boolean; forecastAvailable?: boolean; synthetic?: boolean }) {
   const initial = new URLSearchParams(window.location.search);
   const [days, setDays] = useState(() => api.demoMode ? demoDashboard.periodDays : [7,30,90,180,365].includes(Number(initial.get('days'))) ? Number(initial.get('days')) : 30);
   const [filters, setFilters] = useState<DashboardFilters>(() => api.demoMode ? {} : Object.fromEntries(['channel','territory','category'].flatMap(key => initial.get(key) ? [[key,initial.get(key)!]] : [])));
@@ -81,7 +81,9 @@ export function DashboardPage({ tenantId, tenantName, standalone = false, atlasA
     try {
       if (api.demoMode) throw new Error('A exportação de dados reais exige o ambiente conectado.');
       const { downloadReport } = await import('../reports');
-      await downloadReport(dashboardReport(data, tenantName), format);
+      const report=dashboardReport(data, tenantName);
+      if(synthetic) report.notes.unshift("Demonstração executiva com dados sintéticos.");
+      await downloadReport(report, format);
       setNotice('Download iniciado com os dados e filtros deste painel.');
     } catch(error) { setNotice(error instanceof Error ? error.message : 'Falha ao exportar o painel.'); }
     finally { setExporting(false); }
@@ -114,7 +116,7 @@ export function DashboardPage({ tenantId, tenantName, standalone = false, atlasA
         <label><span>Tema</span><select aria-label="Tema" value={filters.category ?? ''} disabled={api.demoMode} onChange={event => changeFilter('category', event.target.value)}><option value="">Todos os temas</option>{[...new Set([...(data.filterOptions?.categories ?? []), ...(filters.category ? [filters.category] : [])])].map(value => <option key={value}>{value}</option>)}</select></label>
         {Object.keys(filters).length > 0 && <button className="text-button" onClick={() => setFilters({})}>Limpar filtros</button>}
       </section>
-      <CommandCenter data={data} demo={api.demoMode} updating={updating} failed={failed} atlasDays={!standalone && atlasAvailable && [7,30,90].includes(days) ? days : (!standalone && atlasAvailable ? 30 : undefined)} />
+      <CommandCenter data={data} demo={api.demoMode} synthetic={synthetic} updating={updating} failed={failed} atlasDays={!standalone && atlasAvailable && [7,30,90].includes(days) ? days : (!standalone && atlasAvailable ? 30 : undefined)} />
       <section className="dashboard-grid dashboard-grid-main">
         <article className="panel chart-panel wide-panel">
           <div className="panel-heading"><div><h2>Evolução das menções</h2><p>Capturas por dia em Fortaleza; alto risco inclui P1 e P2.</p></div><div className="chart-legend"><span><i className="legend-aqua" />Menções</span><span><i className="legend-red" />Alta criticidade</span></div></div>

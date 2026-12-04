@@ -215,6 +215,8 @@ export async function listSources(env: Env, tenantId: string) {
   const result = await env.DB.prepare(
     `SELECT id, type, provider, name, base_url, municipality, territory, scope, priority,
               schedule, status, last_collected_at, last_error, created_at, json_extract(config_json, '$.mode') AS collector_mode,
+              CASE WHEN json_extract(config_json, '$.catalog.origin')='owner-piaui-instagram-csv'
+                THEN json_extract(config_json, '$.catalog.evidence') END AS catalog_evidence,
               ((SELECT COUNT(*) FROM instagram_backlog b WHERE b.tenant_id = sources.tenant_id AND b.source_id = sources.id AND b.state IN ('pending','ready')) + (SELECT COUNT(*) FROM web_backlog b WHERE b.tenant_id = sources.tenant_id AND b.source_id = sources.id AND b.state IN ('pending','ready'))) AS pending_posts,
               ((SELECT COUNT(*) FROM instagram_backlog b WHERE b.tenant_id = sources.tenant_id AND b.source_id = sources.id AND b.state = 'failed') + (SELECT COUNT(*) FROM web_backlog b WHERE b.tenant_id = sources.tenant_id AND b.source_id = sources.id AND b.state = 'failed')) AS failed_posts
      FROM sources WHERE tenant_id = ? AND deleted_at IS NULL ORDER BY priority, name`,

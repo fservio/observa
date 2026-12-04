@@ -183,6 +183,7 @@ export interface Source {
   pending_posts?: number;
   failed_posts?: number;
   collector_mode?: string;
+  catalog_evidence?: string | null;
   id: string;
   type: string;
   provider: "meta" | "scrapfly" | "rss" | "google" | "native" | "openai" | "direct";

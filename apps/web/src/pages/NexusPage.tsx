@@ -106,6 +106,7 @@ export function NexusPage({ user }: { user: User }) {
         {!result.complete && <p className="settings-warning" role="status">
           Amostra incompleta. {result.scanTruncated ? "Há mais capturas que o limite consultado. " : ""}
           {result.sampleTruncated ? "Há mais menções elegíveis que o limite analisado. " : ""}
+          {result.weakPublicationTitles ? `${result.weakPublicationTitles} títulos insuficientes para correlação temática. ` : ""}
           {result.textTruncated ? `${result.textTruncated} textos analisados parcialmente. ` : ""}
           {result.invalidTimeIds.length ? `${result.invalidTimeIds.length} datas rejeitadas na validação. ` : ""}
           {result.omittedEdges ? `${result.omittedEdges} relações além do limite de exibição.` : ""}

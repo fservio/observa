@@ -1,5 +1,5 @@
 import { cosine, type Space } from "./engine";
-import { parseTime,type Signal } from "../nexus/engine";
+import { hasWeakPublicationTitle, parseTime,type Signal } from "../nexus/engine";
 
 export const localSpace:Space={model:"observa-char-trigrams",revision:"1",dimensions:512};
 const normalize=(value:string)=>value.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/gu," ").trim();
@@ -21,7 +21,7 @@ export function nexusSuggestions(tenant:string,signals:readonly Signal[]) {
   const items=signals.flatMap(row=>{
     const time=parseTime(row.publishedAt);
     const normalized=normalize(row.title+" "+row.text);
-    if (!row.municipalityCode || !/^22\d{5}$/u.test(row.municipalityCode) || !row.categoryCode ||
+    if (hasWeakPublicationTitle(row.title, row.url) || !row.municipalityCode || !/^22\d{5}$/u.test(row.municipalityCode) || !row.categoryCode ||
         !Number.isFinite(time) || normalized.length<40) return [];
     const vector=localVector(normalized);
     return vector ? [{row,time,vector,negative:/\b(?:sem|nao|nunca|normalizad[oa])\b/u.test(normalized)}] : [];

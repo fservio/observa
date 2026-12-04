@@ -19,6 +19,7 @@ export interface NexusAnalysis {
   complete: boolean;
   scanTruncated: boolean;
   sampleTruncated: boolean;
+  weakPublicationTitles?: number;
   textTruncated: number;
   invalidTimeIds: string[];
   omittedEdges: number;

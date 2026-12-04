@@ -13,6 +13,27 @@ const countRows = (sqlite: ReturnType<typeof testDatabase>["sqlite"], table: str
   sqlite.prepare("SELECT COUNT(*) AS n FROM " + table).get()?.n;
 
 describe("Nexus staging", () => {
+  it("excludes archive section labels from thematic correlation while preserving canonical duplicates", () => {
+    const base = { tenantId: "a", title: "Angical - PI", text: words, publishedAt: "2026-12-04T12:00:00Z",
+      municipalityCode: "2200608", categoryCode: "water_test", sourceId: "site" };
+    const signals = [
+      { ...base, id: "sport", url: "https://example.test/angical-tera-rodada-dupla-pelo-campeonato-municipal" },
+      { ...base, id: "business", url: "https://example.test/angical-promove-consultoria-gratuita-para-empresarios" },
+      { ...base, id: "duplicate", url: "https://example.test/angical-tera-rodada-dupla-pelo-campeonato-municipal" },
+      { ...base, id: "water01", title: "Moradores relatam abastecimento irregular no centro",
+        url: "https://example.test/moradores-relatam-abastecimento-irregular-no-centro" },
+      { ...base, id: "water02", title: "Moradores relatam abastecimento irregular no centro",
+        url: "https://example.test/abastecimento-irregular-moradores-reclamam-do-fornecimento" },
+    ];
+    const result = correlate("a", signals);
+    expect(result.weakPublicationTitles).toBe(3);
+    expect(result.complete).toBe(false);
+    expect(result.edges.map(edge => [edge.from, edge.to, edge.kind])).toEqual([
+      ["duplicate", "sport", "same_document"],
+      ["water01", "water02", "possible_republication"],
+    ]);
+  });
+
   it("enforces Shield, the session tenant, role and object ownership, and preserves case links", async () => {
     const { env, sqlite } = testDatabase();
     try {

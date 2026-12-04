@@ -56,6 +56,8 @@ export interface User {
   institutionalAvailable?: boolean;
   executiveDemo?: boolean;
   pilotAvailable?: boolean;
+  finopsAvailable?: boolean;
+  customerSuccessAvailable?: boolean;
   id: string;
   tenantId: string;
   tenantName: string;

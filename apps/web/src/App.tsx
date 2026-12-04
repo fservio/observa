@@ -20,6 +20,8 @@ const CopilotWorkspace = lazy(() => import("./copilot/CopilotWorkspace").then(mo
 const AtlasPage = lazy(() => import("./pages/AtlasPage").then(module => ({ default: module.AtlasPage })));
 const AICorePage = lazy(() => import("./pages/AICorePage").then(module => ({ default: module.AICorePage })));
 const NexusPage = lazy(() => import("./pages/NexusPage").then((module) => ({ default: module.NexusPage })));
+const CustomerSuccess = lazy(() => import("./pages/CustomerSuccessPage").then(m => ({default:m.CustomerSuccessPage})));
+const FinOps = lazy(() => import("./pages/FinOpsPage").then(m => ({default:m.FinOpsPage})));
 const PilotCenter = lazy(() => import("./pilot/PilotCenter").then(m => ({default:m.PilotCenter})));
 const ExecutiveJourney = lazy(() => import("./executive-demo/ExecutiveJourney").then(m => ({default:m.ExecutiveJourney})));
 const DashboardPage = lazy(() => import("./pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
@@ -103,9 +105,12 @@ export function App() {
   const page = allowed(requestedPage) ? requestedPage : "dashboard";
 
   const showJourney = user.executiveDemo && new URLSearchParams(hash.split("?")[1]).get("jornada") === "executiva";
-  const showPilot = user.pilotAvailable && new URLSearchParams(hash.split("?")[1]).get("painel") === "piloto";
+  const panel = new URLSearchParams(hash.split("?")[1]).get("painel");
+  const showPilot = user.pilotAvailable && panel === "piloto";
+  const showCustomerSuccess = user.customerSuccessAvailable && panel === "customer-success";
+  const showFinOps = user.finopsAvailable && panel === "finops";
   const pageContent = {
-    dashboard: showPilot ? <PilotCenter key={user.tenantId + ":" + user.id} /> : showJourney ? <ExecutiveJourney key={user.tenantId + ":" + user.id} /> : <DashboardPage key={user.tenantId + ":" + user.id} tenantId={user.tenantId} tenantName={user.tenantName} synthetic={user.executiveDemo} pilotAvailable={user.pilotAvailable} atlasAvailable={user.atlasAvailable} forecastAvailable={user.forecastAvailable} />,
+    dashboard: showCustomerSuccess ? <CustomerSuccess key={user.tenantId + ":" + user.id} /> : showFinOps ? <FinOps key={user.tenantId + ":" + user.id} /> : showPilot ? <PilotCenter key={user.tenantId + ":" + user.id} /> : showJourney ? <ExecutiveJourney key={user.tenantId + ":" + user.id} /> : <DashboardPage key={user.tenantId + ":" + user.id} tenantId={user.tenantId} tenantName={user.tenantName} synthetic={user.executiveDemo} pilotAvailable={user.pilotAvailable} finopsAvailable={user.finopsAvailable} customerSuccessAvailable={user.customerSuccessAvailable} atlasAvailable={user.atlasAvailable} forecastAvailable={user.forecastAvailable} />,
     monitoring: <MonitoringPage user={user} />,
     sources: <SourcesPage user={user} />,
     terms: <TermsPage user={user} />,

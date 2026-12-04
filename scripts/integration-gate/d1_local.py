@@ -49,6 +49,7 @@ def inspect(path, count, with_fixture=False):
         assert ("response_events" in names) == (count >= 27)
         assert ("institutional_records" in names) == (count >= 28)
         assert ("pilot_plans" in names) == (count >= 29)
+        assert ("finops_obligations" in names) == (count >= 30)
         if with_fixture:
             assert conn.execute("SELECT content FROM mentions WHERE id = 'qa-retained'").fetchone() == ("Registro sintético preservado",)
             assert conn.execute("SELECT role FROM users WHERE id = 'qa-user'").fetchone() == ("tenant_admin",)

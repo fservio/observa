@@ -53,6 +53,16 @@ it("releases internal operations in production and keeps egress, object permissi
     expect((await request("/api/radar/queries",cookie,"POST",{municipalityCode:"2211001",topics:["supply"],execute:true})).status).toBe(503);
     expect(memoryEgress(env)).toBe(false);
     expect(radarExecutionAllowed(env)).toBe(false);
+    expect((await request("/api/finops/overview",tech)).status).toBe(404);
+    expect(await (await request("/api/finops/overview")).json()).toMatchObject({
+      services:[],admission:"reconciliation_required",externalProcessingConnected:false,
+    });
+    expect((await request("/api/customer-success/overview",tech)).status).toBe(404);
+    expect(await (await request("/api/customer-success/overview")).json()).toMatchObject({
+      metrics:{sources:1,collectionRuns:0},collectionEnabled:false,
+    });
+    for (const path of ["/api/ai/draft","/api/ai/classify","/api/settings/openai/test"])
+      expect((await request(path,cookie,"POST",{})).status).toBe(503);
     expect(provider).not.toHaveBeenCalled();
     env.ATLAS_PREVIEW_ENABLED="true";
     expect((await request(catalog)).status).toBe(404);
@@ -60,4 +70,26 @@ it("releases internal operations in production and keeps egress, object permissi
     env.PRODUCTION_INTERNAL_ENABLED="false";
     expect((await request(catalog)).status).toBe(404);
   }finally{vi.unstubAllGlobals();sqlite.close();}
+});
+
+it("rejects unpaid admissions without reconciliation and preserves the shared cap across tenants",()=>{
+  const {sqlite}=testDatabase(),now=Date.now();
+  try{
+    const add=sqlite.prepare("INSERT INTO finops_obligations VALUES(?,?,?,?,'reserved','price revision',?)");
+    expect(()=>add.run("one","a","openai",1000,now)).toThrow("finops_budget_unavailable");
+    sqlite.prepare("INSERT INTO finops_program VALUES('observa',?,?,230000,4900000,'reconciliation','approval')").run(now-500,now+60000);
+    sqlite.prepare("INSERT INTO finops_allocations VALUES('a',15000,?,'approval'),('b',95000,?,'approval')").run(now+60000,now+60000);
+    add.run("one","a","openai",12000,now);
+    expect(()=>add.run("two","b","queues",9000,now)).toThrow("finops_budget_unavailable");
+    expect(()=>add.run("three","a","other",4000,now)).toThrow("finops_budget_unavailable");
+    expect(()=>add.run("four","b","other",90000,now)).toThrow("finops_budget_unavailable");
+    add.run("five","b","transcription",8000,now);
+    expect(()=>add.run("five","b","transcription",8000,now)).toThrow("finops_duplicate");
+    sqlite.exec("UPDATE finops_obligations SET state='uncertain',evidence='provider_timeout' WHERE id='one'");
+    expect(()=>add.run("six","b","storage",100,now)).toThrow("finops_budget_unavailable");
+    sqlite.exec("UPDATE finops_obligations SET state='realized',cents=13000,evidence='invoice' WHERE id='one'");
+    expect(sqlite.prepare("SELECT * FROM finops_exposure").get()).toMatchObject({total_cents:21000,infrastructure_cents:21000});
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM finops_events").get()).toMatchObject({count:4});
+    expect(()=>sqlite.exec("DELETE FROM finops_obligations")).toThrow("finops_immutable");
+  }finally{sqlite.close();}
 });

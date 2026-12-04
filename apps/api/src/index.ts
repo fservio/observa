@@ -1,3 +1,5 @@
+import {customerSuccessAvailable,customerSuccessRoute} from "./customer-success";
+import {finopsAvailable,finopsRoute,requireLegacyEgressAdmission} from "./finops/route";
 import { pilotPreview,pilotRoute,restrictPilotPreview } from "./pilot/route";
 import { executiveDemoEvidence, restrictExecutiveDemo } from "./executive-demo";
 import { available as institutionalAvailable } from "./institutional/repository";
@@ -403,6 +405,7 @@ async function saveSourceCredentials(
 
 async function runClassification(request: Request, env: Env, user: AuthUser): Promise<Response> {
   requireRole(user, CONTENT_ROLES);
+  requireLegacyEgressAdmission(env);
   const body = await readJson<{ content?: string; mentionId?: string }>(request);
   if (body.mentionId) {
     const result = await classifyStoredMention(env, user.tenantId, body.mentionId, user.id);
@@ -468,6 +471,7 @@ async function runClassification(request: Request, env: Env, user: AuthUser): Pr
 
 async function runDraft(request: Request, env: Env, user: AuthUser): Promise<Response> {
   requireRole(user, CONTENT_ROLES);
+  requireLegacyEgressAdmission(env);
   const body = await readJson<{
     mentionId?: string;
     mention?: string;
@@ -566,6 +570,10 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (atlas) return atlas;
   const semantic = await semanticRoute(request,env,user,path);
   if (semantic) return semantic;
+  const customerSuccess=await customerSuccessRoute(request,env,user,path);
+  if(customerSuccess)return customerSuccess;
+  const finops=await finopsRoute(request,env,user,path);
+  if(finops)return finops;
   const pilotPanel=await pilotRoute(request,env,user,path);
   if(pilotPanel) return pilotPanel;
   const institution=await institutionalRoute(request,env,user,path);
@@ -682,6 +690,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       return json(result, 200, corsHeaders(request, env));
     }
     if (request.method === "POST" && path === "/api/settings/openai/test") {
+      requireLegacyEgressAdmission(env);
       const result = await testOpenAI(await resolveAIEnv(env, user.tenantId));
       await audit(env, user, user.tenantId, "ai.connection_tested", "tenant", user.tenantId, { model: result.model });
       return json(result, 200, corsHeaders(request, env));
@@ -697,7 +706,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
   if (request.method === "GET" && path === "/api/auth/me") {
     if(executiveDemo) return json({user:{...user,canApprove:false,executiveDemo:true}},200,corsHeaders(request,env));
-    return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user), aiCoreAvailable: pilotAvailable(env, user), radarAvailable:radarAvailable(env,user), memoryAvailable:memoryAvailable(env), atlasAvailable:atlasAvailable(env), semanticAvailable:semanticAvailable(env), copilotAvailable:copilotFlags(env).available, editorAvailable:editorAvailable(env),voiceAvailable:voiceAvailable(env),radioAvailable:radioAvailable(env)&&ADMIN_ROLES.includes(user.role),forecastAvailable:forecastAvailable(env),responseAvailable:responseAvailable(env),institutionalAvailable:institutionalAvailable(env),pilotAvailable:pilotPreview(env) } }, 200, corsHeaders(request, env));
+    return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user), aiCoreAvailable: pilotAvailable(env, user), radarAvailable:radarAvailable(env,user), memoryAvailable:memoryAvailable(env), atlasAvailable:atlasAvailable(env), semanticAvailable:semanticAvailable(env), copilotAvailable:copilotFlags(env).available, editorAvailable:editorAvailable(env),voiceAvailable:voiceAvailable(env),radioAvailable:radioAvailable(env)&&ADMIN_ROLES.includes(user.role),forecastAvailable:forecastAvailable(env),responseAvailable:responseAvailable(env),institutionalAvailable:institutionalAvailable(env),pilotAvailable:pilotPreview(env),finopsAvailable:finopsAvailable(env,user),customerSuccessAvailable:customerSuccessAvailable(env,user) } }, 200, corsHeaders(request, env));
   }
   if (request.method === "GET" && path === "/api/reports") {
     const report=await generateReport(env,user.tenantId,url.searchParams.get("days"),url.searchParams.get("kind"));

@@ -195,11 +195,19 @@ export async function listMentions(env: Env, tenantId: string, limitValue: strin
             m.category_code, m.municipality_code, m.municipality_key, m.classification_kind,
             m.classification_status, m.classification_policy_version,
             m.classification_evidence_json, m.risk_flags_json, m.classification_error,
+            CASE WHEN m.classification_status<>'completed' AND recovery.state='review' THEN recovery.outcome END AS classification_review_reason,
+            CASE WHEN m.classification_status<>'completed' AND recovery.state='review' AND recovery.outcome='human_review_required'
+              THEN (SELECT json_extract(a.output_json,'$.category') FROM ai_runs a
+                WHERE a.tenant_id=m.tenant_id AND a.input_reference=m.id AND a.status='completed'
+                  AND a.task=CASE recovery.source_mode WHEN 'radar' THEN 'classify_radar' ELSE 'classify_historical' END
+                ORDER BY a.created_at DESC,a.rowid DESC LIMIT 1) END AS classification_suggested_category,
             s.name AS source_name, c.id AS case_id, c.pressure_level, c.pressure_score,
             c.mention_count AS case_mention_count, c.unique_author_count, c.source_count,
             c.velocity_6h, c.baseline_ratio
      FROM mentions m
      LEFT JOIN sources s ON s.id = m.source_id AND s.tenant_id = m.tenant_id
+     LEFT JOIN historical_recovery_items recovery ON recovery.tenant_id=m.tenant_id
+       AND recovery.mention_id=m.id AND recovery.content_hash=m.content_hash
      LEFT JOIN cases c ON c.tenant_id = m.tenant_id AND c.id = (
        SELECT cm.case_id FROM case_mentions cm JOIN cases own ON own.id = cm.case_id AND own.tenant_id = m.tenant_id
        WHERE cm.mention_id = m.id ORDER BY cm.created_at DESC, cm.case_id LIMIT 1

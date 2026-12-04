@@ -239,18 +239,27 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
       typeof quote==="string" && quote.trim().length>=12 && quote.length<=260 && text.includes(normalizeComparable(quote))):[];
     const classified=applyClassificationPolicy({...reply.data,evidence:quotes},zeroPressure);
     const review=classified.requiresHumanReview || (classified.relevant && !quotes.length);
-    const headline = " " + normalizeComparable(row.title ?? "").replace(/[^a-z0-9 ]/gu," ") + " ";
-    const claimedCity = normalizeComparable(classified.municipality ?? "");
-    const city = classified.relevant && claimedCity && !row.municipality
-      ? municipalities.find(candidate => normalizeComparable(candidate.name) === claimedCity
-          && headline.includes(" " + claimedCity + " "))
+    const geographicWords = (value: string) => normalizeComparable(value).replace(/[^a-z0-9]+/gu, " ").trim();
+    const headline = geographicWords(row.title ?? "");
+    const claimedCity = geographicWords(classified.municipality ?? "");
+    const location = " " + claimedCity + " ";
+    const conflictingState = /^(?:do |de |da )?(?:ma|ce|pe|ba|to|maranhao|ceara|pernambuco|bahia|tocantins)(?: |$)/u;
+    const corroborated = claimedCity && (" " + headline + " ").split(location).slice(1).some(tail => !conflictingState.test(tail));
+    const city = classified.relevant && corroborated && !row.municipality
+      ? municipalities.find(candidate => geographicWords(candidate.name) === claimedCity)
       : undefined;
+    const previousStatus = row.source_mode === "radar" ? "pending" : "failed";
     disposition=review?"review":"completed";
     outcome=review?"human_review_required":"classified";
     writes.push(env.DB.prepare(`INSERT INTO ai_runs(id,tenant_id,task,model,prompt_version,input_reference,output_json,status,input_tokens,output_tokens,latency_ms)
       VALUES(?,?,?,?,?,?,?, 'completed',?,?,?)`).bind(crypto.randomUUID(),tenant,
       row.source_mode==="radar"?"classify_radar":"classify_historical",model.id,
       CLASSIFICATION_POLICY_VERSION,mention,JSON.stringify(classified),input,output,Date.now()-started));
+    if (review && city) writes.push(env.DB.prepare(`UPDATE mentions SET municipality=?,municipality_code=?,municipality_key=?
+      WHERE tenant_id=? AND id=? AND content_hash=? AND classification_status=?
+        AND municipality IS NULL AND municipality_code IS NULL AND human_reviewed_at IS NULL
+        AND human_reviewed_by IS NULL AND status<>'dismissed'`)
+      .bind(city.name,city.ibgeCode,municipalityKey(city),tenant,mention,row.content_hash,previousStatus));
     if (!review) writes.push(env.DB.prepare(`UPDATE mentions SET classification_status='completed',
       category=?,category_code=?,
       municipality=CASE WHEN municipality IS NULL AND municipality_code IS NULL THEN ? ELSE municipality END,
@@ -263,7 +272,7 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
       .bind(classified.category,classified.categoryCode,city?.name??null,city?.ibgeCode??null,
         city?municipalityKey(city):null,classified.kind,JSON.stringify(quotes),JSON.stringify(classified.riskFlags),
         CLASSIFICATION_POLICY_VERSION,classified.sentiment,classified.relevant?classified.confidence:0,classified.severity,
-        classified.confidence,Number(classified.relevant),tenant,mention,row.content_hash,row.source_mode==="radar"?"pending":"failed"));
+        classified.confidence,Number(classified.relevant),tenant,mention,row.content_hash,previousStatus));
   } catch (error) {
     const failure=typeOfFailure(error);
     outcome=failure.outcome; providerStatus=failure.status??providerStatus; retry=failure.retry; providerDelay=failure.delay??0;

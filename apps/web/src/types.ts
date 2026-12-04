@@ -155,6 +155,8 @@ export interface Mention {
   classification_evidence_json?: string;
   risk_flags_json?: string;
   classification_error?: string;
+  classification_review_reason?: string | null;
+  classification_suggested_category?: string | null;
   case_id?: string;
   pressure_level?: PressureLevel;
   pressure_score?: number;

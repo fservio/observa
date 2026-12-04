@@ -1,6 +1,7 @@
 import {expect,it,vi} from "vitest";
 import {saveAISettings} from "../src/ai-settings";
 import {enqueueHistoricalRecovery,processHistoricalRecovery,recoveryOverview} from "../src/historical-recovery";
+import {listMentions} from "../src/data";
 import {listJobs} from "../src/jobs";
 import {OpenAIHttpError} from "../src/openai";
 import type {HistoricalRecoveryMessage} from "../src/types";
@@ -143,6 +144,40 @@ it("removes irrelevant news from the active monitoring view while preserving the
     await processHistoricalRecovery(env,sent[0]);
     expect(sqlite.prepare("SELECT status,classification_status FROM mentions WHERE id='unrelated'").get())
       .toEqual({status:"dismissed",classification_status:"completed"});
+  } finally {
+    vi.unstubAllGlobals();
+    sqlite.close();
+  }
+});
+
+it("exposes a verified Piauí city and an AI category suggestion during human review", async () => {
+  const {env, sqlite, sent, add} = await fixture();
+  try {
+    Object.assign(env, {RADAR_LIVE_RSS_ENABLED:"true",RADAR_ENABLED:"true",RADAR_RELEASE_APPROVED:"true",RADAR_EGRESS:{}});
+    sqlite.exec(`INSERT INTO radar_source_policy(tenant_id,source_id,municipality_code,approved_host,approval_reference,base_minutes,estimated_micros,enabled)
+      VALUES ('a','site','2200509','example.test','test',60,0,1)`);
+    add("amarante-pi", 1);
+    add("amarante-ma", 2, "https://example.test/amarante-ma");
+    const reviewEvidence = "Equipes recolheram amostras para avaliar possiveis riscos a saude.";
+    const setArticle = sqlite.prepare("UPDATE mentions SET title=?,content=?,classification_status='pending' WHERE id=?");
+    setArticle.run("Equipes coletam amostras em Amarante para avaliar falta de água", reviewEvidence.repeat(5), "amarante-pi");
+    setArticle.run("Equipes avaliam falta de água em Amarante do Maranhão", reviewEvidence.repeat(5), "amarante-ma");
+    sqlite.exec("UPDATE historical_recovery_items SET source_mode='radar' WHERE mention_id IN ('amarante-pi','amarante-ma')");
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({output:[{content:[{type:"output_text",text:JSON.stringify({
+      relevant:true,kind:"news",category:"Qualidade da água",severity:"P1",confidence:.9,municipality:"Amarante",territory:null,
+      sentiment:"neutral",summary:"Coleta de amostras para analise",evidence:[reviewEvidence],
+      riskFlags:["public_health"],requiresHumanReview:true,
+    })}]}],usage:{input_tokens:300,output_tokens:120}})));
+    expect(await enqueueHistoricalRecovery(env)).toEqual({sent:2});
+    for (const job of sent) await processHistoricalRecovery(env, job);
+    const mentions = await listMentions(env, "a", "20");
+    expect(mentions).toEqual(expect.arrayContaining([
+      expect.objectContaining({id:"amarante-pi",municipality:"Amarante",municipality_code:"2200509",
+        category:null,severity:null,classification_status:"pending",classification_review_reason:"human_review_required",
+        classification_suggested_category:"Qualidade da água"}),
+      expect.objectContaining({id:"amarante-ma",municipality:null,municipality_code:null,classification_review_reason:"human_review_required"}),
+    ]));
+    expect(await listMentions(env, "b", "20")).toEqual([]);
   } finally {
     vi.unstubAllGlobals();
     sqlite.close();

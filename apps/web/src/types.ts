@@ -1,4 +1,4 @@
-export type PageId = "response" | "forecast" | "radio" | "voice" | "editor" | "copilot" | "atlas" | "radar" | "aiCore" | "nexus" | "dashboard" | "monitoring" | "sources" | "terms" | "knowledge" | "reports" | "settings" | "cases" | "operations" | "incidents";
+export type PageId = "institutional" | "response" | "forecast" | "radio" | "voice" | "editor" | "copilot" | "atlas" | "radar" | "aiCore" | "nexus" | "dashboard" | "monitoring" | "sources" | "terms" | "knowledge" | "reports" | "settings" | "cases" | "operations" | "incidents";
 export interface Incident {
   id: string; version: number; title: string; incident_type: string; municipality: string; municipality_code: string;
   affected_areas_json: string; public_message: string; status: string; started_at: string;
@@ -53,6 +53,7 @@ export interface User {
   radioAvailable?: boolean;
   forecastAvailable?: boolean;
   responseAvailable?: boolean;
+  institutionalAvailable?: boolean;
   id: string;
   tenantId: string;
   tenantName: string;

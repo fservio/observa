@@ -1,0 +1,57 @@
+[
+  {
+    "width": 320,
+    "keyboardNavigation": true,
+    "versionHistory": true,
+    "meeting": true,
+    "commitment": true,
+    "sources": true,
+    "pageOverflow": false,
+    "zoom200": false,
+    "copilotBriefing": false
+  },
+  {
+    "width": 390,
+    "keyboardNavigation": true,
+    "versionHistory": true,
+    "meeting": true,
+    "commitment": true,
+    "sources": true,
+    "pageOverflow": false,
+    "zoom200": false,
+    "copilotBriefing": false
+  },
+  {
+    "width": 768,
+    "keyboardNavigation": true,
+    "versionHistory": true,
+    "meeting": true,
+    "commitment": true,
+    "sources": true,
+    "pageOverflow": false,
+    "zoom200": false,
+    "copilotBriefing": false
+  },
+  {
+    "width": 1024,
+    "keyboardNavigation": true,
+    "versionHistory": true,
+    "meeting": true,
+    "commitment": true,
+    "sources": true,
+    "pageOverflow": false,
+    "zoom200": false,
+    "copilotBriefing": false
+  },
+  {
+    "width": 1440,
+    "keyboardNavigation": true,
+    "versionHistory": true,
+    "meeting": true,
+    "commitment": true,
+    "sources": true,
+    "pageOverflow": false,
+    "zoom200": true,
+    "copilotBriefing": true
+  }
+]

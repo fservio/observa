@@ -1,0 +1,12 @@
+{
+  "integrity": "ok",
+  "foreignKeyViolations": 0,
+  "directoryRevisions": 4,
+  "commitmentEvents": 3,
+  "auditEvents": 7,
+  "currentCommitmentRevision": 3,
+  "synthetic": true,
+  "sizeBytes": 1163264,
+  "snapshotSha256": "891f3ff2f2f9a97b0f3d647b76719e0795bdcf47804f7f9b36f56c1e709adb11",
+  "backupAndReadMs": 125.09
+}

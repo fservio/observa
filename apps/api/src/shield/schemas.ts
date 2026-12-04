@@ -34,6 +34,7 @@ const incident = {
 };
 const editorRef:Check = v => record(v) && Object.keys(v).length===3 && id(v.id) && id(v.version) && text(1200)(v.quote);
 const schemas: Schema[] = [
+  ["POST", /^\/api\/institutional\/22\d{5}\/(records|commitments)\/[^/]+$/, {expected:integer,nonce:text(36),command:config}],
   ["POST", /^\/api\/response\/rooms\/[^/]+\/command$/, {expectedSeq:integer,nonce:text(36),command:config}],
   ["POST", /^\/api\/radio\/workers$/, {id,hash:text(64),expires:text(64)}],
   ["POST", /^\/api\/radio\/directory$/, {sourceId:id,workerId:id,stream:text(2048),format:text(3),authorizationId:id,

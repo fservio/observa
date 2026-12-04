@@ -100,7 +100,7 @@ function Analysis({data}:{data:Exclude<Reply,{status:"insufficient"}>}) {
   </section>;
 }
 
-export function CopilotWorkspace() {
+export function CopilotWorkspace({institutionalAvailable=false}:{institutionalAvailable?:boolean}={}) {
   const [options,setOptions]=useState<Options>();
   const [error,setError]=useState("");
   const refresh=useRef<AbortController|null>(null);
@@ -124,6 +124,7 @@ export function CopilotWorkspace() {
   },[]);
   return <div className="obs-copilot">
     <PageHeader eyebrow="Inteligência" title="Copilot" description="Consulte evidências autorizadas por especialização e município." />
+    {institutionalAvailable&&<p><a href="#/institutional?briefing">Abrir briefing institucional com referências autorizadas</a></p>}
     {error&&<p role="alert" className="form-error">{error}</p>}
     {!options&&!error&&<LoadingState label="Verificando permissões do Copilot…" />}
     {options&&!options.modes.length&&<EmptyState title="Análise indisponível" description="Nenhuma especialização está disponível para a sessão atual." />}

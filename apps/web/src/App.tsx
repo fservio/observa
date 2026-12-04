@@ -10,6 +10,7 @@ import type { PageId, User } from "./types";
 import { canAccessPage, pageFromHash, pageHash, resolvePage } from "./navigation";
 
 const RadarPage = lazy(() => import('./pages/RadarPage').then(module => ({ default:module.RadarPage })));
+const InstitutionalWorkspace = lazy(() => import("./institutional/InstitutionalWorkspace").then(module => ({default:module.InstitutionalWorkspace})));
 const ResponseWorkspace = lazy(() => import("./response/ResponseWorkspace").then(module => ({default:module.ResponseWorkspace})));
 const ForecastWorkspace = lazy(() => import("./forecast/ForecastWorkspace").then(module => ({default:module.ForecastWorkspace})));
 const RadioCenter = lazy(() => import("./radio/RadioCenter").then(module => ({default:module.RadioCenter})));
@@ -66,7 +67,7 @@ export function App() {
   }, []);
 
   function navigate(next: PageId) {
-    if (!user || !canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable, user.editorAvailable, user.voiceAvailable, user.radioAvailable, user.forecastAvailable, user.responseAvailable)) return;
+    if (!user || !canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable, user.editorAvailable, user.voiceAvailable, user.radioAvailable, user.forecastAvailable, user.responseAvailable, user.institutionalAvailable)) return;
     setHash(pageHash(next));
     if (window.location.hash !== pageHash(next)) window.location.hash = pageHash(next);
   }
@@ -91,7 +92,7 @@ export function App() {
     return <div className="app-loading"><div className="loading-mark">{branding.symbol}</div><p>Preparando o monitoramento…</p></div>;
   }
   if (!user) return <LoginPage onAuthenticated={updateSession} />;
-  const page = resolvePage(requestedPage, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable, user.editorAvailable, user.voiceAvailable, user.radioAvailable, user.forecastAvailable, user.responseAvailable);
+  const page = resolvePage(requestedPage, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable, user.editorAvailable, user.voiceAvailable, user.radioAvailable, user.forecastAvailable, user.responseAvailable, user.institutionalAvailable);
 
   const pageContent = {
     dashboard: <DashboardPage key={user.tenantId + ":" + user.id} tenantId={user.tenantId} tenantName={user.tenantName} atlasAvailable={user.atlasAvailable} forecastAvailable={user.forecastAvailable} />,
@@ -102,13 +103,14 @@ export function App() {
     reports: <ReportsPage />,
     settings: <SettingsPage user={user} />,
     cases: <CasesPage key={hash} user={user} initialCaseId={new URLSearchParams(hash.split("?")[1]).get("case") ?? undefined} />,
+    institutional: <InstitutionalWorkspace key={user.tenantId+":"+user.id} userId={user.id} />,
     response: <ResponseWorkspace key={user.tenantId+":"+user.id} userId={user.id} />,
     forecast: <ForecastWorkspace key={user.tenantId + ":" + user.id} />,
     radio: <RadioCenter key={user.tenantId + ":" + user.id} />,
     voice: <VoiceCenter key={user.tenantId + ":" + user.id} />,
     editor: <EditorWorkspace key={user.tenantId + ":" + user.id} userId={user.id} />,
     copilot: <div key={user.tenantId + ":" + user.id}>
-      <CopilotWorkspace />
+      <CopilotWorkspace institutionalAvailable={user.institutionalAvailable} />
       {user.forecastAvailable&&<ForecastWorkspace compact />}
     </div>,
     atlas: <AtlasPage key={user.tenantId + ":" + user.id + hash} semanticAvailable={user.semanticAvailable} />,
@@ -139,7 +141,7 @@ export function App() {
       user={user}
       page={page}
       demoMode={api.demoMode}
-      canAccess={(next) => canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable, user.editorAvailable, user.voiceAvailable, user.radioAvailable, user.forecastAvailable, user.responseAvailable)}
+      canAccess={(next) => canAccessPage(next, user.role, api.demoMode, user.nexusAvailable, user.aiCoreAvailable, user.radarAvailable, user.atlasAvailable, user.copilotAvailable, user.editorAvailable, user.voiceAvailable, user.radioAvailable, user.forecastAvailable, user.responseAvailable, user.institutionalAvailable)}
       onNavigate={navigate}
       onLogout={logout}
       logoutPending={logoutPending}

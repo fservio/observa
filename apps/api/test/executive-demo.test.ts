@@ -45,3 +45,26 @@ it("keeps the executive demo read-only, scoped to the tenant and disconnected fr
     expect(ack).not.toHaveBeenCalled();
   }finally{sqlite.close();}
 });
+
+it("serves only the marked journey evidence in the authenticated demo tenant",async()=>{
+  const {env,sqlite}=testDatabase();
+  Object.assign(env,{APP_ENV:"staging",WEB_ORIGIN:origin,ENTERPRISE_DEMO:"true"});
+  try{
+    sqlite.exec("INSERT INTO users(id,tenant_id,name,email,password_hash,role) VALUES ('other','b','Outro','other@example.invalid','dummy','platform_admin');"
+      +"INSERT INTO sources(id,tenant_id,type,name) VALUES ('a-src','a','rss','Fonte A'),('b-src','b','rss','Fonte B');"
+      +"INSERT INTO mentions(id,tenant_id,source_id,title,content,content_hash,channel) VALUES"
+      +"('obs022-e01','a','a-src','Relato A','Conteúdo A','hash-a','rss'),"
+      +"('obs022-e02','a','b-src','Referência mal vinculada','Conteúdo segregado','hash-b','rss'),"
+      +"('other','b','b-src','Relato B','Conteúdo B','hash-c','rss');");
+    const get=async(user:string)=>app.fetch(new Request(origin+"/api/executive-demo/evidence",{
+      headers:{Cookie:"observa_session="+await createSession(env,user)},
+    }),env);
+    const res=await get("user-a");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toEqual({evidence:[{id:"obs022-e01",title:"Relato A",content:"Conteúdo A",source:"Fonte A"}]});
+    expect(await (await get("other")).json()).toEqual({evidence:[]});
+    env.ENTERPRISE_DEMO="false";
+    expect((await get("user-a")).status).toBe(404);
+  }finally{sqlite.close();}
+});

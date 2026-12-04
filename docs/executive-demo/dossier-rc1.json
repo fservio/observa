@@ -1,0 +1,251 @@
+{
+  "commit": "d9e7a1b28183123c78a683bd232ded9cc34f2221",
+  "profile": "RC1",
+  "manifest_sha256": "e7af9c9c25b8d203aea42adecb4f7e41282aff6fa4530220cd052bed8c1ba0d0",
+  "open_p0": null,
+  "open_p1": null,
+  "scope": {
+    "001": "IN_SCOPE",
+    "002": "IN_SCOPE",
+    "003": "IN_SCOPE",
+    "004": "IN_SCOPE",
+    "005": "DISABLED",
+    "006": "IN_SCOPE",
+    "007": "DISABLED",
+    "008": "DISABLED",
+    "009": "AUDIT_ONLY",
+    "010": "DISABLED",
+    "011": "DISABLED",
+    "012": "DISABLED",
+    "013": "DISABLED",
+    "014": "DISABLED",
+    "015": "DISABLED",
+    "016": "DISABLED",
+    "016B": "DISABLED",
+    "017": "DISABLED",
+    "018": "DISABLED",
+    "019": "DISABLED"
+  },
+  "gates": [
+    {
+      "id": "G01",
+      "status": "REVIEW_PENDING",
+      "commit": "d9e7a1b28183123c78a683bd232ded9cc34f2221",
+      "executor": "Codex · validação local OBS-022",
+      "reviewer": "",
+      "summary": "npm ci, typecheck, 243 testes e build aprovados.",
+      "evidence": [
+        {
+          "path": "build.json",
+          "sha256": "6898d064f4aa8fd43b1ecb4f39b0a09ab440e38a7890c18fc4803d8d27cd1df3"
+        }
+      ]
+    },
+    {
+      "id": "G02",
+      "status": "REVIEW_PENDING",
+      "commit": "d9e7a1b28183123c78a683bd232ded9cc34f2221",
+      "executor": "Codex · validação local OBS-022",
+      "reviewer": "",
+      "summary": "Sete etapas validaram limites, vínculos e indisponibilidade de módulos.",
+      "evidence": [
+        {
+          "path": "e2e.json",
+          "sha256": "08ec5c0b55249214a987c4e5211d584f7cbb7d3df0197ca738228de559c236e5"
+        },
+        {
+          "path": "desktop.png",
+          "sha256": "bfefd97d136ab0cc10daf298c4128f22c89e15318299162367f4651c3dd9847d"
+        },
+        {
+          "path": "mobile.png",
+          "sha256": "dd62495c12040c625fc901cc5ddac8cf202fdd6cf9bcf3597d488fbe40ef3048"
+        }
+      ]
+    },
+    {
+      "id": "G03",
+      "status": "PARTIAL",
+      "commit": "d9e7a1b28183123c78a683bd232ded9cc34f2221",
+      "executor": "Codex · validação local OBS-022",
+      "reviewer": "",
+      "summary": "Dois tenants, cinco perfis, logout e acesso a objeto verificados. Revisão independente pendente.",
+      "evidence": [
+        {
+          "path": "e2e.json",
+          "sha256": "08ec5c0b55249214a987c4e5211d584f7cbb7d3df0197ca738228de559c236e5"
+        },
+        {
+          "path": "isolation.json",
+          "sha256": "20f54f0beda134726b9b84df91bc8ca6217a8ecf1cd52e08c60fef3b61b75cff"
+        }
+      ]
+    },
+    {
+      "id": "G04",
+      "status": "REVIEW_PENDING",
+      "commit": "d9e7a1b28183123c78a683bd232ded9cc34f2221",
+      "executor": "Codex · validação local OBS-022",
+      "reviewer": "",
+      "summary": "Fixture sintética em D1 local, sem credenciais de provedores, filas ou R2. Navegador restrito ao loopback.",
+      "evidence": [
+        {
+          "path": "isolation.json",
+          "sha256": "20f54f0beda134726b9b84df91bc8ca6217a8ecf1cd52e08c60fef3b61b75cff"
+        },
+        {
+          "path": "e2e.json",
+          "sha256": "08ec5c0b55249214a987c4e5211d584f7cbb7d3df0197ca738228de559c236e5"
+        }
+      ]
+    },
+    {
+      "id": "G05",
+      "status": "PARTIAL",
+      "commit": "d9e7a1b28183123c78a683bd232ded9cc34f2221",
+      "executor": "Codex · validação local OBS-022",
+      "reviewer": "",
+      "summary": "Teclado, zoom de 200%, contraste amostral e 35 verificações responsivas. Leitor de tela manual pendente.",
+      "evidence": [
+        {
+          "path": "e2e.json",
+          "sha256": "08ec5c0b55249214a987c4e5211d584f7cbb7d3df0197ca738228de559c236e5"
+        },
+        {
+          "path": "desktop.png",
+          "sha256": "bfefd97d136ab0cc10daf298c4128f22c89e15318299162367f4651c3dd9847d"
+        },
+        {
+          "path": "mobile.png",
+          "sha256": "dd62495c12040c625fc901cc5ddac8cf202fdd6cf9bcf3597d488fbe40ef3048"
+        }
+      ]
+    },
+    {
+      "id": "G06",
+      "status": "REVIEW_PENDING",
+      "commit": "d9e7a1b28183123c78a683bd232ded9cc34f2221",
+      "executor": "Codex · validação local OBS-022",
+      "reviewer": "",
+      "summary": "Flag server-side, rotas diretas e objetos testados. Aprovação humana pendente.",
+      "evidence": [
+        {
+          "path": "e2e.json",
+          "sha256": "08ec5c0b55249214a987c4e5211d584f7cbb7d3df0197ca738228de559c236e5"
+        },
+        {
+          "path": "build.json",
+          "sha256": "6898d064f4aa8fd43b1ecb4f39b0a09ab440e38a7890c18fc4803d8d27cd1df3"
+        }
+      ]
+    },
+    {
+      "id": "G07",
+      "status": "NOT_RUN",
+      "commit": "",
+      "executor": "",
+      "reviewer": "",
+      "summary": "",
+      "evidence": []
+    },
+    {
+      "id": "G08",
+      "status": "NOT_RUN",
+      "commit": "",
+      "executor": "",
+      "reviewer": "",
+      "summary": "",
+      "evidence": []
+    },
+    {
+      "id": "G09",
+      "status": "NOT_RUN",
+      "commit": "",
+      "executor": "",
+      "reviewer": "",
+      "summary": "",
+      "evidence": []
+    },
+    {
+      "id": "G10",
+      "status": "NOT_RUN",
+      "commit": "",
+      "executor": "",
+      "reviewer": "",
+      "summary": "",
+      "evidence": []
+    },
+    {
+      "id": "G11",
+      "status": "NOT_RUN",
+      "commit": "",
+      "executor": "",
+      "reviewer": "",
+      "summary": "",
+      "evidence": []
+    },
+    {
+      "id": "G12",
+      "status": "NOT_RUN",
+      "commit": "",
+      "executor": "",
+      "reviewer": "",
+      "summary": "",
+      "evidence": []
+    },
+    {
+      "id": "G13",
+      "status": "NOT_RUN",
+      "commit": "",
+      "executor": "",
+      "reviewer": "",
+      "summary": "",
+      "evidence": []
+    },
+    {
+      "id": "G14",
+      "status": "NOT_RUN",
+      "commit": "",
+      "executor": "",
+      "reviewer": "",
+      "summary": "",
+      "evidence": []
+    },
+    {
+      "id": "G15",
+      "status": "NOT_RUN",
+      "commit": "",
+      "executor": "",
+      "reviewer": "",
+      "summary": "",
+      "evidence": []
+    },
+    {
+      "id": "G16",
+      "status": "NOT_RUN",
+      "commit": "",
+      "executor": "",
+      "reviewer": "",
+      "summary": "",
+      "evidence": []
+    },
+    {
+      "id": "G17",
+      "status": "NOT_RUN",
+      "commit": "",
+      "executor": "",
+      "reviewer": "",
+      "summary": "",
+      "evidence": []
+    },
+    {
+      "id": "G18",
+      "status": "NOT_RUN",
+      "commit": "",
+      "executor": "",
+      "reviewer": "",
+      "summary": "",
+      "evidence": []
+    }
+  ]
+}

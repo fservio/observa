@@ -100,6 +100,7 @@ export function DashboardPage({ tenantId, tenantName, standalone = false, atlasA
       <section className="page-header">
         <div><span className="eyebrow">BI executivo</span><h1>Panorama da reputação</h1><p>Acompanhe demandas, riscos e capacidade de resposta em todo o estado.</p></div>
         <div className="header-actions">
+          {!standalone && synthetic && <a className="secondary-button" href="#/visao-executiva?jornada=executiva">Abrir jornada executiva</a>}
           {!standalone && forecastAvailable && <a className="secondary-button" href="#/forecast">Abrir Forecast</a>}
           {!standalone && <a className="secondary-button" href="/bi" target="_blank" rel="noopener noreferrer"><ExternalLink />Abrir BI separado</a>}
           <button className="secondary-button" disabled={api.demoMode || exporting || updating || failed} onClick={() => exportReport('pdf')}><Download />{exporting ? 'Exportando…' : 'Exportar PDF'}</button>

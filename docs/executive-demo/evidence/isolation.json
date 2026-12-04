@@ -1,0 +1,14 @@
+{
+  "commit": "d9e7a1b28183123c78a683bd232ded9cc34f2221",
+  "integrity": "ok",
+  "migrations": 28,
+  "tenants": 2,
+  "fixture_mentions": 3,
+  "cases": 2,
+  "operational_incidents": 0,
+  "ai_runs": 0,
+  "scheduled_work": 0,
+  "editor_writes": 0,
+  "response_writes": 0,
+  "voice_recordings": 0
+}

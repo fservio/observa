@@ -125,7 +125,7 @@ export function AtlasPage({semanticAvailable=false}:{semanticAvailable?:boolean}
   const linkedDays=params.get("days")??"";
   const [linked,setLinked]=useState(params.get("basis")==="executive"&&Boolean(params.get("asOf")));
   const [days,setDays]=useState((linked?["7","30","90","180","365"]:["7","30","90"]).includes(linkedDays)?linkedDays:"30");
-  const apiQuery=new URLSearchParams({days});
+  const apiQuery=new URLSearchParams({days,basis:linked?"executive":"live"});
   if(linked) for(const key of ["basis","asOf","channel","territory","category"]) {
     const value=params.get(key);
     if(value) apiQuery.set(key,value);
@@ -171,9 +171,11 @@ export function AtlasPage({semanticAvailable=false}:{semanticAvailable?:boolean}
         <option value="">Todos os territórios</option>{overview?.territories.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
       <label><span id="atlas-filter-period">Período</span><select aria-labelledby="atlas-filter-period" value={linked?"executive":days} onChange={e=>{setLinked(false);setDays(e.target.value);setPage(0);}}>
         {linked&&<option value="executive">Visão Executiva · últimos {days} dias</option>}
-        <option value="7">7 dias completos</option><option value="30">30 dias completos</option><option value="90">90 dias completos</option></select></label>
+        <option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select></label>
     </div>
-    {linked&&<p className="atlas-gap">As manifestações usam o mesmo período e filtros da Visão Executiva. Casos e incidentes são contados por cadastro no período.</p>}
+    <p className="atlas-gap">{linked
+      ? "As manifestações usam o mesmo período e filtros da Visão Executiva. Casos e incidentes são contados por cadastro no período."
+      : "O período inclui as manifestações capturadas hoje. Casos e incidentes são contados por cadastro."}</p>
     {error && <div className="panel atlas-section"><p role="alert" className="form-error">{error}</p>
       <button className="secondary-button" onClick={()=>setRetry(retry+1)}>Tentar novamente</button></div>}
     {!overview&&!error&&<LoadingState label="Carregando recorte territorial…" />}

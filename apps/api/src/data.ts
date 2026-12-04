@@ -1,3 +1,4 @@
+import { officialDevelopmentTerritory } from "./atlas/catalog";
 import { dashboardFilters, dashboardLabel, type DashboardFilters } from "./dashboard-filters";
 import type { Env } from "./types";
 import { groupedPressureStats } from "./classification-service";
@@ -260,6 +261,7 @@ export async function listMentions(env: Env, tenantId: string, limitValue: strin
       content: string | null;
       category_code: string | null;
       municipality_key: string | null;
+      municipality_code: string | null;
       analysis: string | null;
       source_text: string;
       briefing: string | null;
@@ -274,7 +276,8 @@ export async function listMentions(env: Env, tenantId: string, limitValue: strin
     const state = typeof reported_territory === 'string'
       && /^(piaui|pi|estado do piaui)$/u.test(normalizeComparable(reported_territory))
       && /\bpiaui\b/u.test(normalizeComparable(source_text.slice(0, 4_000))) ? 'Piauí' : null;
-    return { ...mention, classification_analysis: briefing && source_quotes !== '[]' ? {
+    return { ...mention, development_territory: officialDevelopmentTerritory(mention.municipality_code),
+      classification_analysis: briefing && source_quotes !== '[]' ? {
       summary: briefing, evidence: JSON.parse(source_quotes) as string[], state,
     } : null, pressure_level: pressure?.level ?? "normal", pressure_score: pressure?.score ?? 0,
       velocity_6h: pressure?.velocity6h ?? 0, baseline_ratio: pressure?.baselineRatio ?? 0 };

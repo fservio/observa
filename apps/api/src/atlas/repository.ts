@@ -8,7 +8,7 @@ import { nexusAvailable } from "../nexus/routes";
 import { TERRITORIAL_TIME_ZONE } from "../nexus/coverage";
 import { radarAvailable } from "../radar/routes";
 import { territorialCoverage } from "../radar/coverage";
-import { buildCatalog } from "./catalog";
+import { buildCatalog, officialMunicipalRows } from "./catalog";
 import { aggregateRegion, profile, type Catalog, type Count, type Snapshot, type Window } from "./engine";
 import official from "./official-data.json";
 
@@ -23,7 +23,6 @@ export const editions = {
     revision:"malhas-v3-obs004",sha256:"3bdb760207a12889b58f3765b6b0b6fae57632fd1482a320fba5ad7a0ea4d20f",retrieved:"2026-12-02"},
 } as const;
 
-const officialRows = new Map(Object.entries(official.rows));
 const censusRetrieved = Date.parse(editions.population.retrieved+"T00:00:00-03:00");
 const DAY = 86_400_000;
 const localDate = new Intl.DateTimeFormat("en-CA",{timeZone:TERRITORIAL_TIME_ZONE,year:"numeric",month:"2-digit",day:"2-digit"});
@@ -42,7 +41,7 @@ const iso=(time:number)=>new Date(time).toISOString();
 export async function catalogFor(env:Env):Promise<Catalog> {
   const {results}=await env.DB.prepare(`SELECT ibge_code AS id,name AS nome,aliases_json AS aliases
     FROM municipalities WHERE ibge_code LIKE '22%' ORDER BY ibge_code`).all<{id:string;nome:string;aliases:string}>();
-  const crosswalk=[...officialRows].map(([code,[territoryId]])=>({code,territoryId:String(territoryId)}));
+  const crosswalk=[...officialMunicipalRows].map(([code,[territoryId]])=>({code,territoryId:String(territoryId)}));
   const base=buildCatalog(results,crosswalk,official.territories,"IBGE e SEPLAN (Lei 6.967/2017)");
   const aliases=new Map(results.map(row=>[row.id,JSON.parse(row.aliases) as string[]]));
   return {...base,municipalities:base.municipalities.map(city=>({...city,aliases:aliases.get(city.code)??[]}))};
@@ -112,7 +111,7 @@ async function snapshots(env:Env,user:AuthUser,grants:Grant[],window:Window,now:
   });
 }
 export function population(code:string,now:number):Snapshot["population"]{
-  const value=officialRows.get(code)?.[1];
+  const value=officialMunicipalRows.get(code)?.[1];
   return typeof value==="number" && censusRetrieved<=now ? {value,year:2022,
     evidence:{sourceId:"ibge-sidra",revision:editions.population.revision,observedAtMs:censusRetrieved}} : null;
 }

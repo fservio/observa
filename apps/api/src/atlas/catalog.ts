@@ -1,4 +1,14 @@
 import {validateCatalog,type Catalog,type Municipality,type Territory} from "./engine";
+import official from "./official-data.json";
+
+export const officialMunicipalRows = new Map(Object.entries(official.rows));
+const developmentTerritoryNames = new Map(official.territories.map(({id,name})=>[id,name]));
+
+export function officialDevelopmentTerritory(code: string | null): string | null {
+  const entry = code ? officialMunicipalRows.get(code) : undefined;
+  return entry ? developmentTerritoryNames.get(String(entry[0])) ?? null : null;
+}
+
 /** Offline import from the existing official IBGE catalog and verified SEPLAN crosswalk.
  * Inputs must already have been obtained and authenticated by an operator.
  * No network fetch, no inference of membership or service area.

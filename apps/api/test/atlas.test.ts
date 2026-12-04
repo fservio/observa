@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
-import { getDashboardSummary } from "../src/data";
+import { getDashboardSummary, listMentions } from "../src/data";
 import { createSession } from "../src/auth";
 import { atlasAvailable } from "../src/atlas/routes";
 import { atlasWindow, catalogFor, editions, municipality, territorialContext } from "../src/atlas/repository";
@@ -195,6 +195,15 @@ it("keeps the Executive Matrix count when opening an Atlas municipality with tod
     const token=await createSession(env,"user-a");
     const route=root+"/municipalities/"+cocal;
     expect(await json(await call(db,token,route))).toMatchObject({signals:{value:0}});
+    const live = await json(await call(db,token,route+"?basis=live&days=30"));
+    expect(live).toMatchObject({signals:{value:2},cases:{value:0},incidents:{value:0}});
+    expect(live.events.items.filter((row:{kind:string})=>row.kind==="signals")).toHaveLength(2);
+    expect(await json(await call(db,token,root+"/overview?basis=live"))).toMatchObject({
+      municipalities:expect.arrayContaining([expect.objectContaining({code:cocal,signals:{value:2,complete:true}})]),
+    });
+    expect(await listMentions(env,"a","100")).toContainEqual(expect.objectContaining({
+      id:"cocal-new",development_territory:"Planície Litorânea",
+    }));
     const query=new URLSearchParams({basis:"executive",days:"30",asOf:dashboard.generatedAt,channel:"web"});
     const detail=await json(await call(db,token,route+"?"+query));
     expect(detail).toMatchObject({signals:{value:1},cases:{value:0},incidents:{value:0}});

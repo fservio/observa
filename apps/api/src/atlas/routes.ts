@@ -19,7 +19,8 @@ export async function atlasRoute(request:Request,env:Env,user:AuthUser,path:stri
   if (!lookup && !code && path!=="/api/atlas/overview") throw new HttpError(404,"Rota Atlas indisponível.");
   const basis=params.get("basis");
   const linked=basis==="executive";
-  const allowed=lookup?["q"]:linked?["days","basis","asOf","channel","territory","category"]:["days"];
+  const live=basis==="live";
+  const allowed=lookup?["q"]:linked?["days","basis","asOf","channel","territory","category"]:live?["days","basis"]:["days"];
   if ([...params.keys()].some(key=>!allowed.includes(key)||params.getAll(key).length>1))
     throw new HttpError(400,"Parâmetro Atlas não reconhecido.");
   const days=params.get("days")??"30";
@@ -30,13 +31,13 @@ export async function atlasRoute(request:Request,env:Env,user:AuthUser,path:stri
   if (!Number.isFinite(asOf)||asOf>now) throw new HttpError(400,"Horário da Visão Executiva inválido.");
   const q=params.get("q")??"";
   if (q.length>160) throw new HttpError(400,"Consulta municipal muito longa.");
-  const executive=linked?dashboardFilters({
+  const selection=linked||live?dashboardFilters({
     channel:params.get("channel")??undefined, territory:params.get("territory")??undefined,
     category:params.get("category")??undefined,
   }):undefined;
   const c=await catalogFor(env);
   const headers=corsHeaders(request,env);
   if (lookup) return json(resolveMunicipality(c,q),200,headers);
-  const window=linked?{startMs:asOf-Number(days)*86_400_000,endMs:asOf}:atlasWindow(Number(days),now);
-  return json(code ? await municipality(env,user,c,code,window,now,executive) : await overview(env,user,c,window,now,executive),200,headers);
+  const window=linked||live?{startMs:asOf-Number(days)*86_400_000,endMs:asOf}:atlasWindow(Number(days),now);
+  return json(code ? await municipality(env,user,c,code,window,now,selection) : await overview(env,user,c,window,now,selection),200,headers);
 }

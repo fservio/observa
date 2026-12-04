@@ -143,6 +143,7 @@ export interface Mention {
   published_at: string;
   municipality?: string;
   territory?: string;
+  development_territory?: string | null;
   category?: string;
   sentiment?: string;
   severity?: Severity;

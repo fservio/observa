@@ -55,7 +55,10 @@ export async function closeManagedInstagram(env: Env, tenantId: string, jobId: s
   await env.DB.prepare(`UPDATE finops_obligations SET state=CASE WHEN EXISTS(
       SELECT 1 FROM finops_meter_dispatches d JOIN finops_meter_entries m ON m.id=d.meter_id
       WHERE m.tenant_id=?1 AND m.service='external_api' AND m.request_id=?2
-    ) THEN 'uncertain' ELSE 'released' END,recorded_ms=CAST(unixepoch('subsec')*1000 AS INTEGER)
+    ) THEN 'uncertain' ELSE 'released' END, cents=CASE WHEN EXISTS(
+      SELECT 1 FROM finops_meter_dispatches d JOIN finops_meter_entries m ON m.id=d.meter_id
+      WHERE m.tenant_id=?1 AND m.service='external_api' AND m.request_id=?2
+    ) THEN cents ELSE 0 END,recorded_ms=CAST(unixepoch('subsec')*1000 AS INTEGER)
     WHERE tenant_id=?1 AND state='reserved' AND id=(SELECT 'meter:'||id FROM finops_meter_entries
       WHERE tenant_id=?1 AND service='external_api' AND request_id=?2)`).bind(tenantId,jobId).run();
   await env.DB.prepare(`UPDATE managed_instagram_program SET mode='paused' WHERE tenant_id=?1

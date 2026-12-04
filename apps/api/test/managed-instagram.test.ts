@@ -22,7 +22,8 @@ it("runs an explicitly authorized Instagram pilot once with a reservation while 
     await saveSharedScrapfly(env,"a","user-a",{apiKey:"fixture"});
     const caption = "Moradores de Teresina relatam falta de Ã¡gua na rede de abastecimento desde a manhÃ£.";
     const profile = '<script type="application/json">' + JSON.stringify({ shortcode:"TESTIG01", caption:{text:caption}, user:{username:"pilot"}, taken_at: Math.trunc(Date.now()/1000)-3600 }) + '</script>';
-    vi.stubGlobal("fetch",vi.fn(async (url: URL) => {
+    vi.stubGlobal("fetch",vi.fn(async (url: URL, options: RequestInit) => {
+      expect(options.redirect).toBe("manual");
       expect(url.hostname).toBe("api.scrapfly.io");
       expect(url.searchParams.get("cost_budget")).toBe("55");
       expect(sqlite.prepare("SELECT count(*) AS n FROM finops_meter_dispatches").get()).toEqual({n:1});

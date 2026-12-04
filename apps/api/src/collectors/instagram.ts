@@ -102,7 +102,7 @@ async function collectInstagramLocked(env: Env, source: CollectionSource, terms:
     }
     let cost: number | null = null; let outcome = 'error'; let httpStatus: number | null = null; let errorCode: string | null = null; const start = Date.now(); requests++;
     try {
-      const response = await fetch(endpoint, { signal: AbortSignal.timeout(45000), redirect: managed ? "error" : "follow" });
+      const response = await fetch(endpoint, { signal: AbortSignal.timeout(45000), redirect: managed ? "manual" : "follow" });
       httpStatus = response.status;
       const header = response.headers.get('X-Scrapfly-Api-Cost');
       if (header?.trim() && Number.isFinite(Number(header)) && Number(header) >= 0) cost = Number(header);

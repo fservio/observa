@@ -1,0 +1,111 @@
+{
+  "api": {
+    "outcomes": [
+      {
+        "role": "platform_admin",
+        "tenant": "a",
+        "permitted": [
+          "2211001"
+        ],
+        "finance": true,
+        "otherTenantDenied": true,
+        "sessionRevoked": true
+      },
+      {
+        "role": "tenant_admin",
+        "tenant": "a",
+        "permitted": [
+          "2211001"
+        ],
+        "finance": true,
+        "otherTenantDenied": true,
+        "sessionRevoked": true
+      },
+      {
+        "role": "technician",
+        "tenant": "a",
+        "permitted": [
+          "2211001"
+        ],
+        "finance": false,
+        "otherTenantDenied": true,
+        "sessionRevoked": true
+      },
+      {
+        "role": "director",
+        "tenant": "a",
+        "permitted": [
+          "2211001"
+        ],
+        "finance": true,
+        "otherTenantDenied": true,
+        "sessionRevoked": true
+      },
+      {
+        "role": "operator",
+        "tenant": "a",
+        "permitted": [
+          "2211001"
+        ],
+        "finance": false,
+        "otherTenantDenied": true,
+        "sessionRevoked": true
+      },
+      {
+        "role": "platform_admin",
+        "tenant": "b",
+        "permitted": [
+          "2207702",
+          "2208007"
+        ],
+        "finance": true,
+        "otherTenantDenied": true,
+        "sessionRevoked": true
+      }
+    ],
+    "weeklyLatencyMs": {
+      "n": 15,
+      "median": 19.1,
+      "p95": 22.4
+    }
+  },
+  "browser": {
+    "sizes": [
+      {
+        "width": 320,
+        "overflow": 0,
+        "keyboard": true,
+        "download": true
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "keyboard": true,
+        "download": true
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "keyboard": true,
+        "download": true
+      },
+      {
+        "width": 1024,
+        "overflow": 0,
+        "keyboard": true,
+        "download": true
+      },
+      {
+        "width": 1440,
+        "overflow": 0,
+        "keyboard": true,
+        "download": true,
+        "zoom200": true
+      }
+    ],
+    "externalRequests": 0,
+    "secondTenant": true,
+    "screenReader": "not_run"
+  },
+  "paidCalls": 0
+}

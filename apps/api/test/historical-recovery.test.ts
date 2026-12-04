@@ -89,3 +89,21 @@ it("refuses non-public candidates and counts the R$20 cap across a pre-existing 
     expect(await enqueueHistoricalRecovery(env,undefined,now()+700000)).toEqual({sent:0});
   }finally{vi.unstubAllGlobals();sqlite.close();}
 });
+
+
+it("holds a weak archive title for verification before reserving or sending the article", async () => {
+  const {env, sqlite, sent, add} = await fixture();
+  try {
+    add("archive", 1, "https://example.test/angical-tera-rodada-dupla-pelo-campeonato-municipal");
+    sqlite.prepare("UPDATE mentions SET title=? WHERE id='archive'").run("Angical - PI");
+    vi.stubGlobal("fetch", vi.fn());
+    expect(await enqueueHistoricalRecovery(env)).toEqual({sent: 1});
+    await processHistoricalRecovery(env, sent[0]);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await recoveryOverview(env, "a")).toMatchObject({exposure: 0,
+      counts: [{state: "review", outcome: "source_text_unverified", total: 1}]});
+  } finally {
+    vi.unstubAllGlobals();
+    sqlite.close();
+  }
+});

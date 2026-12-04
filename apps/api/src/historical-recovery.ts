@@ -8,6 +8,7 @@ import { hasPiauiEvidence } from "./collectors/direct-web";
 import { radarExecutionAllowed } from "./radar/gateway";
 import { claimMeteredDispatch, meteredEnvironment } from "./finops/dispatch";
 import { HttpError } from "./http";
+import { hasWeakPublicationTitle } from "./nexus/engine";
 import { classifyComplaint, OpenAIHttpError } from "./openai";
 import type { Env, HistoricalRecoveryMessage, MonitoringTerm } from "./types";
 
@@ -163,6 +164,12 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
     .bind(tenant,row.municipality,row.territory).all<MonitoringTerm>();
   if (!publicArticle(row) || evidence.trim().length<100 || !matchMonitoringTerms(evidence,row.channel,terms.results)?.length) {
     await env.DB.prepare(`UPDATE historical_recovery_items SET state='ineligible',outcome='public_origin_or_terms',lease_token=NULL,lease_ms=NULL
+      WHERE tenant_id=? AND mention_id=? AND state='dispatched' AND lease_token=?`).bind(tenant,mention,token).run();
+    return;
+  }
+  if (row.source_mode === "historical" && row.channel === "web" && row.title &&
+      hasWeakPublicationTitle(row.title, row.canonical_url)) {
+    await env.DB.prepare(`UPDATE historical_recovery_items SET state='review',outcome='source_text_unverified',lease_token=NULL,lease_ms=NULL
       WHERE tenant_id=? AND mention_id=? AND state='dispatched' AND lease_token=?`).bind(tenant,mention,token).run();
     return;
   }

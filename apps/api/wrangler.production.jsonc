@@ -20,6 +20,7 @@
     "APP_ENV": "production",
     "PRODUCTION_INTERNAL_ENABLED": "true",
     "FINOPS_METERED_EGRESS_ENABLED": "true",
+    "HISTORICAL_RECOVERY_ENABLED": "true",
     "WEB_ORIGIN": "https://observa.fabioservio.workers.dev",
     "OPENAI_MODEL": "gpt-5.4-mini",
     "SHIELD_BOOTSTRAP_ENABLED": "false",

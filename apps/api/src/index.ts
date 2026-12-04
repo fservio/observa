@@ -64,6 +64,8 @@ import { corsHeaders, handleError, HttpError, json, readJson } from "./http";
 import { classifyComplaint, draftResponse, testOpenAI, inspectOpenAIModels } from "./openai";
 import { refreshPtax } from "./finops/ptax";
 import { efficiencySnapshot } from "./efficiency";
+import { enqueueHistoricalRecovery, processHistoricalRecovery, recoveryOverview } from "./historical-recovery";
+import type { HistoricalRecoveryMessage } from "./types";
 import { paidOpenAIProbe } from "./finops/probe";
 import { getAISettings, saveAISettings, resolveAIEnv } from "./ai-settings";
 import type { AuthUser, CollectionJobMessage, CollectionMessage, Env, UserRole } from "./types";
@@ -629,6 +631,13 @@ async function route(request: Request, env: Env): Promise<Response> {
     await enforceRequestRate(request,env,"efficiency_read",20,[user.tenantId,user.id]);
     return json(await efficiencySnapshot(env,user.tenantId),200,corsHeaders(request,env));
   }
+  if (path === '/api/operations/historical-recovery') {
+    requireRole(user, ["platform_admin","tenant_admin"]);
+    await enforceRequestRate(request,env,"historical_recovery",12,[user.tenantId,user.id]);
+    if (request.method==="GET") return json(await recoveryOverview(env,user.tenantId),200,corsHeaders(request,env));
+    if (request.method==="POST") return json(await enqueueHistoricalRecovery(env,user.tenantId),202,corsHeaders(request,env));
+    throw new HttpError(405,"Método indisponível.");
+  }
   if (path === '/api/operations/jobs' && request.method === 'GET') return json(await listJobs(env, user.tenantId, offset), 200, corsHeaders(request, env));
   const jobHistoryMatch = path.match(/^\/api\/operations\/jobs\/([^/]+)\/history$/u);
   if (jobHistoryMatch && request.method === 'GET') {
@@ -846,12 +855,15 @@ export default {
       console.error("voice.maintenance_failed");
       throw new Error("Falha na manutenção do Voice.");
     }));
+    if (_controller.cron === "*/5 * * * *") {
+      context.waitUntil(enqueueHistoricalRecovery(env).catch(() => console.error("historical_recovery.dispatch_failed")));
+    }
     context.waitUntil(scheduleCollections(env, _controller.cron !== "*/5 * * * *"));
     if (env.SENTINEL_ENABLED === "true" && _controller.cron === SENTINEL_CRON) {
       context.waitUntil(scanSentinel(env));
     }
   },
-  async queue(batch: MessageBatch<CollectionMessage|VoiceJob>, env: Env): Promise<void> {
+  async queue(batch: MessageBatch<CollectionMessage|VoiceJob|HistoricalRecoveryMessage>, env: Env): Promise<void> {
     if(env.ENTERPRISE_DEMO==="true"||env.PILOT_PREVIEW_ENABLED==="true"){batch.retryAll({delaySeconds:60});return;}
     for (const message of batch.messages) {
       if (batch.queue === "observa-voice-staging") {
@@ -864,8 +876,13 @@ export default {
         continue;
       }
       if (message.body.kind === "voice") { message.ack(); continue; }
+      if (message.body.kind === "historical_recovery") {
+        try { await processHistoricalRecovery(env,message.body); message.ack(); }
+        catch { if (message.attempts<3) message.retry({delaySeconds:60}); else message.ack(); }
+        continue;
+      }
       try { await executeJob(env, message.body); message.ack(); }
       catch { if (message.attempts < 3) message.retry(); else message.ack(); }
     }
   },
-} satisfies ExportedHandler<Env, CollectionMessage|VoiceJob>;
+} satisfies ExportedHandler<Env, CollectionMessage|VoiceJob|HistoricalRecoveryMessage>;

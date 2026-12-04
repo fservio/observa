@@ -1,0 +1,91 @@
+import {expect,it,vi} from "vitest";
+import {saveAISettings} from "../src/ai-settings";
+import {enqueueHistoricalRecovery,processHistoricalRecovery,recoveryOverview} from "../src/historical-recovery";
+import {OpenAIHttpError} from "../src/openai";
+import type {HistoricalRecoveryMessage} from "../src/types";
+import {testDatabase} from "./database";
+
+const reference="Os moradores relatam falta de água desde o início da manhã.";
+const body=reference.repeat(5)+" Contato (86) 99999-1234.";
+const now=()=>Date.now();
+
+async function fixture() {
+  const {env,sqlite}=testDatabase();
+  Object.assign(env,{APP_ENV:"production",PRODUCTION_INTERNAL_ENABLED:"true",SHIELD_CLOUDFLARE_INGRESS:"true",
+    WEB_ORIGIN:"https://observa.example.test",FINOPS_METERED_EGRESS_ENABLED:"true",HISTORICAL_RECOVERY_ENABLED:"true"});
+  await saveAISettings(env,"a","user-a",{enabled:true,model:"gpt-5.4-mini",apiKey:"test-recovery-key"});
+  sqlite.exec(`INSERT INTO finops_monthly_policy VALUES('observa',40000,0,'OBS-026D');
+    INSERT INTO finops_ptax VALUES('2026-12-03',0,CAST(unixepoch('subsec')*1000 AS INTEGER)+3600000,5606500,645,'BCB/PTAX/USD/venda',0);
+    INSERT INTO historical_recovery_program VALUES('a','pilot','OBS-027B',0);
+    INSERT INTO sources(id,tenant_id,type,provider,name,base_url,status) VALUES('site','a','news_portal','direct','Site','https://example.test/','paused');
+    INSERT INTO monitoring_terms(id,tenant_id,term,action,match_type,channels_json,status) VALUES
+      ('water','a','falta de água','include','phrase','["web"]','active');`);
+  const sent:HistoricalRecoveryMessage[]=[];
+  Object.assign(env,{COLLECTION_QUEUE:{send:async (msg:HistoricalRecoveryMessage)=>{sent.push(msg);}}});
+  function add(id:string,position:number,link="https://example.test/noticia-1"){
+    sqlite.prepare(`INSERT INTO mentions(id,tenant_id,source_id,content,content_hash,channel,classification_status,canonical_url)
+      VALUES(?,'a','site',?,?,'web','failed',?)`).run(id,body,id,link);
+    sqlite.prepare("INSERT INTO historical_recovery_items(tenant_id,mention_id,position,content_hash) VALUES ('a',?,?,?)").run(id,position,id);
+  }
+  return {env,sqlite,sent,add};
+}
+
+it("runs the pilot within a single shared reservation and preserves the underlying content",async()=>{
+  const {env,sqlite,sent,add}=await fixture();
+  try{
+    add("pilot",1); add("not-yet",11);
+    vi.stubGlobal("fetch",vi.fn(async(_url,init)=>{
+      expect(JSON.parse(String(init.body)).input).not.toContain("99999");
+      return Response.json({output:[{content:[{type:"output_text",text:JSON.stringify({
+        relevant:true,kind:"news",category:"Falta de água",severity:"P3",confidence:.9,municipality:null,territory:null,
+        sentiment:"neutral",summary:"Relato local",evidence:[reference],riskFlags:[],requiresHumanReview:false,
+      })}]}],usage:{input_tokens:300,output_tokens:120}});
+    }));
+    expect(await enqueueHistoricalRecovery(env)).toEqual({sent:1});
+    expect(await enqueueHistoricalRecovery(env)).toEqual({sent:0});
+    await Promise.all([processHistoricalRecovery(env,sent[0]),processHistoricalRecovery(env,sent[0])]);
+    await processHistoricalRecovery(env,{...sent[0],tenantId:"b"});
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(sqlite.prepare("SELECT classification_status,content FROM mentions WHERE id='pilot'").get())
+      .toEqual({classification_status:"completed",content:body});
+    expect(sqlite.prepare("SELECT classification_status FROM mentions WHERE id='not-yet'").get()).toEqual({classification_status:"failed"});
+    expect(await recoveryOverview(env,"a")).toMatchObject({phase:"pilot",exposure:4,attempts:{total:1,estimate:765},
+      counts:[{state:"completed",total:1},{state:"pending",total:1}]});
+  }finally{vi.unstubAllGlobals();sqlite.close();}
+});
+
+it("holds uncertain charges, distinguishes errors and stops the tenant on quota denial",async()=>{
+  const {env,sqlite,sent,add}=await fixture();
+  try{
+    add("failure",1); add("later",2);
+    expect(new OpenAIHttpError(429,"rate_limit_exceeded",1000)).toMatchObject({category:"rate_limit",retryable:true});
+    expect(new OpenAIHttpError(401,null,null)).toMatchObject({category:"authentication",retryable:false});
+    expect(new OpenAIHttpError(503,null,null)).toMatchObject({category:"upstream_unavailable",retryable:true});
+    vi.stubGlobal("fetch",vi.fn(async()=>Response.json({error:{code:"insufficient_quota"}},{status:429})));
+    expect(await enqueueHistoricalRecovery(env)).toEqual({sent:2});
+    await processHistoricalRecovery(env,sent[0]);
+    await processHistoricalRecovery(env,sent[1]);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(sqlite.prepare("SELECT outcome,provider_status FROM historical_recovery_attempts").get())
+      .toEqual({outcome:"quota",provider_status:429});
+    expect(await recoveryOverview(env,"a")).toMatchObject({phase:"paused",exposure:4});
+  }finally{vi.unstubAllGlobals();sqlite.close();}
+});
+
+it("refuses non-public candidates and counts the R$20 cap across a pre-existing hold",async()=>{
+  const {env,sqlite,sent,add}=await fixture();
+  try{
+    add("private-link",1,"https://another.example.test/noticia-1");
+    add("fresh",2);
+    vi.stubGlobal("fetch",vi.fn());
+    expect(await enqueueHistoricalRecovery(env)).toEqual({sent:2});
+    await processHistoricalRecovery(env,sent[0]);
+    sqlite.exec(`INSERT INTO finops_meter_entries(tenant_id,service,request_id,reserved_micro_usd,cents_per_usd,rate_reference,price_version)
+      VALUES ('b','openai','previous-hold',3099000,645,'PTAX:2026-12-03','obs027b-gpt54mini-standard');`);
+    await processHistoricalRecovery(env,sent[1]);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(sqlite.prepare("SELECT state,outcome FROM historical_recovery_items WHERE mention_id='private-link'").get())
+      .toEqual({state:"ineligible",outcome:"public_origin_or_terms"});
+    expect(await enqueueHistoricalRecovery(env,undefined,now()+700000)).toEqual({sent:0});
+  }finally{vi.unstubAllGlobals();sqlite.close();}
+});

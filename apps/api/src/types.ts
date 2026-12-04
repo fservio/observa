@@ -8,7 +8,8 @@ export type UserRole =
 export interface Env {
   DB: D1Database;
   FILES: R2Bucket;
-  COLLECTION_QUEUE: Queue<CollectionMessage>;
+  COLLECTION_QUEUE: Queue<CollectionMessage | HistoricalRecoveryMessage>;
+  HISTORICAL_RECOVERY_ENABLED?: string;
   APP_ENV: string;
   PRODUCTION_INTERNAL_ENABLED?: string;
   FINOPS_METERED_EGRESS_ENABLED?: string;
@@ -97,6 +98,13 @@ export interface ClassificationJobMessage {
 }
 
 export type CollectionMessage = CollectionJobMessage | ClassificationJobMessage;
+
+export interface HistoricalRecoveryMessage {
+  kind: "historical_recovery";
+  tenantId: string;
+  mentionId: string;
+  token: string;
+}
 
 export type CollectionProvider = "meta" | "scrapfly" | "rss" | "google" | "native" | "openai" | "direct";
 

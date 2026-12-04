@@ -1,3 +1,4 @@
+import {claimMeteredDispatch} from "../finops/dispatch";
 import { resolveAIEnv } from "../ai-settings";
 import type { AuthUser, Env } from "../types";
 import { HttpError } from "../http";
@@ -34,7 +35,8 @@ export async function semanticGateway(env:Env,user:AuthUser,task:SemanticTask) {
   if (!authEnv.OPENAI_API_KEY) throw new HttpError(503,"Provedor de embeddings indisponível.");
   const {space,price}=embeddingConfig(env);
   return new Gateway(new OpenAIEmbeddingProvider(authEnv.OPENAI_API_KEY),new SemanticLedger(env.DB,user,task,space),
-    {enabled:true,space,usdPerMillion:price,dailyMicroUsd:auth.budget});
+    {enabled:true,space,usdPerMillion:price,dailyMicroUsd:auth.budget},Date.now,
+    (ctx,id)=>claimMeteredDispatch(env,ctx.tenantId,"embedding",id));
 }
 export function semanticQuery(env:Env,user:AuthUser,repo:MemoryRepository,nonce:string,requireComplete:boolean,
   checkSession:()=>Promise<AuthUser>,scope:"local"|"ai") {

@@ -8,7 +8,8 @@ export interface Ledger {
 }
 export type Config={enabled:boolean;space:Space;usdPerMillion:number;dailyMicroUsd:number};
 export class Gateway {
-  constructor(private provider:Provider,private ledger:Ledger,private config:Config,private clock:()=>number=Date.now){}
+  constructor(private provider:Provider,private ledger:Ledger,private config:Config,private clock:()=>number=Date.now,
+    private beforeProvider?:(ctx:Context,requestId:string)=>Promise<void>){}
   // egressAllowed must come from server policy, never request body. No automatic retries.
   async embed(ctx:Context,text:string,requestId:string,egressAllowed:boolean,guard?:()=>Promise<void>){
     assertContext(ctx);assertSpace(this.config.space);
@@ -29,6 +30,7 @@ export class Gateway {
     }
     let r: Awaited<ReturnType<Provider["embed"]>>;
     try {
+      await this.beforeProvider?.(ctx,requestId);
       r=await this.provider.embed(text,this.config.space);
       checkVector(r.values,this.config.space);
       if(!Number.isSafeInteger(r.tokens)||r.tokens<1||r.tokens>10000000)throw Error("invalid_usage");

@@ -187,9 +187,9 @@ export const api = {
     if (demoMode) throw new Error("Credenciais não podem ser salvas no modo demonstrativo.");
     return request("/api/settings/openai", { method: "POST", body: JSON.stringify(input) });
   },
-  async testAI(): Promise<{ ok: boolean; model: string }> {
+  async testAI(probe?: "text" | "embedding"): Promise<{ ok: boolean; model: string; mode?: "catalog" | "probe"; selectedAvailable?: boolean; availableModels?: string[]; estimatedMicroUsd?: number | null }> {
     if (demoMode) throw new Error("O teste exige conexão com o servidor real.");
-    return request("/api/settings/openai/test", { method: "POST", body: "{}" });
+    return request("/api/settings/openai/test", { method: "POST", body: JSON.stringify({probe}) });
   },
   async latestDraft(mentionId: string): Promise<{ draft: { draftId: string; response: string; warnings: string[]; unconfirmedPoints: string[]; format: string; status: string } | null }> {
     if (demoMode) return { draft: null };

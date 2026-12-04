@@ -23,14 +23,14 @@ export async function collectRadar(env: Env, source: CollectionSource, terms: Mo
     .bind(started,source.tenant_id,source.id).run();
   let output: Record<string, unknown>;
   try {
-    output = await callGateway(env, "rss", { url: source.base_url, host: policy.approved_host, requestId: job });
+    output = await callGateway(env, "rss", { url: source.base_url, host: policy.approved_host, requestId: job },source.tenant_id);
   } catch (error) {
     await finalize(env,source.tenant_id,job,null);
     const until = error instanceof RadarGatewayError ? error.retryAt : null;
     await env.DB.prepare(`UPDATE radar_source_policy SET failures=min(failures+1,1000000),
       blocked_until_ms=max(coalesce(blocked_until_ms,0),coalesce(?,0))
       WHERE tenant_id=? AND source_id=? AND last_attempt_ms=?`).bind(until,source.tenant_id,source.id,started).run();
-    if (until) await applyBackoff(env,policy.approved_host,"verified_rss",until);
+    if (until && env.APP_ENV !== "production") await applyBackoff(env,policy.approved_host,"verified_rss",until);
     throw error;
   }
   await finalize(env,source.tenant_id,job,output.chargedMicros);
@@ -42,7 +42,7 @@ export async function collectRadar(env: Env, source: CollectionSource, terms: Mo
   const model: Source = { tenantId: source.tenant_id,id: source.id,host: policy.approved_host,municipality: policy.municipality_code,
     approved: true,enabled:true,access:"allowed",priority:3,risk:"normal",baseMinutes:policy.base_minutes,
     lastAttemptMs:started,lastSuccessMs:null,failures:0,blockedUntilMs:null,estimatedMicros:0 };
-  const parsed = parseRssFeed(output.xml,{ ...source, municipality:null, territory:null },terms);
+  const parsed = parseRssFeed(output.xml,{ ...source, municipality:null, territory:null },terms,env.APP_ENV==="production");
   const items = parsed.items.flatMap(item => {
     try {
       const published = item.publishedAt && Date.parse(item.publishedAt) <= started ? item.publishedAt : undefined;

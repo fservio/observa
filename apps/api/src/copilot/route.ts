@@ -1,3 +1,4 @@
+import {claimMeteredDispatch} from "../finops/dispatch";
 import { corsHeaders, HttpError, json, readJson } from "../http";
 import { enforceRequestRate } from "../shield/worker";
 import type { AuthUser, Env } from "../types";
@@ -80,7 +81,13 @@ export async function copilotRoute(request:Request,env:Env,user:AuthUser,path:st
       const credentials=await resolveAIEnv(env,user.tenantId);
       if(!settings.enabled||!credentials.OPENAI_API_KEY) throw new HttpError(503,"Gateway indisponível.");
       const ledger=new CopilotLedger(env.DB,active.user,input.mode,active.sessionId);
-      return {config:generationConfig(settings),provider:new OpenAIProvider(credentials.OPENAI_API_KEY),ledger,id:id!,
+      const provider=new OpenAIProvider(credentials.OPENAI_API_KEY);
+      return {config:generationConfig(settings),provider:{
+        async generate(...args:Parameters<typeof provider.generate>){
+          await claimMeteredDispatch(env,active.user.tenantId,"openai",args[3]);
+          return provider.generate(...args);
+        },
+      },ledger,id:id!,
         checkReservation:()=>ledger.checkLive(id!)};
     }},input);
     await audit("copilot.completed",id,{mode:input.mode,status:reply.status,latencyMs:Date.now()-started});

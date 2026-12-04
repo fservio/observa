@@ -1,3 +1,4 @@
+import {productionInternal} from "../production";
 import type { AuthUser,Env } from "../types";
 import { HttpError } from "../http";
 import { requireSession } from "../auth";
@@ -9,7 +10,8 @@ import { runForecast,type Repository } from "./service";
 
 export const preview=(env:Env)=>env.APP_ENV==="staging"&&env.FORECAST_PREVIEW_ENABLED==="true"&&
   /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/u.test(env.WEB_ORIGIN);
-export const available=(env:Env)=>preview(env)||(env.APP_ENV==="staging"&&env.FORECAST_ENABLED==="true"&&env.FORECAST_SHADOW_ENABLED==="true");
+export const available=(env:Env)=>preview(env)||(env.FORECAST_PREVIEW_ENABLED!=="true"&&(env.APP_ENV==="staging"||productionInternal(env))&&
+  env.FORECAST_ENABLED==="true"&&env.FORECAST_SHADOW_ENABLED==="true");
 export const metrics:Record<Metric,{label:string;source:string;roles:readonly string[]}>={
   signals:{label:"Manifestações classificadas",source:"radar-mentions",roles:["tenant_admin","platform_admin","director","operator","technician"]},
   cases:{label:"Casos canônicos",source:"nexus-canonical-cases",roles:["tenant_admin","platform_admin","director","operator"]},

@@ -17,11 +17,12 @@ async function readSettings(env: Env, tenantId: string) {
 
 export async function getAISettings(env: Env, tenantId: string) {
   const row = await readSettings(env, tenantId);
+  const source=row?.ciphertext?"cms":env.APP_ENV!=="production"&&env.OPENAI_API_KEY?"server":"none";
   return {
     model: row?.model ?? env.OPENAI_MODEL ?? "gpt-5.4-mini",
     enabled: row ? Boolean(row.enabled) : true,
-    configured: Boolean(row?.ciphertext || env.OPENAI_API_KEY),
-    credentialSource: row?.ciphertext ? "cms" : env.OPENAI_API_KEY ? "server" : "none",
+    configured: source!=="none",
+    credentialSource: source,
     vaultReady: Boolean(env.CREDENTIALS_ENCRYPTION_KEY),
     updatedAt: row?.updated_at ?? null,
   };
@@ -35,7 +36,7 @@ export function validateAISettings(input: { model?: unknown; enabled?: unknown; 
     throw new HttpError(400, "Configuração de IA inválida.", "invalid_ai_settings");
   }
   const apiKey = typeof input.apiKey === "string" ? input.apiKey.trim() : "";
-  if (apiKey && (apiKey.length > 512 || /\s/u.test(apiKey))) {
+  if (apiKey && (apiKey.length > 512 || !/^[!-~]+$/u.test(apiKey))) {
     throw new HttpError(400, "A chave informada é inválida.", "invalid_api_key");
   }
   return { model: input.model, enabled: input.enabled, apiKey };
@@ -60,5 +61,5 @@ export async function resolveAIEnv(env: Env, tenantId: string): Promise<Env> {
   if (row && !row.enabled) throw new HttpError(503, "A IA está desativada nas configurações.", "ai_disabled");
   const credentials = row?.ciphertext && row.initialization_vector
     ? await decryptCredentials(env, tenantId, "openai", row.ciphertext, row.initialization_vector) : null;
-  return { ...env, OPENAI_MODEL: row?.model ?? env.OPENAI_MODEL, OPENAI_API_KEY: credentials?.apiKey ?? env.OPENAI_API_KEY };
+  return { ...env, OPENAI_MODEL: row?.model ?? env.OPENAI_MODEL, OPENAI_API_KEY: credentials?.apiKey ?? (env.APP_ENV==="production" ? undefined : env.OPENAI_API_KEY) };
 }

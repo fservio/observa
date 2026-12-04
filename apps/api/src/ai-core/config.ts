@@ -1,3 +1,4 @@
+import {meteredEnvironment} from "../finops/dispatch";
 import { HttpError } from "../http";
 import type { AuthUser, Env } from "../types";
 import type { Config, Model } from "./core";
@@ -26,7 +27,7 @@ interface Row {
 }
 
 export function pilotAvailable(env: Env, user: AuthUser) {
-  return env.APP_ENV === "staging" && env.AI_CORE_ENABLED === "true" &&
+  return meteredEnvironment(env) && env.AI_CORE_ENABLED === "true" &&
     ["platform_admin", "tenant_admin", "operator"].includes(user.role);
 }
 

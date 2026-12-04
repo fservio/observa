@@ -1,4 +1,4 @@
-export const VERSION = "nexus-0.1.0";
+export const VERSION = "nexus-0.2.1";
 export interface Signal {
   id: string; tenantId: string; title: string; text: string;
   publishedAt: string; municipalityCode: string | null; categoryCode: string | null;
@@ -38,6 +38,20 @@ export function canonicalUrl(raw?: string|null): string|null {
     return u.href;
   } catch { return null; }
 }
+export function hasWeakPublicationTitle(title: string, url?: string | null): boolean {
+  if (/^\s*[\p{L}\p{M} .’'-]{2,65}\s[-–]\s*(?:PI|MA|CE|PE|BA)\s*$/u.test(title)) return true;
+  const canonical = canonicalUrl(url);
+  if (!canonical) return false;
+  try {
+    const segment = new URL(canonical).pathname.split("/").filter(Boolean).at(-1) ?? "";
+    const slug = [...tokens(decodeURIComponent(segment))].filter(word => /^\p{L}{4,}$/u.test(word));
+    if (slug.length < 5) return false;
+    const headline = tokens(title);
+    const overlap = slug.filter(word => headline.has(word)).length;
+    return overlap === 0 || (headline.size <= 3 && overlap === 1);
+  } catch { return false; }
+}
+
 export function parseTime(value: string): number {
   // Existing SQLite UTC timestamps or explicit ISO offset; no local timezone inference.
   const s=/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d{1,3})?$/.test(value)?value.replace(" ","T")+"Z":value;
@@ -57,33 +71,70 @@ export function correlate(tenantId: string, signals: readonly Signal[], options:
   if(signals.some(s=>s.tenantId!==tenantId)) throw new Error("tenant mismatch");
   if(new Set(signals.map(s=>s.id)).size!==signals.length||signals.some(s=>!s.id)) throw new Error("invalid or repeated signal id");
   if(signals.length>maxSignals) throw new Error("signal limit exceeded");
-  const prepared=signals.map(s=>({s,t:parseTime(s.publishedAt),words:tokens(s.title+" "+s.text),url:canonicalUrl(s.url)}));
+  const prepared = signals.map(s => ({ s, t: parseTime(s.publishedAt), words: tokens(s.title + " " + s.text),
+    url: canonicalUrl(s.url), weakTitle: hasWeakPublicationTitle(s.title, s.url) }));
+  const weakPublicationTitles = prepared.filter(row => row.weakTitle).length;
   const invalidTimeIds=prepared.filter(x=>!Number.isFinite(x.t)).map(x=>x.s.id);
   const rows=prepared.filter(x=>Number.isFinite(x.t)).sort((a,b)=>a.t-b.t||a.s.id.localeCompare(b.s.id));
-  const edges: Edge[]=[]; let omittedEdges=0;
-  for(let i=0;i<rows.length;i++) for(let j=i+1;j<rows.length;j++){
-    const a=rows[i],b=rows[j],hours=(b.t-a.t)/HOUR;
-    if(hours>maxHours) break;
-    const sameCity=validCode(a.s.municipalityCode)&&a.s.municipalityCode===b.s.municipalityCode;
-    const sameCategory=!!a.s.categoryCode?.trim()&&a.s.categoryCode===b.s.categoryCode;
-    const sameUrl = !!a.url && a.url === b.url;
-    if (!sameUrl && (!sameCity || !sameCategory)) continue;
-    const sim=similarity(a.words,b.words);
-    let kind: Edge["kind"]|null=null; let reasons:string[]=[];
-    // URL alone does not prove that the material is identical (e.g. live blogs).
-    if(sameUrl&&sim>=0.9&&a.words.size>=8&&b.words.size>=8){
-      kind="same_document"; reasons=["canonical_url_match","lexical_similarity_high"];
-    } else if(sameCity&&sameCategory&&a.words.size>=12&&b.words.size>=12&&sim>=0.85){
-      kind="possible_republication"; reasons=["same_municipality","same_category","lexical_similarity_high"];
-    } else if(sameCity&&sameCategory&&a.words.size>=6&&b.words.size>=6&&sim>=0.35){
-      kind="possible_related"; reasons=["same_municipality","same_category","lexical_similarity"];
-    }
-    if(kind){
-      if(edges.length<maxEdges) edges.push({from:a.s.id,to:b.s.id,kind,similarity:Math.round(sim*1000)/1000,hours:Math.round(hours*100)/100,reasons:[...reasons,"within_time_window"]});
-      else omittedEdges++;
+  const byUrl = new Map<string, number[]>();
+  const byContext = new Map<string, number[]>();
+  const contextKey = (signal: Signal) => validCode(signal.municipalityCode) && signal.categoryCode?.trim()
+    ? JSON.stringify([signal.municipalityCode, signal.categoryCode]) : null;
+  rows.forEach((row, index) => {
+    addPosition(byUrl, row.url, index);
+    if (!row.weakTitle) addPosition(byContext, contextKey(row.s), index);
+  });
+  const edges: Edge[]=[]; let omittedEdges=0, comparedPairs=0;
+  for(let i=0;i<rows.length;i++){
+    const a = rows[i], key = a.weakTitle ? null : contextKey(a.s);
+    const urls = a.url ? byUrl.get(a.url)! : [];
+    const contexts = key ? (byContext.get(key) ?? []) : [];
+    let u = firstAfter(urls, i), c = firstAfter(contexts, i);
+    while (u < urls.length || c < contexts.length) {
+      const j = Math.min(urls[u] ?? Infinity, contexts[c] ?? Infinity);
+      if (urls[u] === j) u++;
+      if (contexts[c] === j) c++;
+      const b = rows[j], hours=(b.t-a.t)/HOUR;
+      if(hours>maxHours) break;
+      comparedPairs++;
+      const sameCity=validCode(a.s.municipalityCode)&&a.s.municipalityCode===b.s.municipalityCode;
+      const sameCategory=!!a.s.categoryCode?.trim()&&a.s.categoryCode===b.s.categoryCode;
+      const sameUrl = !!a.url && a.url === b.url;
+      if (!sameUrl && (!sameCity || !sameCategory)) continue;
+      const sim=similarity(a.words,b.words);
+      let kind: Edge["kind"]|null=null; let reasons:string[]=[];
+      // URL alone does not prove that the material is identical (e.g. live blogs).
+      if(sameUrl&&sim>=0.9&&a.words.size>=8&&b.words.size>=8){
+        kind="same_document"; reasons=["canonical_url_match","lexical_similarity_high"];
+      } else if(!a.weakTitle&&!b.weakTitle&&sameCity&&sameCategory&&a.words.size>=12&&b.words.size>=12&&sim>=0.85){
+        kind="possible_republication"; reasons=["same_municipality","same_category","lexical_similarity_high"];
+      } else if(!a.weakTitle&&!b.weakTitle&&sameCity&&sameCategory&&a.words.size>=6&&b.words.size>=6&&sim>=0.35){
+        kind="possible_related"; reasons=["same_municipality","same_category","lexical_similarity"];
+      }
+      if(kind){
+        if(edges.length<maxEdges) edges.push({from:a.s.id,to:b.s.id,kind,similarity:Math.round(sim*1000)/1000,hours:Math.round(hours*100)/100,reasons:[...reasons,"within_time_window"]});
+        else omittedEdges++;
+      }
     }
   }
-  return {version:VERSION,edges,invalidTimeIds,omittedEdges,processed:rows.length,complete:omittedEdges===0&&invalidTimeIds.length===0};
+  return {version:VERSION,edges,invalidTimeIds,omittedEdges,comparedPairs,processed:rows.length,weakPublicationTitles,complete:omittedEdges===0&&invalidTimeIds.length===0&&weakPublicationTitles===0};
+}
+
+function addPosition(groups: Map<string, number[]>, key: string | null, index: number) {
+  if (key === null) return;
+  const group = groups.get(key);
+  if (group) group.push(index);
+  else groups.set(key, [index]);
+}
+
+function firstAfter(positions: number[], index: number) {
+  let start = 0, end = positions.length;
+  while (start < end) {
+    const middle = (start + end) >>> 1;
+    if (positions[middle] <= index) start = middle + 1;
+    else end = middle;
+  }
+  return start;
 }
 export function evidenceSummary(tenantId:string, signals:readonly Signal[]) {
   if(!tenantId||signals.some(s=>s.tenantId!==tenantId)) throw new Error("tenant mismatch");

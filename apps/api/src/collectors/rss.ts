@@ -17,11 +17,13 @@ export async function collectRss(source: CollectionSource, terms: MonitoringTerm
   return parseRssFeed(await response.text(), source, terms);
 }
 
-export function parseRssFeed(xml: string, source: CollectionSource, terms: MonitoringTerm[]): CollectionResult {
+export function parseRssFeed(xml: string, source: CollectionSource, terms: MonitoringTerm[], excerptOnly = false): CollectionResult {
+  const fields = excerptOnly ? ["description", "summary"] : ["content:encoded", "content", "description", "summary"];
   const blocks = [...xml.matchAll(/<(?:item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/(?:item|entry)>/giu)].map((match) => match[1] ?? "");
   const items = blocks.slice(0, 50).flatMap((block) => {
     const title = stripHtml(tag(block, ["title"]));
-    const content = articleHtmlText(tag(block, ["content:encoded", "content", "description", "summary"]));
+    const text = articleHtmlText(tag(block, fields));
+    const content = excerptOnly ? text.slice(0, 1800) : text;
     const hrefMatch = block.match(/<link[^>]+href=["']([^"']+)["']/iu);
     const canonicalUrl = tag(block, ["link", "guid", "id"]) || hrefMatch?.[1] || source.base_url || "";
     const publishedAt = tag(block, ["pubDate", "published", "updated", "dc:date"]);

@@ -1,13 +1,13 @@
+import {productionInternal} from "../production";
 import { corsHeaders, HttpError, json } from "../http";
 import type { AuthUser, Env } from "../types";
 import { resolveMunicipality } from "./engine";
 import { atlasWindow, catalogFor, municipality, overview } from "./repository";
 
 export function atlasAvailable(env:Env) {
-  if (env.APP_ENV!=="staging") return false;
   if (env.ATLAS_PREVIEW_ENABLED==="true")
-    return /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/u.test(env.WEB_ORIGIN);
-  return env.ATLAS_ENABLED==="true" && env.ATLAS_RELEASE_APPROVED==="true";
+    return env.APP_ENV==="staging" && /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/u.test(env.WEB_ORIGIN);
+  return (env.APP_ENV==="staging"||productionInternal(env)) && env.ATLAS_ENABLED==="true" && env.ATLAS_RELEASE_APPROVED==="true";
 }
 export async function atlasRoute(request:Request,env:Env,user:AuthUser,path:string) {
   if (!path.startsWith("/api/atlas/")) return null;

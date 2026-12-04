@@ -44,6 +44,7 @@ export async function createCollectionRun(env: Env, tenantId: string, actorId: s
 // Transactional outbox recovery includes pre-existing pending mentions. No provider
 // request is repeated merely because publication to the queue failed.
 export async function recoverClassificationJobs(env: Env, tenantId: string) {
+  if (env.APP_ENV === "production") return;
   await env.DB.prepare(`INSERT OR IGNORE INTO work_jobs (id, tenant_id, kind, mention_id, trigger_type)
     SELECT 'classify:' || id, tenant_id, 'classify_mention', id, 'scheduled' FROM mentions
     WHERE tenant_id = ? AND status <> 'dismissed' AND (classification_status IN ('pending', 'failed') OR
@@ -52,16 +53,18 @@ export async function recoverClassificationJobs(env: Env, tenantId: string) {
 }
 
 export async function dispatchJobs(env: Env, tenantId: string, onlyRunId?: string) {
-  if (env.COLLECTION_ENABLED !== "true") return { sent: 0, deferred: 0 };
-  const settings = await getAISettings(env, tenantId);
+  const radar = radarExecutionAllowed(env);
+  if (env.COLLECTION_ENABLED !== "true" && !radar) return { sent: 0, deferred: 0 };
+  const settings = env.APP_ENV === "production" ? null : await getAISettings(env, tenantId);
   const expired = await env.DB.prepare(`UPDATE work_jobs SET state = 'failed', last_error = 'Processamento interrompido após três tentativas. Reprocessamento manual necessário.',
     lease_token = NULL, lease_until = NULL, updated_at = CURRENT_TIMESTAMP
     WHERE tenant_id = ? AND state = 'processing' AND datetime(lease_until) < CURRENT_TIMESTAMP AND attempts >= 3 RETURNING run_id`).bind(tenantId).all<{ run_id: string | null }>();
   for (const runId of new Set(expired.results.map((job) => job.run_id).filter((id): id is string => Boolean(id)))) await refreshRun(env, runId, tenantId);
   const jobs = await env.DB.prepare(`SELECT * FROM work_jobs WHERE tenant_id = ?
     AND (state = 'pending' OR (state IN ('dispatched', 'processing') AND datetime(lease_until) < CURRENT_TIMESTAMP))
-    AND (kind = 'collect_source' OR ? = 1) AND (id NOT LIKE 'radar:%' OR ? = 1) AND (? IS NULL OR run_id = ?) ORDER BY created_at, id LIMIT 100`)
-    .bind(tenantId, settings.enabled && settings.configured ? 1 : 0, radarExecutionAllowed(env) ? 1 : 0, onlyRunId ?? null, onlyRunId ?? null).all<WorkJob>();
+    AND (kind = 'collect_source' OR ? = 1) AND ((id LIKE 'radar:%' AND ? = 1) OR (id NOT LIKE 'radar:%' AND ? = 1))
+    AND (? IS NULL OR run_id = ?) ORDER BY created_at, id LIMIT 100`)
+    .bind(tenantId, settings?.enabled && settings.configured ? 1 : 0, radar ? 1 : 0, env.COLLECTION_ENABLED === "true" ? 1 : 0, onlyRunId ?? null, onlyRunId ?? null).all<WorkJob>();
   let sent = 0, deferred = 0;
   for (const job of jobs.results) {
     const token = crypto.randomUUID();
@@ -99,7 +102,8 @@ export async function refreshRun(env: Env, runId: string, tenantId: string) {
 }
 
 export async function executeJob(env: Env, message: CollectionMessage) {
-  if (env.COLLECTION_ENABLED !== "true") throw new HttpError(503, "As buscas estão desativadas nesta instalação.", "collection_disabled");
+  const managed=message.kind==="collect_source" && message.jobId?.startsWith("radar:") && radarExecutionAllowed(env);
+  if (env.COLLECTION_ENABLED !== "true" && !managed) throw new HttpError(503, "As buscas estão desativadas nesta instalação.", "collection_disabled");
   // Import old, already-enqueued messages into the same idempotency ledger.
   const id = message.jobId ?? (message.kind === "collect_source" ? `${message.runId}:${message.sourceId}` : `classify:${message.mentionId}`);
   if (!message.jobId) {
@@ -131,6 +135,7 @@ export async function executeJob(env: Env, message: CollectionMessage) {
   }
   const token = crypto.randomUUID();
   if (stored.kind === 'classify_mention') {
+    if (env.APP_ENV === "production") return;
     const settings = await getAISettings(env, message.tenantId);
     if (!settings.enabled || !settings.configured) return;
   }
@@ -193,11 +198,18 @@ export async function retryJob(env: Env, tenantId: string, id: string) {
 }
 
 export async function listJobs(env: Env, tenantId: string, offset = 0) {
-  const rows = await env.DB.prepare(`SELECT j.id, j.kind, j.state, j.attempts, j.total_attempts, j.last_error,
+  const meteredJoin = `LEFT JOIN historical_recovery_items r ON r.tenant_id=j.tenant_id
+    AND r.mention_id=j.mention_id AND r.source_mode='radar'`;
+  const state = "COALESCE(r.state, j.state)";
+  const rows = await env.DB.prepare(`SELECT j.id, j.kind, ${state} AS state,
+    COALESCE(r.attempts,j.attempts) AS attempts, COALESCE(r.attempts,j.total_attempts) AS total_attempts,
+    CASE WHEN r.mention_id IS NULL THEN j.last_error END AS last_error, r.mention_id IS NOT NULL AS metered,
     j.found, j.created, j.run_id, j.created_at, j.updated_at, s.name AS source_name, m.title AS mention_title
     FROM work_jobs j LEFT JOIN sources s ON s.id = j.source_id AND s.tenant_id = j.tenant_id
     LEFT JOIN mentions m ON m.id = j.mention_id AND m.tenant_id = j.tenant_id
+    ${meteredJoin}
     WHERE j.tenant_id = ? ORDER BY j.created_at DESC, j.id DESC LIMIT 50 OFFSET ?`).bind(tenantId, offset).all();
-  const counts = await env.DB.prepare("SELECT state, COUNT(*) AS count FROM work_jobs WHERE tenant_id = ? GROUP BY state").bind(tenantId).all();
+  const counts = await env.DB.prepare(`SELECT ${state} AS state, COUNT(*) AS count
+    FROM work_jobs j ${meteredJoin} WHERE j.tenant_id = ? GROUP BY ${state}`).bind(tenantId).all();
   return { items: rows.results, counts: counts.results, offset };
 }

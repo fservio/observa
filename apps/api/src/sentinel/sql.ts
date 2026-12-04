@@ -5,7 +5,11 @@ export const CLOSE = `UPDATE sentinel_alerts AS a SET closed_at=CURRENT_TIMESTAM
  AND (?2=1 OR c.kind NOT LIKE 'pressure_recorded_%'))`;
 export const OPEN = `INSERT INTO sentinel_alerts(id,tenant_id,case_id,kind,priority,evidence_json)
  SELECT lower(hex(randomblob(16))),c.tenant_id,c.case_id,c.kind,c.priority,c.evidence_json
- FROM sentinel_candidates c WHERE c.tenant_id=? AND (?2=1 OR c.kind NOT LIKE 'pressure_recorded_%') AND NOT EXISTS (
+ FROM sentinel_candidates c WHERE c.tenant_id=? AND (?2=1 OR c.kind NOT LIKE 'pressure_recorded_%')
+ AND NOT EXISTS (SELECT 1 FROM bootstrap_origin b JOIN cases h ON h.id=b.destination_id AND h.tenant_id=b.tenant_id
+   WHERE b.tenant_id=c.tenant_id AND b.entity='cases' AND b.destination_id=c.case_id
+     AND datetime(h.updated_at)<=datetime(b.imported_at))
+ AND NOT EXISTS (
  SELECT 1 FROM sentinel_alerts a WHERE a.tenant_id=c.tenant_id AND a.case_id=c.case_id AND a.kind=c.kind AND a.closed_at IS NULL)
  ON CONFLICT(tenant_id,case_id,kind) WHERE closed_at IS NULL DO NOTHING`;
 export const SCAN = `INSERT INTO sentinel_scan_state(tenant_id,completed_at)

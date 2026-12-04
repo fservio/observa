@@ -1,3 +1,4 @@
+import {productionInternal} from "../production";
 import { requireSession } from "../auth";
 import { copilotAccess, copilotFlags } from "../copilot/access";
 import { parseInput, type Reply } from "../copilot/engine";
@@ -12,7 +13,8 @@ import { EditorRepository } from "./repository";
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u;
 const preview=(env:Env)=>env.APP_ENV==="staging"&&env.EDITOR_PREVIEW_ENABLED==="true"&&
   /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/u.test(env.WEB_ORIGIN);
-export const editorAvailable=(env:Env)=>preview(env)||(env.APP_ENV==="staging"&&env.EDITOR_ENABLED==="true"&&env.EDITOR_RELEASE_APPROVED==="true");
+export const editorAvailable=(env:Env)=>preview(env)||(env.EDITOR_PREVIEW_ENABLED!=="true"&&(env.APP_ENV==="staging"||productionInternal(env))&&
+  env.EDITOR_ENABLED==="true"&&env.EDITOR_RELEASE_APPROVED==="true");
 const generationAvailable=(env:Env)=>!preview(env)&&env.EDITOR_AI_EGRESS_ENABLED==="true"&&copilotFlags(env).released;
 
 const descriptions={

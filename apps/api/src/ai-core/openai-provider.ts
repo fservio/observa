@@ -40,14 +40,16 @@ function output(body: Record<string, unknown>): unknown {
 }
 
 export class OpenAIProvider implements Provider {
-  constructor(private readonly key: string, private readonly transport: typeof fetch = fetch) {}
+  constructor(private readonly key: string, private readonly transport: typeof fetch = (input,init) => globalThis.fetch(input,init)) {}
 
   async generate(model: Model, instructions: string, input: string, requestId: string) {
-    const signal = AbortSignal.timeout(45_000);
+    const controller = new AbortController();
+    const signal = controller.signal;
+    const timer = setTimeout(() => controller.abort(), 45_000);
     let body: unknown;
     try {
       const response = await this.transport("https://api.openai.com/v1/responses", {
-        method: "POST", redirect: "error", signal,
+        method: "POST", redirect: "manual", signal,
         headers: { Authorization: `Bearer ${this.key}`, "Content-Type": "application/json", "X-Client-Request-Id": requestId },
         body: JSON.stringify({
           model: model.id, store: false, tools: [], service_tier: "default", max_output_tokens: model.maxOutput,
@@ -65,7 +67,7 @@ export class OpenAIProvider implements Provider {
       if (error instanceof CoreError) throw error;
       throw new CoreError(signal.aborted || (error instanceof Error && error.name === "TimeoutError") ? "provider_timeout" :
         error instanceof SyntaxError ? "provider_invalid_json" : "provider_unavailable");
-    }
+    } finally { clearTimeout(timer); }
     if (!record(body) || !record(body.usage) || typeof body.usage.input_tokens !== "number" || typeof body.usage.output_tokens !== "number") {
       throw new CoreError("provider_usage_missing");
     }

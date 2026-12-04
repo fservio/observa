@@ -1,3 +1,8 @@
+import {MODELS as generationModels} from "./ai-core/config";
+import {semanticPrices} from "./semantic/config";
+import {model as transcriptionModel} from "./voice/access";
+import {customerSuccessAvailable,customerSuccessRoute} from "./customer-success";
+import {finopsAvailable,finopsRoute,requireLegacyEgressAdmission} from "./finops/route";
 import { pilotPreview,pilotRoute,restrictPilotPreview } from "./pilot/route";
 import { executiveDemoEvidence, restrictExecutiveDemo } from "./executive-demo";
 import { available as institutionalAvailable } from "./institutional/repository";
@@ -19,6 +24,7 @@ import { atlasAvailable, atlasRoute } from "./atlas/routes";
 import { memoryAvailable, memoryRoute } from "./memory/routes";
 import { radarAvailable, radarRoute } from "./radar/routes";
 import { scheduleRadarTenant } from "./radar/scheduler";
+import { radarExecutionAllowed } from "./radar/gateway";
 import { aiCoreRoute } from "./ai-core/routes";
 import { pilotAvailable } from "./ai-core/config";
 import { nexusAvailable, nexusRoute } from "./nexus/routes";
@@ -56,7 +62,12 @@ import {
 } from "./classification-service";
 import { listMunicipalities } from "./geography";
 import { corsHeaders, handleError, HttpError, json, readJson } from "./http";
-import { classifyComplaint, draftResponse, testOpenAI } from "./openai";
+import { classifyComplaint, draftResponse, testOpenAI, inspectOpenAIModels } from "./openai";
+import { refreshPtax } from "./finops/ptax";
+import { efficiencySnapshot } from "./efficiency";
+import { enqueueHistoricalRecovery, processHistoricalRecovery, recoveryOverview } from "./historical-recovery";
+import type { HistoricalRecoveryMessage } from "./types";
+import { paidOpenAIProbe } from "./finops/probe";
 import { getAISettings, saveAISettings, resolveAIEnv } from "./ai-settings";
 import type { AuthUser, CollectionJobMessage, CollectionMessage, Env, UserRole } from "./types";
 
@@ -403,6 +414,7 @@ async function saveSourceCredentials(
 
 async function runClassification(request: Request, env: Env, user: AuthUser): Promise<Response> {
   requireRole(user, CONTENT_ROLES);
+  requireLegacyEgressAdmission(env);
   const body = await readJson<{ content?: string; mentionId?: string }>(request);
   if (body.mentionId) {
     const result = await classifyStoredMention(env, user.tenantId, body.mentionId, user.id);
@@ -468,6 +480,7 @@ async function runClassification(request: Request, env: Env, user: AuthUser): Pr
 
 async function runDraft(request: Request, env: Env, user: AuthUser): Promise<Response> {
   requireRole(user, CONTENT_ROLES);
+  requireLegacyEgressAdmission(env);
   const body = await readJson<{
     mentionId?: string;
     mention?: string;
@@ -566,6 +579,10 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (atlas) return atlas;
   const semantic = await semanticRoute(request,env,user,path);
   if (semantic) return semantic;
+  const customerSuccess=await customerSuccessRoute(request,env,user,path);
+  if(customerSuccess)return customerSuccess;
+  const finops=await finopsRoute(request,env,user,path);
+  if(finops)return finops;
   const pilotPanel=await pilotRoute(request,env,user,path);
   if(pilotPanel) return pilotPanel;
   const institution=await institutionalRoute(request,env,user,path);
@@ -610,11 +627,31 @@ async function route(request: Request, env: Env): Promise<Response> {
     requireRole(user, CONTENT_ROLES);
     return json(await updateCase(env, user, caseMatch[1], await readJson(request)), 200, corsHeaders(request, env));
   }
+  if (path === '/api/operations/efficiency' && request.method === 'GET') {
+    requireRole(user, ["platform_admin","tenant_admin","director"]);
+    await enforceRequestRate(request,env,"efficiency_read",20,[user.tenantId,user.id]);
+    return json(await efficiencySnapshot(env,user.tenantId),200,corsHeaders(request,env));
+  }
+  if (path === '/api/operations/historical-recovery') {
+    requireRole(user, ["platform_admin","tenant_admin"]);
+    await enforceRequestRate(request,env,"historical_recovery",12,[user.tenantId,user.id]);
+    if (request.method==="GET") return json(await recoveryOverview(env,user.tenantId),200,corsHeaders(request,env));
+    if (request.method==="POST") return json(await enqueueHistoricalRecovery(env,user.tenantId),202,corsHeaders(request,env));
+    throw new HttpError(405,"Método indisponível.");
+  }
   if (path === '/api/operations/jobs' && request.method === 'GET') return json(await listJobs(env, user.tenantId, offset), 200, corsHeaders(request, env));
   const jobHistoryMatch = path.match(/^\/api\/operations\/jobs\/([^/]+)\/history$/u);
   if (jobHistoryMatch && request.method === 'GET') {
-    const items = await env.DB.prepare(`SELECT attempt, outcome, error, created_at FROM work_job_attempts
-      WHERE job_id = ? AND tenant_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 100`)
+    const items = await env.DB.prepare(`SELECT attempt, outcome, error, created_at FROM (
+        SELECT attempt, outcome, error, created_at FROM work_job_attempts WHERE job_id=?1 AND tenant_id=?2
+        UNION ALL
+        SELECT a.attempt, CASE WHEN a.outcome IN ('classified','human_review_required') THEN 'completed'
+          WHEN a.outcome='started' THEN 'started' ELSE 'failed' END, a.outcome,
+          COALESCE(datetime(a.finished_ms / 1000,'unixepoch'),j.updated_at)
+        FROM work_jobs j JOIN historical_recovery_items r ON r.tenant_id=j.tenant_id AND r.mention_id=j.mention_id
+        JOIN historical_recovery_attempts a ON a.tenant_id=r.tenant_id AND a.mention_id=r.mention_id
+        WHERE j.id=?1 AND j.tenant_id=?2 AND r.source_mode='radar'
+      ) ORDER BY created_at DESC, attempt DESC LIMIT 100`)
       .bind(decodeURIComponent(jobHistoryMatch[1]), user.tenantId).all();
     return json({ items: items.results }, 200, corsHeaders(request, env));
   }
@@ -682,9 +719,25 @@ async function route(request: Request, env: Env): Promise<Response> {
       return json(result, 200, corsHeaders(request, env));
     }
     if (request.method === "POST" && path === "/api/settings/openai/test") {
-      const result = await testOpenAI(await resolveAIEnv(env, user.tenantId));
-      await audit(env, user, user.tenantId, "ai.connection_tested", "tenant", user.tenantId, { model: result.model });
-      return json(result, 200, corsHeaders(request, env));
+      const resolved=await resolveAIEnv(env,user.tenantId);
+      if(env.APP_ENV==="production"){
+        await enforceRequestRate(request,env,"openai_catalog",5,[user.tenantId,user.id]);
+        const { probe } = await readJson<{probe?: unknown}>(request);
+        if (probe !== undefined) {
+          requireRole(user, ["platform_admin", "tenant_admin"]);
+          if (probe !== "text" && probe !== "embedding") throw new HttpError(400,"Tipo de teste inválido.");
+          const checked = await paidOpenAIProbe(resolved, user, probe);
+          await audit(env,user,user.tenantId,"ai.paid_probe", "tenant", user.tenantId, {...checked,probe});
+          return json(checked,200,corsHeaders(request,env));
+        }
+        const models=[resolved.OPENAI_MODEL,...generationModels.map(row=>row.id),...Object.keys(semanticPrices),transcriptionModel];
+        const result=await inspectOpenAIModels(resolved,models);
+        await audit(env,user,user.tenantId,"ai.catalog_checked","tenant",user.tenantId,{available:result.availableModels,selectedAvailable:result.selectedAvailable});
+        return json(result,200,corsHeaders(request,env));
+      }
+      const result=await testOpenAI(resolved);
+      await audit(env,user,user.tenantId,"ai.connection_tested","tenant",user.tenantId,{model:result.model});
+      return json(result,200,corsHeaders(request,env));
     }
   }
   if (request.method === "POST" && path === "/api/auth/logout") {
@@ -697,7 +750,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
   if (request.method === "GET" && path === "/api/auth/me") {
     if(executiveDemo) return json({user:{...user,canApprove:false,executiveDemo:true}},200,corsHeaders(request,env));
-    return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user), aiCoreAvailable: pilotAvailable(env, user), radarAvailable:radarAvailable(env,user), memoryAvailable:memoryAvailable(env), atlasAvailable:atlasAvailable(env), semanticAvailable:semanticAvailable(env), copilotAvailable:copilotFlags(env).available, editorAvailable:editorAvailable(env),voiceAvailable:voiceAvailable(env),radioAvailable:radioAvailable(env)&&ADMIN_ROLES.includes(user.role),forecastAvailable:forecastAvailable(env),responseAvailable:responseAvailable(env),institutionalAvailable:institutionalAvailable(env),pilotAvailable:pilotPreview(env) } }, 200, corsHeaders(request, env));
+    return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user), aiCoreAvailable: pilotAvailable(env, user), radarAvailable:radarAvailable(env,user), memoryAvailable:memoryAvailable(env), atlasAvailable:atlasAvailable(env), semanticAvailable:semanticAvailable(env), copilotAvailable:copilotFlags(env).available, editorAvailable:editorAvailable(env),voiceAvailable:voiceAvailable(env),radioAvailable:radioAvailable(env)&&ADMIN_ROLES.includes(user.role),forecastAvailable:forecastAvailable(env),responseAvailable:responseAvailable(env),institutionalAvailable:institutionalAvailable(env),pilotAvailable:pilotPreview(env),finopsAvailable:finopsAvailable(env,user),customerSuccessAvailable:customerSuccessAvailable(env,user) } }, 200, corsHeaders(request, env));
   }
   if (request.method === "GET" && path === "/api/reports") {
     const report=await generateReport(env,user.tenantId,url.searchParams.get("days"),url.searchParams.get("kind"));
@@ -777,11 +830,11 @@ async function route(request: Request, env: Env): Promise<Response> {
 }
 
 async function scheduleCollections(env: Env, collect = true): Promise<void> {
-  if (env.COLLECTION_ENABLED !== "true") return;
+  if (env.COLLECTION_ENABLED !== "true" && !radarExecutionAllowed(env)) return;
   const tenants = await env.DB.prepare("SELECT id FROM tenants WHERE status = 'active'").all<{ id: string }>();
   for (const tenant of tenants.results) {
     await recoverClassificationJobs(env, tenant.id);
-    if (collect) await createCollectionRun(env, tenant.id, null, "scheduled");
+    if (collect && env.COLLECTION_ENABLED === "true") await createCollectionRun(env, tenant.id, null, "scheduled");
     else { await scheduleRadarTenant(env,tenant.id); await dispatchJobs(env, tenant.id); }
   }
 }
@@ -794,6 +847,11 @@ export default {
     if (env.ENTERPRISE_DEMO==="true"||env.PILOT_PREVIEW_ENABLED==="true") return;
     if (_controller.cron === "17 * * * *") {
       if (env.SHIELD_CLOUDFLARE_INGRESS !== "true") return;
+      const tick = new Date(_controller.scheduledTime);
+      const weekday = tick.getUTCDay();
+      if (env.APP_ENV === "production" && tick.getUTCHours() === 21 && weekday >= 1 && weekday <= 5) {
+        context.waitUntil(refreshPtax(env).catch(() => { console.error("finops.ptax_refresh_failed"); }));
+      }
       context.waitUntil(cleanupRateWindows(env).catch(() => {
         console.error("shield.cleanup_failed");
         throw new Error("Falha ao limpar contadores expirados.");
@@ -806,12 +864,15 @@ export default {
       console.error("voice.maintenance_failed");
       throw new Error("Falha na manutenção do Voice.");
     }));
+    if (_controller.cron === "*/5 * * * *") {
+      context.waitUntil(enqueueHistoricalRecovery(env).catch(() => console.error("historical_recovery.dispatch_failed")));
+    }
     context.waitUntil(scheduleCollections(env, _controller.cron !== "*/5 * * * *"));
     if (env.SENTINEL_ENABLED === "true" && _controller.cron === SENTINEL_CRON) {
       context.waitUntil(scanSentinel(env));
     }
   },
-  async queue(batch: MessageBatch<CollectionMessage|VoiceJob>, env: Env): Promise<void> {
+  async queue(batch: MessageBatch<CollectionMessage|VoiceJob|HistoricalRecoveryMessage>, env: Env): Promise<void> {
     if(env.ENTERPRISE_DEMO==="true"||env.PILOT_PREVIEW_ENABLED==="true"){batch.retryAll({delaySeconds:60});return;}
     for (const message of batch.messages) {
       if (batch.queue === "observa-voice-staging") {
@@ -824,8 +885,13 @@ export default {
         continue;
       }
       if (message.body.kind === "voice") { message.ack(); continue; }
+      if (message.body.kind === "historical_recovery") {
+        try { await processHistoricalRecovery(env,message.body); message.ack(); }
+        catch { if (message.attempts<3) message.retry({delaySeconds:60}); else message.ack(); }
+        continue;
+      }
       try { await executeJob(env, message.body); message.ack(); }
       catch { if (message.attempts < 3) message.retry(); else message.ack(); }
     }
   },
-} satisfies ExportedHandler<Env, CollectionMessage|VoiceJob>;
+} satisfies ExportedHandler<Env, CollectionMessage|VoiceJob|HistoricalRecoveryMessage>;

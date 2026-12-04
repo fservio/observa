@@ -1,3 +1,4 @@
+import {meteredEnvironment} from "../finops/dispatch";
 import type { UserRole, AuthUser, Env } from "../types";
 import { requireSession } from "../auth";
 import { HttpError } from "../http";
@@ -20,7 +21,7 @@ export const allowedModes = (user:AuthUser) => (Object.keys(roles) as Mode[]).fi
 export function copilotFlags(env:Env) {
   const preview=env.APP_ENV==="staging" && env.COPILOT_PREVIEW_ENABLED==="true" &&
     /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/u.test(env.WEB_ORIGIN);
-  const released=env.APP_ENV==="staging" && env.COPILOT_PREVIEW_ENABLED!=="true" && env.COPILOT_ENABLED==="true" &&
+  const released=meteredEnvironment(env) && env.COPILOT_PREVIEW_ENABLED!=="true" && env.COPILOT_ENABLED==="true" &&
     env.COPILOT_RELEASE_APPROVED==="true" && env.COPILOT_AI_EGRESS_ENABLED==="true" && env.AI_CORE_ENABLED==="true";
   return { available:preview||released, preview, released };
 }

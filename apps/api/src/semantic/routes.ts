@@ -1,3 +1,4 @@
+import {meteredEnvironment} from "../finops/dispatch";
 import { requireRole, requireUser } from "../auth";
 import { atlasAvailable } from "../atlas/routes";
 import { activeGrants } from "../atlas/repository";
@@ -36,7 +37,7 @@ function nonce(input:unknown) {
 
 export async function semanticRoute(request:Request,env:Env,user:AuthUser,path:string) {
   if (!path.startsWith("/api/semantic/")) return null;
-  if (env.APP_ENV!=="staging") throw new HttpError(404,"Semantic indisponível.");
+  if (!meteredEnvironment(env)) throw new HttpError(404,"Semantic indisponível.");
   const send=(body:unknown)=>json(body,200,corsHeaders(request,env));
   const checkSession=async()=>{
     const active=await requireUser(request,env);

@@ -3,7 +3,7 @@ import { createSession } from "../src/auth";
 import worker from "../src/index";
 import { inspectMentions, SAMPLE_SQL } from "../src/nexus/adapter";
 import { coverage, territorialAnomaly } from "../src/nexus/coverage";
-import { canonicalUrl } from "../src/nexus/engine";
+import { canonicalUrl, correlate } from "../src/nexus/engine";
 import { testDatabase } from "./database";
 
 const words = "interrupção abastecimento região moradores fiscalização pressão baixa distribuição rede reservatório manutenção vistoria emergencial vazamento";
@@ -13,6 +13,27 @@ const countRows = (sqlite: ReturnType<typeof testDatabase>["sqlite"], table: str
   sqlite.prepare("SELECT COUNT(*) AS n FROM " + table).get()?.n;
 
 describe("Nexus staging", () => {
+  it("excludes archive section labels from thematic correlation while preserving canonical duplicates", () => {
+    const base = { tenantId: "a", title: "Angical - PI", text: words, publishedAt: "2026-12-04T12:00:00Z",
+      municipalityCode: "2200608", categoryCode: "water_test", sourceId: "site" };
+    const signals = [
+      { ...base, id: "sport", url: "https://example.test/angical-tera-rodada-dupla-pelo-campeonato-municipal" },
+      { ...base, id: "business", url: "https://example.test/angical-promove-consultoria-gratuita-para-empresarios" },
+      { ...base, id: "duplicate", url: "https://example.test/angical-tera-rodada-dupla-pelo-campeonato-municipal" },
+      { ...base, id: "water01", title: "Moradores relatam abastecimento irregular no centro",
+        url: "https://example.test/moradores-relatam-abastecimento-irregular-no-centro" },
+      { ...base, id: "water02", title: "Moradores relatam abastecimento irregular no centro",
+        url: "https://example.test/abastecimento-irregular-moradores-reclamam-do-fornecimento" },
+    ];
+    const result = correlate("a", signals);
+    expect(result.weakPublicationTitles).toBe(3);
+    expect(result.complete).toBe(false);
+    expect(result.edges.map(edge => [edge.from, edge.to, edge.kind])).toEqual([
+      ["duplicate", "sport", "same_document"],
+      ["water01", "water02", "possible_republication"],
+    ]);
+  });
+
   it("enforces Shield, the session tenant, role and object ownership, and preserves case links", async () => {
     const { env, sqlite } = testDatabase();
     try {
@@ -67,6 +88,13 @@ describe("Nexus staging", () => {
       expect((await send(analysis, { ...body, expectedTenant: "b" })).status).toBe(403);
       expect((await send(analysis, { ...body, tenantId: "b" })).status).toBe(400);
       expect((await send(analysis, { ...body, days: 30 })).status).toBe(400);
+      const historical = new Date(Date.now() - 50 * 86_400_000).toISOString();
+      const updatePeriod = sqlite.prepare("UPDATE mentions SET published_at = ?, captured_at = ? WHERE id IN ('a1', 'a2', 'b1')");
+      updatePeriod.run(historical, historical);
+      const historicResponse = await send(analysis, { ...body, days: 90 });
+      expect(historicResponse.status).toBe(200);
+      const historicResult = await historicResponse.json() as Awaited<ReturnType<typeof inspectMentions>>;
+      expect(historicResult.mentions.map(mention => mention.id)).toEqual(["a1", "a2"]);
       env.APP_ENV = "production";
       expect((await send(analysis, body)).status).toBe(404);
       expect(countRows(sqlite, "case_mentions")).toBe(2);
@@ -84,7 +112,7 @@ describe("Nexus staging", () => {
       sqlite.prepare(`WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<805)
         INSERT INTO mentions (id, tenant_id, content, content_hash, channel, classification_status, published_at, municipality_code, category_code)
         SELECT 'm'||x, 'a', ?, 'm'||x, 'rss', 'completed', ?, '2211001', 'water_test' FROM n`).run(words, publication);
-      sqlite.prepare("UPDATE mentions SET content = content || substr(quote(zeroblob(2500)),1,2500) WHERE id = 'm800'").run();
+      sqlite.prepare("UPDATE mentions SET content = content || substr(quote(zeroblob(9000)),1,9000) WHERE id = 'm800'").run();
       const result = await inspectMentions(env.DB, "a", start.toISOString(), end.toISOString());
       expect(result).toMatchObject({ processed: 120, scanTruncated: true, sampleTruncated: true, complete: false });
       expect(result.edges).toHaveLength(200);
@@ -118,4 +146,19 @@ it("respects Fortaleza midnight, skips missing or incomparable days and distingu
   expect(coverage(input, [], now).status).toBe("unknown");
   expect(coverage(input, [{ id: "a", state: "error", lastSuccessfulAt: null }], now).status).toBe("blind_spot");
   expect(canonicalUrl("https://example.com/?page=1&sort=2")).not.toBe(canonicalUrl("https://example.com/?sort=2&page=1"));
+});
+
+it("preserves result order while omitting unrelated comparisons", () => {
+  const inputs = Array.from({length:120}, (_, index) => ({
+    id: String(index).padStart(3,"0"), tenantId:"a", title:words, text:words,
+    publishedAt:new Date(Date.UTC(2026,10,16,12,index)).toISOString(),
+    municipalityCode:String(2200000+index), categoryCode:"water_test", sourceId:null,
+    url:index<3?"https://example.test/article":null,
+  }));
+  const result=correlate("a",inputs,{maxSignals:120,maxEdges:2});
+  expect(result.comparedPairs).toBe(3);
+  expect(result.omittedEdges).toBe(1);
+  expect(result.edges.map(edge=>[edge.from,edge.to,edge.kind])).toEqual([
+    ["000","001","same_document"],["000","002","same_document"],
+  ]);
 });

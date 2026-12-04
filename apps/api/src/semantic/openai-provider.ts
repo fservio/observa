@@ -2,7 +2,7 @@ import {assertSpace,bytes,checkVector,type Space} from "./engine";
 import { readBoundedJson } from "../shield/perimeter";
 import type {Provider} from "./gateway";
 export class OpenAIEmbeddingProvider implements Provider {
-  constructor(private key:string,private transport:typeof fetch=fetch,private timeoutMs=15000){}
+  constructor(private key:string,private transport:typeof fetch=(input,init)=>globalThis.fetch(input,init),private timeoutMs=15000){}
   async embed(text:string,space:Space){
     assertSpace(space);
     if(typeof text!=="string"||!text.trim()||bytes(text)>3000||!this.key||
@@ -13,10 +13,10 @@ export class OpenAIEmbeddingProvider implements Provider {
     try {
       const response=await this.transport("https://api.openai.com/v1/embeddings",{
         method:"POST",headers:{"Authorization":`Bearer ${this.key}`,"Content-Type":"application/json"},
-        redirect:"error",signal:controller.signal,
+        redirect:"manual",signal:controller.signal,
         body:JSON.stringify({model:space.model,input:text,dimensions:space.dimensions,encoding_format:"float"})
       });
-      if(!response.ok)throw Error("provider_http_error");
+      if(!response.ok){await response.body?.cancel().catch(()=>{});throw Error("provider_http_error");}
       const raw=await readBoundedJson<unknown>(response,200_000);
       if(!raw||typeof raw!=="object")throw Error("provider_contract");
       const r=raw as {model?:unknown;data?:{index?:unknown;embedding?:unknown}[];usage?:{total_tokens?:unknown;prompt_tokens?:unknown}};

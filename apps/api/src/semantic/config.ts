@@ -1,3 +1,4 @@
+import {meteredEnvironment} from "../finops/dispatch";
 import type { AuthUser, Env } from "../types";
 import { assertSpace, type Space } from "./engine";
 
@@ -9,7 +10,7 @@ export function flags(env:Env) {
   const staging=env.APP_ENV==="staging";
   const preview=staging && env.SEMANTIC_PREVIEW_ENABLED==="true" &&
     /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/u.test(env.WEB_ORIGIN);
-  const released=staging && env.SEMANTIC_PREVIEW_ENABLED!=="true" &&
+  const released=meteredEnvironment(env) && env.SEMANTIC_PREVIEW_ENABLED!=="true" &&
     env.SEMANTIC_ENABLED==="true" && env.SEMANTIC_RELEASE_APPROVED==="true";
   return {available:preview||released,egress:released && env.SEMANTIC_AI_EGRESS_ENABLED==="true"};
 }

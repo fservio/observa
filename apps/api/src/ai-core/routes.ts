@@ -1,3 +1,4 @@
+import {claimMeteredDispatch,meteredEnvironment} from "../finops/dispatch";
 import { resolveAIEnv } from "../ai-settings";
 import { requireRole, requireUser } from "../auth";
 import { corsHeaders, HttpError, json, readJson } from "../http";
@@ -37,7 +38,7 @@ async function mentionAvailable(env: Env, user: AuthUser, id: string) {
 
 export async function aiCoreRoute(request: Request, env: Env, user: AuthUser, path: string, audit: Audit) {
   if (!path.startsWith("/api/ai-core/")) return null;
-  if (env.APP_ENV !== "staging" || env.AI_CORE_ENABLED !== "true") throw new HttpError(404, "Piloto indisponível.", "ai_core_disabled");
+  if (!meteredEnvironment(env) || env.AI_CORE_ENABLED !== "true") throw new HttpError(404, "Piloto indisponível.", "ai_core_disabled");
   requireRole(user, ["platform_admin", "tenant_admin", "operator"]);
   const { method } = request;
   const headers = corsHeaders(request, env);
@@ -129,7 +130,13 @@ export async function aiCoreRoute(request: Request, env: Env, user: AuthUser, pa
   const requestId = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",
     new TextEncoder().encode(JSON.stringify([user.tenantId, user.id, nonce.toLowerCase()])))), b => b.toString(16).padStart(2, "0")).join("");
   const start = Date.now();
-  const options = { config: generationConfig(settings), provider: new OpenAIProvider(resolved.OPENAI_API_KEY),
+  const provider=new OpenAIProvider(resolved.OPENAI_API_KEY);
+  const options = { config: generationConfig(settings), provider: {
+      async generate(...args:Parameters<typeof provider.generate>){
+        await claimMeteredDispatch(env,user.tenantId,"openai",args[3]);
+        return provider.generate(...args);
+      },
+    },
     ledger: new D1Ledger(env.DB, user.id), retrieval: include ? {
       async search(ctx: EvidenceContext, topic: string) {
         const base = await operational.search(ctx,topic);
@@ -145,7 +152,7 @@ export async function aiCoreRoute(request: Request, env: Env, user: AuthUser, pa
         }
       }
     } : operational, id: () => requestId,
-    beforeGenerate: include ? validateSnapshot : undefined,
+    beforeGenerate: include || env.APP_ENV==="production" ? validateSnapshot : undefined,
     // The generation prompt receives a fixed question, including after optional embedding retrieval.
     providerQuestion: task === "briefing" ? "Elabore um briefing interno com esta fonte." : "Elabore um rascunho sujeito a revisão com esta fonte.",
   };
@@ -157,7 +164,7 @@ export async function aiCoreRoute(request: Request, env: Env, user: AuthUser, pa
   } catch (error) {
     const code = error instanceof CoreError || error instanceof HttpError ? error.code : "ai_core_error";
     await audit("ai_core.generation_failed", requestId, { task, code, latencyMs: Date.now() - start });
-    if (error instanceof HttpError) throw error;
+    if (error instanceof HttpError || (error instanceof Error && /\bfinops_(rate|budget)_unavailable\b/u.test(error.message))) throw error;
     const [status, message] = errors[code] ?? [502, "O AI Core não conseguiu entregar um resultado verificável."];
     throw new HttpError(status, message, code);
   }

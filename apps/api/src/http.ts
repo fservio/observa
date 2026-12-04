@@ -50,6 +50,12 @@ export function handleError(error: unknown, request: Request, env: Env): Respons
     return json({ error: error.code, message: error.message }, error.status, headers);
   }
 
+  if (error instanceof Error && /\bfinops_rate_unavailable\b/u.test(error.message)) {
+    return json({error:"finops_rate_unavailable",message:"Cotação PTAX indisponível para novas despesas em dólar."},503,headers);
+  }
+  if (error instanceof Error && /\bfinops_budget_unavailable\b/u.test(error.message)) {
+    return json({error:"finops_budget_unavailable",message:"A reserva excede o saldo ou a prioridade permitida neste mês."},409,headers);
+  }
   return json(
     { error: "internal_error", message: "Não foi possível concluir a solicitação." },
     500,

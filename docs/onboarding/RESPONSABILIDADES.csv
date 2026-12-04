@@ -1,0 +1,17 @@
+﻿tenant,papel,titular_ref,substituto_ref,permissao_proposta,evidencia_ref,status
+ADT,patrocinador,,,aceite,,pendente
+ADT,operacao,,,confirmacao tecnica,,pendente
+ADT,comunicacao_autor,,,redigir,,pendente
+ADT,comunicacao_aprovador,,,aprovar independentemente,,pendente
+ADT,institucional,,,validar compromissos,,pendente
+ADT,ti_seguranca,,,autorizar acessos,,pendente
+ADT,privacidade_juridico,,,validar tratamento,,pendente
+ADT,revisor_independente,,,avaliar evidencias,,pendente
+ADP,patrocinador,,,aceite,,pendente
+ADP,operacao,,,confirmacao tecnica,,pendente
+ADP,comunicacao_autor,,,redigir,,pendente
+ADP,comunicacao_aprovador,,,aprovar independentemente,,pendente
+ADP,institucional,,,validar compromissos,,pendente
+ADP,ti_seguranca,,,autorizar acessos,,pendente
+ADP,privacidade_juridico,,,validar tratamento,,pendente
+ADP,revisor_independente,,,avaliar evidencias,,pendente

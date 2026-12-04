@@ -34,6 +34,7 @@ const incident = {
 };
 const editorRef:Check = v => record(v) && Object.keys(v).length===3 && id(v.id) && id(v.version) && text(1200)(v.quote);
 const schemas: Schema[] = [
+  ["POST", /^\/api\/customer-success\/onboarding\/[a-z_]+$/, {action:text(10),reference:text(150),revision:integer}],
   ["POST", /^\/api\/institutional\/22\d{5}\/(records|commitments)\/[^/]+$/, {expected:integer,nonce:text(36),command:config}],
   ["POST", /^\/api\/response\/rooms\/[^/]+\/command$/, {expectedSeq:integer,nonce:text(36),command:config}],
   ["POST", /^\/api\/radio\/workers$/, {id,hash:text(64),expires:text(64)}],
@@ -91,6 +92,8 @@ const schemas: Schema[] = [
   ["PATCH", /^\/api\/cases\/[^/]+$/, { ...note, status: id, assignedTo: nullable(id) }],
   ["POST", /^\/api\/drafts\/[^/]+\/approve$/, { content: text(20_000) }],
   ["POST", /^\/api\/settings\/openai$/, { model: text(120), enabled: boolean, apiKey: text(2048) }],
+  ["POST", /^\/api\/finops\/reconcile$/, {id,cents:integer,reference:id}],
+  ["POST", /^\/api\/settings\/openai\/test$/, { probe: value => value === "text" || value === "embedding" }],
   ["POST", /^\/api\/web-discoveries\/[^/]+\/review$/, { action: id, content: text(30000), title: text(500), confirmed: boolean }],
 ];
 

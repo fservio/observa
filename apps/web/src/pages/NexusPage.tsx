@@ -91,6 +91,7 @@ export function NexusPage({ user }: { user: User }) {
     <form className="nexus-controls" onSubmit={analyze}>
       <label>Período de publicação<select value={days} disabled={pending} onChange={e => setDays(Number(e.target.value))}>
         <option value={1}>Últimas 24 horas</option><option value={2}>Últimas 48 horas</option><option value={7}>Últimos 7 dias</option>
+        <option value={90}>Últimos 90 dias · histórico</option>
       </select></label>
       <button className="primary-button" disabled={pending}>Analisar relações</button>
     </form>
@@ -105,6 +106,7 @@ export function NexusPage({ user }: { user: User }) {
         {!result.complete && <p className="settings-warning" role="status">
           Amostra incompleta. {result.scanTruncated ? "Há mais capturas que o limite consultado. " : ""}
           {result.sampleTruncated ? "Há mais menções elegíveis que o limite analisado. " : ""}
+          {result.weakPublicationTitles ? `${result.weakPublicationTitles} títulos insuficientes para correlação temática. ` : ""}
           {result.textTruncated ? `${result.textTruncated} textos analisados parcialmente. ` : ""}
           {result.invalidTimeIds.length ? `${result.invalidTimeIds.length} datas rejeitadas na validação. ` : ""}
           {result.omittedEdges ? `${result.omittedEdges} relações além do limite de exibição.` : ""}

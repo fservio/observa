@@ -1,4 +1,4 @@
-import { restrictExecutiveDemo } from "./executive-demo";
+import { executiveDemoEvidence, restrictExecutiveDemo } from "./executive-demo";
 import { available as institutionalAvailable } from "./institutional/repository";
 import { institutionalRoute } from "./institutional/route";
 import { available as responseAvailable } from "./response/repository";
@@ -544,6 +544,10 @@ async function route(request: Request, env: Env): Promise<Response> {
   const expectedContext = request.headers.get("X-Observa-Context");
   if (expectedContext !== null && expectedContext !== encodeURIComponent(JSON.stringify([user.tenantId, user.id]))) {
     throw new HttpError(403, "A sessão mudou. Reabra o Observa para continuar.", "session_context_changed");
+  }
+  if (path === "/api/executive-demo/evidence" && request.method === "GET") {
+    if (!executiveDemo) throw new HttpError(404, "Jornada executiva indisponível.");
+    return json(await executiveDemoEvidence(env,user.tenantId),200,corsHeaders(request,env));
   }
   const sentinel = await sentinelRoute(request, env, user, path);
   if (sentinel) return sentinel;

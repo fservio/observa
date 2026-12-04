@@ -38,7 +38,7 @@ export function json(
 
 export async function readJson<T>(request: Request): Promise<T> {
   const path = apiPath(request);
-  const maxBytes = path === "/api/auth/login" || path === "/api/auth/bootstrap" || path === "/api/copilot/ask" ? 8192 : path.startsWith("/api/editor/") ? 65536 : 262144;
+  const maxBytes = path === "/api/auth/login" || path === "/api/auth/bootstrap" || path === "/api/copilot/ask" ? 8192 : path.startsWith("/api/response/") ? 16384 : path.startsWith("/api/editor/") ? 65536 : 262144;
   const body = await readBoundedJson<Record<string, unknown>>(request, maxBytes);
   validateBody(path, request.method, body);
   return body as T;

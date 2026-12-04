@@ -1,5 +1,7 @@
 # OBS-026C · Carga histórica e ativação interna
 
+Registro histórico. A OBS-026D substituiu a exigência geral de conciliação prévia para novas despesas com orçamento mensal vigente. A OBS-027B autoriza especificamente a recuperação histórica limitada. Consulte [OBS-026D](OBS-026D.md) e [OBS-027B](OBS-027B.md).
+
 Verificação em 4 de dezembro de 2026. A versão do Worker `9ec2316e-b8e5-4787-8b4c-5d53eed46ffc` foi publicada a partir do commit `cf52afe19d4068c3641ebf8807c130dea7488a4b`. A migração `0034_bootstrap_origin.sql` já estava aplicada. Os agendamentos do Worker foram preservados e o agendamento de coleta permanece bloqueado pela configuração.
 
 ## Dados em produção

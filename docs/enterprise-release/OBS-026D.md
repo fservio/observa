@@ -1,5 +1,7 @@
 # OBS-026D · Orçamento operacional mensal
 
+A autorização OBS-027B acrescenta o sublimite de R$ 20, dentro do teto compartilhado, para a recuperação das falhas históricas em lotes. Consulte [OBS-027B](OBS-027B.md).
+
 Publicação em 4 de dezembro de 2026. Commit `f018774`. Worker `97780f52-42c9-4824-bb57-22d95ef25c7b`. Migração D1 `0035_finops_monthly.sql`.
 
 ## Política em vigor

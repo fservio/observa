@@ -1,0 +1,52 @@
+{
+  "environment": "local Wrangler/D1, synthetic fixtures",
+  "requests": 15,
+  "p50Ms": 34.28,
+  "p95Ms": 46.55,
+  "providerCalls": 0,
+  "costUsd": 0,
+  "scenarios": [
+    {
+      "id": "agua",
+      "triageMs": 72.03,
+      "assignmentMs": 103.22,
+      "reviewMs": 305.07,
+      "closeStatuses": [
+        201,
+        409
+      ],
+      "sla": "completed_on_time",
+      "closedTimelineEvents": 8,
+      "currentRevision": 11,
+      "crossTenantDenied": true
+    },
+    {
+      "id": "conta",
+      "triageMs": 54.29,
+      "assignmentMs": 82.89,
+      "reviewMs": 282.2,
+      "closeStatuses": [
+        201,
+        409
+      ],
+      "sla": "completed_on_time",
+      "closedTimelineEvents": 8,
+      "currentRevision": 9,
+      "crossTenantDenied": true
+    },
+    {
+      "id": "multi",
+      "triageMs": 61.16,
+      "assignmentMs": 139.7,
+      "reviewMs": 341.65,
+      "closeStatuses": [
+        201,
+        409
+      ],
+      "sla": "completed_on_time",
+      "closedTimelineEvents": 8,
+      "currentRevision": 9,
+      "crossTenantDenied": true
+    }
+  ]
+}

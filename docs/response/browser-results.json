@@ -1,0 +1,37 @@
+[
+  {
+    "width": 320,
+    "pageOverflow": false,
+    "keyboardSelection": true,
+    "keyboardContext": true,
+    "zoom200": false
+  },
+  {
+    "width": 390,
+    "pageOverflow": false,
+    "keyboardSelection": true,
+    "keyboardContext": true,
+    "zoom200": false
+  },
+  {
+    "width": 768,
+    "pageOverflow": false,
+    "keyboardSelection": true,
+    "keyboardContext": true,
+    "zoom200": false
+  },
+  {
+    "width": 1024,
+    "pageOverflow": false,
+    "keyboardSelection": true,
+    "keyboardContext": true,
+    "zoom200": false
+  },
+  {
+    "width": 1440,
+    "pageOverflow": false,
+    "keyboardSelection": true,
+    "keyboardContext": true,
+    "zoom200": true
+  }
+]

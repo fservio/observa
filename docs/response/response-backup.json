@@ -1,0 +1,10 @@
+{
+  "integrity": "ok",
+  "foreign_key_violations": 0,
+  "events": 29,
+  "rooms": 3,
+  "audit": 29,
+  "synthetic": true,
+  "snapshotSha256": "2be747f0b89ec343533a728dfe8cf5cd345e2cca36a4a6b979bf15e8e95779b3",
+  "backupAndReadMs": 124.71
+}

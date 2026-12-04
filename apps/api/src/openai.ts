@@ -97,7 +97,7 @@ export async function testOpenAI(env: Env) {
   return { ok: true, model: result.model };
 }
 
-export async function inspectOpenAIModels(env:Env,allowedModels:readonly string[],transport:typeof fetch=fetch) {
+export async function inspectOpenAIModels(env:Env,allowedModels:readonly string[],transport:typeof fetch=(input,init)=>fetch(input,init)) {
   if(!env.OPENAI_API_KEY)throw new HttpError(503,"Credencial OpenAI da organização indisponível.","ai_not_configured");
   let reply:Response;
   try {
@@ -105,7 +105,8 @@ export async function inspectOpenAIModels(env:Env,allowedModels:readonly string[
       method:"GET",headers:{Authorization:"Bearer "+env.OPENAI_API_KEY,Accept:"application/json"},
       redirect:"error",signal:AbortSignal.timeout(10000),
     });
-  }catch{
+  }catch(error){
+    console.warn("openai.catalog_transport_failed",{name:error instanceof Error?error.name:"unknown"});
     throw new HttpError(502,"Não foi possível consultar o catálogo da OpenAI.","ai_catalog_unavailable");
   }
   if(!reply.ok){

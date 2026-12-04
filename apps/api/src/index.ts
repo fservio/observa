@@ -504,14 +504,25 @@ async function runDraft(request: Request, env: Env, user: AuthUser): Promise<Res
   const context = await operationalContext(env, user.tenantId, body.mentionId);
   const evidence = context.map(item => ({ id: String(item.id), tenantId: user.tenantId, text: String(item.public_message), status: "verified" as const }));
   const runId = crypto.randomUUID();
-  const result = await generateMeteredMentionDraft(await resolveAIEnv(env, user.tenantId), user, await createSafetyIdentifier(user.tenantId, user.id), {
-    mention: mention.content,
-    format: body.format!,
-    // Verified context comes exclusively from the database, never from client facts.
-    verifiedContext: context.map(({id, municipality, affected_areas_json, public_message}) =>
-      JSON.stringify({id, municipality, affected_areas_json, public_message})),
-    knowledge: [],
-  }, "mention-draft:" + runId);
+  const result = env.APP_ENV === "production" && context.length === 0
+    ? {
+      data: {
+        response: body.format === "instagram_comment"
+          ? "Agradecemos por compartilhar. Consulte os canais oficiais da concessionária para verificar as informações aplicáveis ao seu caso."
+          : "As informações divulgadas requerem verificação. Detalhes e orientações devem ser confirmados pelos canais oficiais da concessionária.",
+        confirmedFacts: [], unconfirmedPoints: ["Não há confirmação operacional vinculada a esta publicação."],
+        warnings: ["Modelo de resposta inicial. Inclua detalhes somente após confirmação operacional."], sourcesUsed: [],
+      },
+      model: "template:initial-response", usage: undefined,
+    }
+    : await generateMeteredMentionDraft(await resolveAIEnv(env, user.tenantId), user, await createSafetyIdentifier(user.tenantId, user.id), {
+      mention: mention.content,
+      format: body.format!,
+      // Verified context comes exclusively from the database, never from client facts.
+      verifiedContext: context.map(({id, municipality, affected_areas_json, public_message}) =>
+        JSON.stringify({id, municipality, affected_areas_json, public_message})),
+      knowledge: [],
+    }, "mention-draft:" + runId);
   const output = result.data;
   const lists = [output?.confirmedFacts, output?.unconfirmedPoints, output?.warnings, output?.sourcesUsed];
   if (typeof output?.response !== "string" || !output.response.trim() || output.response.length > 20_000 ||

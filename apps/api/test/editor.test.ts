@@ -202,3 +202,23 @@ it("rejects a decision when the evidence is revoked after revalidation and immed
     expect((await read(await reviewer.get(item),200)).revisions[0].body).toBeNull();
   } finally { db.sqlite.close(); }
 });
+
+
+it("lets authors draft before assigning an independent reviewer", async () => {
+  const db=setup();
+  try {
+    const author=await session(db), reviewer=await session(db,"reviewer"), other=await session(db,"other");
+    const input={format:"nota",title:"Minuta inicial sem revisor",nonce:crypto.randomUUID()};
+    const created=await read(await author.get("/drafts",input),201);
+    const item="/drafts/"+created.id;
+    expect((await read(await author.get(item),200)).draft).toMatchObject({assignedReviewer:null});
+    await read(await author.get(item+"/revisions",{expectedRevision:0,body:"Minuta com referência aprovada.",refs:[fact]}),201);
+    await read(await reviewer.get(item),404);
+    await read(await author.get(item+"/reviewer",{reviewerId:"other"}),409);
+    await read(await author.get(item+"/reviewer",{reviewerId:"user-a"}),409);
+    await read(await author.get(item+"/reviewer",{reviewerId:"reviewer"}),200);
+    expect((await read(await author.get("/drafts",input),201)).id).toBe(created.id);
+    await read(await other.get(item),404);
+    await read(await reviewer.get(item+"/decision",review),201);
+  } finally { db.sqlite.close(); }
+});

@@ -53,6 +53,7 @@ const schemas: Schema[] = [
   ["POST", /^\/api\/editor\/drafts\/[^/]+\/revisions$/, {expectedRevision:integer,body:text(12000),refs:array(20,editorRef)}],
   ["POST", /^\/api\/editor\/drafts\/[^/]+\/decision$/, {revision:integer,decision:id,reason:text(2000),checklist:map(boolean)}],
   ["POST", /^\/api\/editor\/drafts\/[^/]+\/generation$/, {expectedRevision:integer,municipality:text(7),nonce:text(36)}],
+  ["POST", /^\/api\/editor\/drafts\/[^/]+\/reviewer$/, {reviewerId:id}],
   ["POST", /^\/api\/editor\/drafts\/[^/]+\/seal$/, {}],
   ["POST", /^\/api\/editor\/sources$/, {term:text(160)}],
   ["POST", /^\/api\/copilot\/ask$/, {mode:id,question:text(1600),municipality:text(7),nonce:text(36),sessionRevision:text(64),useSemantic:boolean}],

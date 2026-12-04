@@ -121,7 +121,7 @@ function Studio({options,userId}:{options:Options;userId:string}) {
     const data=new FormData(e.currentTarget);
     void mutate(async()=>{
       const created=await call<{id:string}>("drafts",{title:data.get("title"),format:data.get("format"),
-        reviewerId:data.get("reviewer"),nonce:createNonce.current});
+        nonce:createNonce.current});
       createNonce.current=crypto.randomUUID();
       await list();choose(created.id);
     },"Minuta criada.");
@@ -160,8 +160,6 @@ function Studio({options,userId}:{options:Options;userId:string}) {
           <form className="editor-fields" onSubmit={create}>
             <label>Título<input name="title" required maxLength={240} /></label>
             <label>Formato da minuta<select name="format">{Object.entries(formats).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
-            <label>Responsável pela revisão<select name="reviewer" required><option value="">Selecione o revisor</option>
-              {options.reviewers.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
             <button className="primary-button" disabled={busy}>Criar minuta</button>
           </form>
         </details>}
@@ -169,12 +167,22 @@ function Studio({options,userId}:{options:Options;userId:string}) {
       {detail&&<section className="panel editor-panel" aria-labelledby="editor-detail">
         <h2 id="editor-detail">{detail.draft.title}</h2>
         <p>{formats[detail.draft.format]} · {statuses[detail.draft.status]}</p>
-        <p>Criada por {detail.draft.authorName} · Revisão atribuída a {detail.draft.assignedName??"ninguém"}</p>
+        <p>Criada por {detail.draft.authorName} · {detail.draft.assignedName ? `Revisão atribuída a ${detail.draft.assignedName}` : "Revisão ainda sem responsável"}</p>
         {options.canEdit&&detail.draft.creatorId===userId&&<RevisionForm key={[detail.draft.id,detail.draft.revision,current?.evidenceAvailable].join(":")}
           current={current} busy={busy} municipalities={options.municipalities}
           search={async(term)=>(await call<{sources:Source[]}>("sources",{term})).sources}
           save={(body,refs)=>void mutate(()=>update("revisions",{expectedRevision:detail.draft.revision,body,refs}),"Nova versão registrada.")}
           generate={(municipality,nonce)=>void mutate(()=>update("generation",{expectedRevision:detail.draft.revision,municipality,nonce}),"Minuta assistida registrada para revisão.")} />}
+        {current&&options.canEdit&&detail.draft.creatorId===userId&&!detail.draft.assignedReviewer&&options.reviewers.length>0&&
+          <form className="editor-fields" onSubmit={event=>{
+            event.preventDefault();
+            const reviewerId=new FormData(event.currentTarget).get("reviewer");
+            void mutate(()=>update("reviewer",{reviewerId}),"Revisor atribuído.");
+          }}>
+            <label>Enviar para revisão<select name="reviewer" required defaultValue=""><option value="" disabled>Selecione o revisor</option>
+              {options.reviewers.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
+            <button className="secondary-button" disabled={busy}>Atribuir revisão</button>
+          </form>}
         {current&&options.canReview&&detail.draft.assignedReviewer===userId&&!current.decision&&<ReviewForm
           key={detail.draft.id+":"+current.revision} current={current} busy={busy}
           submit={(decision,reason,checklist)=>void mutate(()=>update("decision",{revision:current.revision,decision,reason,checklist}),"Decisão registrada.")} />}

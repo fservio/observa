@@ -119,21 +119,37 @@ export class EditorRepository {
     }))};
   }
 
-  async create(raw:unknown, reviewer:string, nonce:string) {
+  async create(raw:unknown, reviewer:string|null, nonce:string) {
     const {format,title}=parseDraft(raw);
     const id=crypto.randomUUID();
     const write=this.query(`INSERT INTO editor_drafts(tenant_id,id,creator_id,format,title,reviewer_id,create_nonce,created_at)
       SELECT a.tenant_id,?,a.id,?,?,?,?,CURRENT_TIMESTAMP FROM actor a WHERE ${writeRole} AND
-      EXISTS(SELECT 1 FROM users u WHERE u.id=? AND u.tenant_id=a.tenant_id AND u.id<>a.id AND
-        u.status='active' AND u.can_approve=1 AND u.role IN ('platform_admin','tenant_admin','director'))
-      ON CONFLICT(tenant_id,creator_id,create_nonce) DO NOTHING`,id,format,title,reviewer,nonce,reviewer);
+      (? IS NULL OR EXISTS(SELECT 1 FROM users u WHERE u.id=? AND u.tenant_id=a.tenant_id AND u.id<>a.id AND
+        u.status='active' AND u.can_approve=1 AND u.role IN ('platform_admin','tenant_admin','director')))
+      ON CONFLICT(tenant_id,creator_id,create_nonce) DO NOTHING`,id,format,title,reviewer,nonce,reviewer,reviewer);
     if(await this.change(write,"editor.created",id,{format})) return {id};
     const previous=await this.query(`SELECT d.id FROM actor a JOIN editor_drafts d ON d.tenant_id=a.tenant_id AND d.creator_id=a.id
-      WHERE ${writeRole} AND d.create_nonce=? AND d.format=? AND d.title=? AND d.reviewer_id=? AND julianday(d.expires_at)>julianday('now')
+      WHERE ${writeRole} AND d.create_nonce=? AND d.format=? AND d.title=? AND (? IS NULL OR d.reviewer_id=?) AND julianday(d.expires_at)>julianday('now')
       AND NOT EXISTS(SELECT 1 FROM editor_seals s WHERE s.tenant_id=d.tenant_id AND s.draft_id=d.id)`,
-      nonce,format,title,reviewer).first<{id:string}>();
+      nonce,format,title,reviewer,reviewer).first<{id:string}>();
     if(!previous) throw conflict();
     return previous;
+  }
+
+  async assignReviewer(id:string, reviewerId:string) {
+    const draft=await this.current(id);
+    if(draft.creatorId!==this.session.user.id) throw absent();
+    if(draft.assignedReviewer===reviewerId) return {assigned:true};
+    const write=this.query(`UPDATE editor_drafts AS owned SET reviewer_id=?
+      WHERE owned.id=? AND owned.reviewer_id IS NULL AND EXISTS(
+        SELECT 1 FROM actor a JOIN editor_current d ON d.tenant_id=a.tenant_id AND d.draft_id=owned.id
+        JOIN users u ON u.tenant_id=a.tenant_id AND u.id=? AND u.id<>a.id AND u.status='active'
+          AND u.can_approve=1 AND u.role IN ('platform_admin','tenant_admin','director')
+        WHERE owned.tenant_id=a.tenant_id AND d.creator_id=a.id AND ${writeRole} AND ${visible}
+      )`,reviewerId,id,reviewerId);
+    if(!await this.change(write,"editor.reviewer_assigned",id,{reviewerId}) &&
+      (await this.current(id)).assignedReviewer!==reviewerId) throw conflict();
+    return {assigned:true};
   }
 
   async sources(term:string, refs?:readonly Ref[]) {

@@ -61,9 +61,10 @@ export async function editorRoute(request:Request,env:Env,user:AuthUser,path:str
         return send({drafts:rows.slice(0,100),truncated:rows.length>100});
       }
       if(request.method==="POST") {
-        const {reviewerId,nonce,...draft}=await readJson<{reviewerId:string;nonce:string;format:unknown;title:unknown}>(request);
-        if(!uuid.test(nonce)||(typeof reviewerId!=="string"||!reviewerId)) throw new EditorialError("invalid_draft");
-        return send(await repo.create(draft,reviewerId,nonce),201);
+        const {reviewerId,nonce,...draft}=await readJson<{reviewerId?:string|null;nonce:string;format:unknown;title:unknown}>(request);
+        if(!uuid.test(nonce)||(reviewerId!=null&&(typeof reviewerId!=="string"||!reviewerId)))
+          throw new EditorialError("invalid_draft");
+        return send(await repo.create(draft,reviewerId??null,nonce),201);
       }
     }
     if(path==="/api/editor/sources"&&request.method==="POST") {
@@ -72,11 +73,16 @@ export async function editorRoute(request:Request,env:Env,user:AuthUser,path:str
       const rows=await repo.sources(term.trim());
       return send({sources:rows.map(({tenantId,text,...source})=>({...source,text:excerpt(text)}))});
     }
-    const match=path.match(/^\/api\/editor\/drafts\/([^/]+)(?:\/(revisions|decision|generation|seal))?$/u);
+    const match=path.match(/^\/api\/editor\/drafts\/([^/]+)(?:\/(revisions|decision|generation|reviewer|seal))?$/u);
     if(!match||!uuid.test(match[1])) throw new HttpError(404,"Minuta indisponível.");
     const [,id,action]=match;
     if(!action&&request.method==="GET") return send(await repo.detail(id));
     if(request.method!=="POST") throw new HttpError(405,"Método indisponível.");
+    if(action==="reviewer") {
+      const {reviewerId}=await readJson<{reviewerId?:string}>(request);
+      if(typeof reviewerId!=="string"||!reviewerId) throw new EditorialError("invalid_draft");
+      return send(await repo.assignReviewer(id,reviewerId));
+    }
     if(action==="revisions") return send(await repo.saveHuman(id,await readJson(request)),201);
     if(action==="decision") return send(await repo.decide(id,await readJson(request)),201);
     if(action==="seal") { await readJson(request); return send(await repo.seal(id)); }

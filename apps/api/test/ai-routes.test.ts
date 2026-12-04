@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { saveAISettings } from "../src/ai-settings";
+import { linkIncident, saveIncident } from "../src/incidents";
+import type { AuthUser } from "../src/types";
 import { createSession, sessionCookie } from "../src/auth";
 import { testDatabase } from "./database";
 
@@ -99,6 +101,18 @@ it("makes the production draft writable after metered dispatch and masks contact
       ]});
     });
     vi.stubGlobal("fetch",provider);
+    const initial = await send();
+    expect(initial.status).toBe(200);
+    expect(await initial.json()).toMatchObject({status:"draft",confirmedFacts:[],sourcesUsed:[]});
+    expect(sqlite.prepare("SELECT model FROM ai_runs").get()).toEqual({model:"template:initial-response"});
+    const actor = {id:"user-a",tenantId:"a",role:"operator"} as AuthUser;
+    sqlite.exec("UPDATE mentions SET municipality_code='2211001' WHERE id='public'");
+    const incident = await saveIncident(env,actor,null,{title:"Manutenção",incidentType:"works",
+      municipalityCode:"2211001",affectedAreas:"Centro",publicMessage:"Manutenção localizada no Centro.",
+      status:"confirmed",startedAt:new Date(Date.now()-60_000).toISOString(),
+      validUntil:new Date(Date.now()+3_600_000).toISOString(),confirmationSource:"Registro interno do cenário de teste",
+      note:"Confirmado no cenário de teste.",confirmed:true});
+    await linkIncident(env,actor,"public",{incidentId:incident.item.id,incidentVersion:0,version:0,note:"Mesmo local"});
     const denied = await send();
     expect(denied.status, await denied.text()).toBe(429);
     expect(provider).not.toHaveBeenCalled();
@@ -107,7 +121,7 @@ it("makes the production draft writable after metered dispatch and masks contact
     const result = await send();
     expect(result.status).toBe(200);
     expect(await result.json()).toMatchObject({status:"draft",response:"Agradecemos o aviso. Vamos apurar o relato."});
-    expect(sqlite.prepare("SELECT status FROM mention_response_drafts").get()).toEqual({status:"draft"});
+    expect(sqlite.prepare("SELECT status,count(*) n FROM mention_response_drafts GROUP BY status").get()).toEqual({status:"draft",n:2});
     expect(sqlite.prepare("SELECT state FROM finops_obligations").get()).toEqual({state:"uncertain"});
   } finally { sqlite.close(); }
 });

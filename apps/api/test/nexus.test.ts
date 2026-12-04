@@ -91,7 +91,7 @@ describe("Nexus staging", () => {
       sqlite.prepare(`WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<805)
         INSERT INTO mentions (id, tenant_id, content, content_hash, channel, classification_status, published_at, municipality_code, category_code)
         SELECT 'm'||x, 'a', ?, 'm'||x, 'rss', 'completed', ?, '2211001', 'water_test' FROM n`).run(words, publication);
-      sqlite.prepare("UPDATE mentions SET content = content || substr(quote(zeroblob(2500)),1,2500) WHERE id = 'm800'").run();
+      sqlite.prepare("UPDATE mentions SET content = content || substr(quote(zeroblob(9000)),1,9000) WHERE id = 'm800'").run();
       const result = await inspectMentions(env.DB, "a", start.toISOString(), end.toISOString());
       expect(result).toMatchObject({ processed: 120, scanTruncated: true, sampleTruncated: true, complete: false });
       expect(result.edges).toHaveLength(200);

@@ -30,7 +30,7 @@ interface MentionRow {
 
 export const NEXUS_PERIODS = [1, 2, 7, 90] as const;
 
-export const limits = { signals: 120, edges: 200, candidates: 800, maxHours: 48, text: 2500 } as const;
+export const limits = { signals: 120, edges: 200, candidates: 800, maxHours: 48, text: 8500 } as const;
 
 // First walk the tenant/captured index with a hard row cap. Date formats in published_at
 // vary across collectors, so normalize only inside that bounded candidate set.
@@ -45,8 +45,8 @@ export const SAMPLE_SQL = `WITH scanned AS MATERIALIZED (
   ORDER BY julianday(published_at) DESC, id LIMIT 121
 )
 SELECT m.id, m.tenant_id, substr(m.title, 1, 500) AS title,
-  substr(m.content, 1, 2000) AS content,
-  CASE WHEN length(m.title) > 500 OR length(m.content) > 2000 THEN 1 ELSE 0 END AS text_cut,
+  substr(m.content, 1, 8000) AS content,
+  CASE WHEN length(m.title) > 500 OR length(m.content) > 8000 THEN 1 ELSE 0 END AS text_cut,
   m.captured_at, m.published_at, m.municipality_code, m.municipality, m.category_code, m.category, m.canonical_url,
   s.id AS source_id, s.name AS source_name, m.channel,
   s.status AS source_state, s.last_collected_at,

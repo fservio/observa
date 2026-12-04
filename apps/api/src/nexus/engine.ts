@@ -1,4 +1,4 @@
-export const VERSION = "nexus-0.1.0";
+export const VERSION = "nexus-0.2.0";
 export interface Signal {
   id: string; tenantId: string; title: string; text: string;
   publishedAt: string; municipalityCode: string | null; categoryCode: string | null;
@@ -60,10 +60,27 @@ export function correlate(tenantId: string, signals: readonly Signal[], options:
   const prepared=signals.map(s=>({s,t:parseTime(s.publishedAt),words:tokens(s.title+" "+s.text),url:canonicalUrl(s.url)}));
   const invalidTimeIds=prepared.filter(x=>!Number.isFinite(x.t)).map(x=>x.s.id);
   const rows=prepared.filter(x=>Number.isFinite(x.t)).sort((a,b)=>a.t-b.t||a.s.id.localeCompare(b.s.id));
-  const edges: Edge[]=[]; let omittedEdges=0;
-  for(let i=0;i<rows.length;i++) for(let j=i+1;j<rows.length;j++){
-    const a=rows[i],b=rows[j],hours=(b.t-a.t)/HOUR;
-    if(hours>maxHours) break;
+  const byUrl = new Map<string, number[]>();
+  const byContext = new Map<string, number[]>();
+  const contextKey = (signal: Signal) => validCode(signal.municipalityCode) && signal.categoryCode?.trim()
+    ? JSON.stringify([signal.municipalityCode, signal.categoryCode]) : null;
+  rows.forEach((row, index) => {
+    addPosition(byUrl, row.url, index);
+    addPosition(byContext, contextKey(row.s), index);
+  });
+  const edges: Edge[]=[]; let omittedEdges=0, comparedPairs=0;
+  for(let i=0;i<rows.length;i++){
+    const a = rows[i], key = contextKey(a.s);
+    const urls = a.url ? byUrl.get(a.url)! : [];
+    const contexts = key ? byContext.get(key)! : [];
+    let u = firstAfter(urls, i), c = firstAfter(contexts, i);
+    while (u < urls.length || c < contexts.length) {
+      const j = Math.min(urls[u] ?? Infinity, contexts[c] ?? Infinity);
+      if (urls[u] === j) u++;
+      if (contexts[c] === j) c++;
+      const b = rows[j], hours=(b.t-a.t)/HOUR;
+      if(hours>maxHours) break;
+      comparedPairs++;
     const sameCity=validCode(a.s.municipalityCode)&&a.s.municipalityCode===b.s.municipalityCode;
     const sameCategory=!!a.s.categoryCode?.trim()&&a.s.categoryCode===b.s.categoryCode;
     const sameUrl = !!a.url && a.url === b.url;
@@ -82,8 +99,26 @@ export function correlate(tenantId: string, signals: readonly Signal[], options:
       if(edges.length<maxEdges) edges.push({from:a.s.id,to:b.s.id,kind,similarity:Math.round(sim*1000)/1000,hours:Math.round(hours*100)/100,reasons:[...reasons,"within_time_window"]});
       else omittedEdges++;
     }
+    }
   }
-  return {version:VERSION,edges,invalidTimeIds,omittedEdges,processed:rows.length,complete:omittedEdges===0&&invalidTimeIds.length===0};
+  return {version:VERSION,edges,invalidTimeIds,omittedEdges,comparedPairs,processed:rows.length,complete:omittedEdges===0&&invalidTimeIds.length===0};
+}
+
+function addPosition(groups: Map<string, number[]>, key: string | null, index: number) {
+  if (key === null) return;
+  const group = groups.get(key);
+  if (group) group.push(index);
+  else groups.set(key, [index]);
+}
+
+function firstAfter(positions: number[], index: number) {
+  let start = 0, end = positions.length;
+  while (start < end) {
+    const middle = (start + end) >>> 1;
+    if (positions[middle] <= index) start = middle + 1;
+    else end = middle;
+  }
+  return start;
 }
 export function evidenceSummary(tenantId:string, signals:readonly Signal[]) {
   if(!tenantId||signals.some(s=>s.tenantId!==tenantId)) throw new Error("tenant mismatch");

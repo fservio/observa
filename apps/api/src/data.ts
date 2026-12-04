@@ -14,7 +14,8 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
 
   const scope = dashboardFilters(filtersInput);
   const caseValues = scope.values.length ? [since, ...scope.values] : [];
-  const [totals, channels, categories, severities, territories, timeline, pressureClusters, municipalityPressure] = await Promise.all([
+  const [totals, channels, categories, severities, territories, timeline, pressureClusters, municipalityPressure,
+    caseMetrics, currentGroups, options, coverage] = await Promise.all([
     env.DB.prepare(
       `SELECT
          COUNT(*) AS mentions,
@@ -99,9 +100,7 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
       pressure_score: number;
       pressure_rank: number;
     }>(),
-  ]);
-
-  const caseMetrics = await env.DB.prepare(
+    env.DB.prepare(
     `SELECT
        SUM(CASE WHEN status NOT IN ('resolved', 'dismissed') AND severity IN ('P1', 'P2') THEN 1 ELSE 0 END) AS critical_open,
        AVG(CASE WHEN first_response_at IS NOT NULL THEN
@@ -111,19 +110,8 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
      FROM cases WHERE tenant_id = ? AND status <> 'dismissed' AND merged_into IS NULL AND datetime(created_at) >= datetime(?)${scope.caseSql}`,
   )
     .bind(tenantId, since, ...caseValues)
-    .first<{ critical_open: number; avg_response_seconds: number | null; sla_percentage: number | null }>();
-  const currentGroups = await groupedPressureStats(env, tenantId);
-  const currentPressure = new Map(currentGroups.map((group) => [JSON.stringify([group.categoryCode, group.locationKey]), calculatePressure(group)]));
-  const liveClusters = pressureClusters.results.map((cluster) => {
-    const pressure = currentPressure.get(JSON.stringify([cluster.category_code, cluster.municipality_key]));
-    return { ...cluster, pressure_observed: pressure !== undefined, municipality_key: cluster.municipality_key, pressure_level: pressure?.level ?? "normal", pressure_score: pressure?.score ?? 0,
-      velocity_6h: pressure?.velocity6h ?? 0, baseline_ratio: pressure?.baselineRatio ?? 0 };
-  }).sort((a, b) => {
-    const rank = { normal: 0, watch: 1, alert: 2, crisis: 3 };
-    return rank[b.pressure_level] - rank[a.pressure_level] || b.pressure_score - a.pressure_score;
-  });
-
-  const [options, coverage] = await Promise.all([
+    .first<{ critical_open: number; avg_response_seconds: number | null; sla_percentage: number | null }>(),
+    groupedPressureStats(env, tenantId),
     env.DB.prepare(`SELECT DISTINCT channel, ${dashboardLabel('territory', 'Não identificado')} AS territory,
       ${dashboardLabel('category', 'Não classificado')} AS category FROM mentions
       WHERE tenant_id = ? AND status <> 'dismissed' AND datetime(captured_at) >= datetime(?)`)
@@ -134,6 +122,21 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
       MAX(last_collected_at) AS last_collection FROM sources WHERE tenant_id = ? AND deleted_at IS NULL`)
       .bind(tenantId).first<{total:number;active:number;errors:number;last_collection:string|null}>(),
   ]);
+
+  const currentPressure = new Map(currentGroups.map((group) => [JSON.stringify([group.categoryCode, group.locationKey]), calculatePressure(group)]));
+  const liveClusters = pressureClusters.results.map((cluster) => {
+    const pressure = currentPressure.get(JSON.stringify([cluster.category_code, cluster.municipality_key]));
+    return { ...cluster, pressure_observed: pressure !== undefined, municipality_key: cluster.municipality_key, pressure_level: pressure?.level ?? "normal", pressure_score: pressure?.score ?? 0,
+      velocity_6h: pressure?.velocity6h ?? 0, baseline_ratio: pressure?.baselineRatio ?? 0 };
+  }).sort((a, b) => {
+    const rank = { normal: 0, watch: 1, alert: 2, crisis: 3 };
+    return rank[b.pressure_level] - rank[a.pressure_level] || b.pressure_score - a.pressure_score;
+  });
+
+  const clusterByLocation = new Map<string | null, (typeof liveClusters)[number]>();
+  for (const cluster of liveClusters) {
+    if (!clusterByLocation.has(cluster.municipality_key)) clusterByLocation.set(cluster.municipality_key, cluster);
+  }
   const unique = (key: 'channel'|'territory'|'category') => [...new Set(options.results.map(row => row[key]))].sort((a,b) => a.localeCompare(b, 'pt-BR'));
   return {
     filters: scope.filters,
@@ -160,7 +163,7 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
     timeline: timeline.results,
     pressureClusters: liveClusters.slice(0, 8),
     municipalities: municipalityPressure.results.map((item) => {
-      const cluster = liveClusters.find((candidate) => candidate.municipality_key === item.location_key);
+      const cluster = clusterByLocation.get(item.location_key);
       return {
         label: item.label,
         ibgeCode: item.ibge_code,

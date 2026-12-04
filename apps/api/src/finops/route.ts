@@ -1,4 +1,5 @@
-import {corsHeaders,HttpError,json} from "../http";
+import {requireRole} from "../auth";
+import {corsHeaders,HttpError,json,readJson} from "../http";
 import {meteredEnvironment} from "./dispatch";
 import {productionInternal} from "../production";
 import {enforceRequestRate} from "../shield/worker";
@@ -13,8 +14,26 @@ const financeRoles=["platform_admin","tenant_admin","director"];
 export const finopsAvailable=(env:Env,user:AuthUser)=>productionInternal(env)&&financeRoles.includes(user.role);
 
 export async function finopsRoute(request:Request,env:Env,user:AuthUser,path:string) {
-  if(path!=="/api/finops/overview")return null;
+  if(path!=="/api/finops/overview"&&path!=="/api/finops/reconcile")return null;
   if(!finopsAvailable(env,user))throw new HttpError(404,"Controle financeiro indisponível.");
+  if(path==="/api/finops/reconcile"){
+    if(request.method!=="POST")throw new HttpError(405,"Método indisponível.");
+    requireRole(user, ["platform_admin"]);
+    await enforceRequestRate(request,env,"finops_reconcile",20,[user.tenantId,user.id]);
+    const {id,cents,reference}=await readJson<{id?:string;cents?:number;reference?:string}>(request);
+    if(!id||!/^meter:[1-9]\d{0,15}$/u.test(id)||!Number.isSafeInteger(cents)||cents!<0||cents!>5_000_000||
+        !reference||!/^[-A-Za-z0-9_:/.]{8,120}$/u.test(reference)) {
+      throw new HttpError(400,"Informe a obrigação, a cobrança real em centavos de real e a referência do comprovante.");
+    }
+    const evidence="charge-brl:"+reference;
+    const result=await env.DB.prepare(`UPDATE finops_obligations SET state='realized',cents=?,evidence=?,
+      recorded_ms=CAST(unixepoch('subsec')*1000 AS INTEGER)
+      WHERE id=? AND tenant_id=? AND state='uncertain'
+        AND NOT EXISTS(SELECT 1 FROM finops_obligations WHERE tenant_id=? AND evidence=? AND state='realized')
+      RETURNING id,cents`).bind(cents!,evidence,id,user.tenantId,user.tenantId,evidence).first();
+    if(!result)throw new HttpError(409,"Obrigação indisponível ou comprovante já utilizado.");
+    return json(result,200,corsHeaders(request,env));
+  }
   if(request.method!=="GET")throw new HttpError(405,"O controle financeiro é de leitura.");
   await enforceRequestRate(request,env,"finops_read",30,[user.tenantId,user.id]);
   const now=Date.now();

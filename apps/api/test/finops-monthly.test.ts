@@ -1,3 +1,5 @@
+import { createSession } from "../src/auth";
+import app from "../src/index";
 import { expect, it } from "vitest";
 import { refreshPtax } from "../src/finops/ptax";
 import { claimMeteredDispatch } from "../src/finops/dispatch";
@@ -52,5 +54,29 @@ it("uses official selling PTAX, refuses USD with no quote and consumes a valid h
     const claims=await Promise.allSettled([dispatch(),dispatch()]);
     expect(claims.map(c=>c.status).sort()).toEqual(["fulfilled","rejected"]);
     await expect(claimMeteredDispatch(env,"b","openai","valid")).rejects.toMatchObject({status:503});
+  } finally { sqlite.close(); }
+});
+
+it("reconciles only uncertain obligations in the administrator's tenant using verified BRL", async () => {
+  const {sqlite,env}=setup();
+  try {
+    env.SHIELD_RATE_SECRET = "isolated-finops-reconciliation-test-longer-than-32";
+    sqlite.exec(`UPDATE users SET role='platform_admin' WHERE id='user-a';
+      INSERT INTO finops_obligations VALUES
+        ('meter:40','a','openai',7,'reserved','usage',CAST(unixepoch('subsec')*1000 AS INTEGER)),
+        ('meter:41','b','openai',7,'reserved','usage',CAST(unixepoch('subsec')*1000 AS INTEGER));
+      UPDATE finops_obligations SET state='uncertain';`);
+    const cookie = await createSession(env,"user-a");
+    const settle = (id:string) => app.fetch(new Request(env.WEB_ORIGIN+"/api/finops/reconcile",{
+      method:"POST",headers:{Origin:env.WEB_ORIGIN,Cookie:"observa_session="+cookie,
+        "Content-Type":"application/json","CF-Connecting-IP":"192.0.2.2"},
+      body:JSON.stringify({id,cents:1,reference:"statement-line-001"}),
+    }),env);
+    expect((await settle("meter:41")).status).toBe(409);
+    expect((await settle("meter:40")).status).toBe(200);
+    expect((await settle("meter:40")).status).toBe(409);
+    expect(sqlite.prepare("SELECT id,state,cents FROM finops_obligations ORDER BY id").all()).toEqual([
+      {id:"meter:40",state:"realized",cents:1},{id:"meter:41",state:"uncertain",cents:7},
+    ]);
   } finally { sqlite.close(); }
 });

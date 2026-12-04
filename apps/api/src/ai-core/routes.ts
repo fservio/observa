@@ -164,7 +164,7 @@ export async function aiCoreRoute(request: Request, env: Env, user: AuthUser, pa
   } catch (error) {
     const code = error instanceof CoreError || error instanceof HttpError ? error.code : "ai_core_error";
     await audit("ai_core.generation_failed", requestId, { task, code, latencyMs: Date.now() - start });
-    if (error instanceof HttpError) throw error;
+    if (error instanceof HttpError || (error instanceof Error && /\bfinops_(rate|budget)_unavailable\b/u.test(error.message))) throw error;
     const [status, message] = errors[code] ?? [502, "O AI Core não conseguiu entregar um resultado verificável."];
     throw new HttpError(status, message, code);
   }

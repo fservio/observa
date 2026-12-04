@@ -17,6 +17,7 @@ import type {
   DashboardFilters,
   Mention,
   MonitoringTerm,
+  MonitoringView,
   MunicipalityReference,
   Source,
   User,
@@ -224,9 +225,10 @@ export const api = {
     if (expectedTenant !== undefined) query.set("expectedTenant", expectedTenant);
     return request<DashboardData>(`/api/dashboard?${query}`, { signal });
   },
-  async mentions(): Promise<Mention[]> {
-    if (demoMode) return demoMentions;
-    return (await request<{ items: Mention[] }>("/api/mentions")).items;
+  async mentions(view?: MonitoringView): Promise<Mention[]> {
+    if (demoMode) return view === "intelligence" ? [] : demoMentions;
+    const query = view ? `?view=${view}` : "";
+    return (await request<{ items: Mention[] }>(`/api/mentions${query}`)).items;
   },
   async classifyMention(mentionId: string): Promise<void> {
     if (!demoMode) {

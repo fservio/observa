@@ -777,8 +777,12 @@ async function route(request: Request, env: Env): Promise<Response> {
     );
   }
   if (request.method === "GET" && path === "/api/mentions") {
+    const view = url.searchParams.get("view");
+    if (view !== null && view !== "intelligence" && view !== "triage") {
+      throw new HttpError(400, "Visão de monitoramento inválida.", "invalid_monitoring_view");
+    }
     return json(
-      { items: await listMentions(env, user.tenantId, url.searchParams.get("limit")) },
+      { items: await listMentions(env, user.tenantId, url.searchParams.get("limit"), view) },
       200,
       corsHeaders(request, env),
     );

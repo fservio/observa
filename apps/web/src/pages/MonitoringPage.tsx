@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { api } from "../api";
 import { MentionIncidentPanel } from './MentionIncidentPanel';
-import type { Mention, Severity, User } from "../types";
+import type { Mention, MonitoringView, Severity, User } from "../types";
 
 const severityLabel: Record<Severity, string> = { P1: "Crítico", P2: "Alto", P3: "Médio", P4: "Baixo" };
 
@@ -25,9 +25,19 @@ function ChannelIcon({ channel }: { channel: string }) {
   return channel.toLowerCase().includes("instagram") ? <AtSign /> : <Newspaper />;
 }
 
+function originalPublication(url?: string) {
+  try {
+    const original = new URL(url ?? "");
+    if (["https:", "http:"].includes(original.protocol) && !original.username && !original.password) return original.href;
+  } catch { /* The collection can retain references without a public URL. */ }
+  return null;
+}
+
 export function MonitoringPage({ user }: { user: User }) {
   const canGenerate = ["platform_admin", "tenant_admin", "operator"].includes(user.role) && !api.demoMode && !user.executiveDemo;
   const generation = useRef(0);
+  const [view, setView] = useState<MonitoringView>("intelligence");
+  const [loading, setLoading] = useState(true);
   const [mentions, setMentions] = useState<Mention[]>([]);
   const [selected, setSelected] = useState<Mention | null>(null);
   const [search, setSearch] = useState("");
@@ -43,9 +53,25 @@ export function MonitoringPage({ user }: { user: User }) {
   const [approved, setApproved] = useState(false);
   const [approving, setApproving] = useState(false);
 
-  useEffect(() => { api.mentions().then(setMentions).catch((error: Error) => setNotice(error.message)); return () => { generation.current++; }; }, []);
+  useEffect(() => {
+    let active = true;
+    api.mentions(view).then((items) => { if (active) setMentions(items); })
+      .catch((error: Error) => { if (active) setNotice(error.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; generation.current++; };
+  }, [view]);
+
+  function changeView(next: MonitoringView) {
+    if (view === next) return;
+    generation.current++;
+    setSelected(null);
+    setMentions([]);
+    setNotice("");
+    setLoading(true);
+    setView(next);
+  }
   const filtered = useMemo(() => mentions.filter((mention) => {
-    const matchesSearch = `${mention.title} ${mention.content} ${mention.municipality}`.toLowerCase().includes(search.toLowerCase());
+    const matchesSearch = `${mention.title} ${mention.classification_analysis?.summary ?? ""} ${mention.municipality ?? ""} ${mention.category ?? ""}`.toLowerCase().includes(search.toLowerCase());
     return matchesSearch && (severity === "all" || mention.severity === severity);
   }), [mentions, search, severity]);
 
@@ -77,10 +103,10 @@ export function MonitoringPage({ user }: { user: User }) {
     setNotice("");
     try {
       await api.classifyMention(selected.id);
-      const updated = await api.mentions();
+      const updated = await api.mentions(view);
       if (requestId !== generation.current) return;
       setMentions(updated);
-      setSelected(updated.find((mention) => mention.id === selected.id) ?? selected);
+      setSelected(updated.find((mention) => mention.id === selected.id) ?? null);
       setNotice("Classificação normalizada e agrupamento atualizados.");
     } catch (error) {
       if (requestId === generation.current) setNotice(error instanceof Error ? error.message : "Não foi possível classificar a menção.");
@@ -146,26 +172,32 @@ export function MonitoringPage({ user }: { user: User }) {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  const sourceUrl = originalPublication(selected?.canonical_url);
+
   return (
     <div>
-      <section className="page-header compact-header"><div><span className="eyebrow">Central operacional</span><h1>Monitoramento</h1><p>Menções coletadas, classificadas e priorizadas para análise humana.</p></div></section>
+      <section className="page-header compact-header"><div><span className="eyebrow">Central operacional</span><h1>Monitoramento</h1><p>Análises sobre água e saneamento no Piauí, com evidências e acesso à fonte.</p></div></section>
       {notice && <div className="inline-notice" role="status">{notice}</div>}
+      <div className="monitor-views" role="group" aria-label="Visão do monitoramento">
+        <button type="button" className={view === "intelligence" ? "primary-button" : "secondary-button"} aria-pressed={view === "intelligence"} onClick={() => changeView("intelligence")}>Inteligência</button>
+        <button type="button" className={view === "triage" ? "primary-button" : "secondary-button"} aria-pressed={view === "triage"} onClick={() => changeView("triage")}>Triagem</button>
+      </div>
       <section className="monitor-toolbar">
         <label className="search-field"><Search /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar menção, município ou assunto" /></label>
         <label className="select-field"><SlidersHorizontal /><select value={severity} onChange={(event) => setSeverity(event.target.value)}><option value="all">Todas as gravidades</option><option value="P1">P1 · Crítico</option><option value="P2">P2 · Alto</option><option value="P3">P3 · Médio</option><option value="P4">P4 · Baixo</option></select></label>
-        <span className="results-count">{filtered.length} resultados</span>
+        <span className="results-count" role="status">{loading ? "Carregando…" : `${filtered.length} resultados`}</span>
       </section>
       <section className="mentions-layout">
-        <div className="mentions-list">
+        <div className="mentions-list" aria-busy={loading}>
+          {!loading && filtered.length === 0 && <p className="inline-notice">{view === "intelligence" ? "Nenhuma análise com evidência para os filtros atuais." : "Nenhuma menção em triagem para os filtros atuais."}</p>}
           {filtered.map((mention) => {
             const mentionSeverity = mention.severity;
             return <button className={`mention-item ${selected?.id === mention.id ? "selected" : ""}`} key={mention.id} onClick={() => openMention(mention)}>
               <span className="mention-channel"><ChannelIcon channel={mention.channel} /></span>
               <span className="mention-body">
                 <span className="mention-meta"><span className={`severity severity-${(mentionSeverity ?? "pending").toLowerCase()}`}>{mentionSeverity ?? "—"}</span><span>{mentionSeverity ? severityLabel[mentionSeverity] : "Pendente"}</span><i>•</i><span>{mention.source_name}</span>{mention.pressure_level && mention.pressure_level !== "normal" && <span className={`pressure-status pressure-${mention.pressure_level}`}>{mention.pressure_level === "watch" ? "Observação" : mention.pressure_level === "alert" ? "Alerta" : "Crise potencial"}</span>}</span>
-                <strong>{mention.title}</strong>
-                <span className="mention-excerpt">{mention.content}</span>
-                <span className="mention-foot"><MapPin />{mention.municipality ?? "Local não identificado"}<i>•</i>{mention.published_at ? new Date(mention.published_at).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "Data não informada"}<i>•</i>{mention.classification_status === "completed" ? `Confiança ${Math.round((mention.confidence ?? 0) * 100)}%` : mention.classification_review_reason ? "Em revisão" : "Aguardando classificação"}</span>
+                <strong>{mention.classification_analysis?.summary ?? mention.title}</strong>
+                <span className="mention-foot"><MapPin />{mention.municipality ?? "Local não identificado"}<i>•</i>{mention.published_at ? new Date(mention.published_at).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "Data não informada"}<i>•</i>{mention.classification_review_reason ? "Em revisão" : mention.classification_analysis ? "Analisada" : mention.classification_status === "completed" ? "Síntese indisponível" : "Aguardando classificação"}</span>
               </span>
               <ChevronRight className="mention-arrow" />
             </button>;
@@ -175,12 +207,20 @@ export function MonitoringPage({ user }: { user: User }) {
           {selected ? (
             <>
               <div className="detail-head"><div><span className={`severity severity-${(selected.severity ?? "pending").toLowerCase()}`}>{selected.severity ?? "—"}</span><span>{selected.severity ? severityLabel[selected.severity] : "Pendente"}</span>{selected.pressure_level && <span className={`pressure-status pressure-${selected.pressure_level}`}>{selected.pressure_level === "watch" ? "Observação" : selected.pressure_level === "alert" ? "Alerta" : selected.pressure_level === "crisis" ? "Crise potencial" : "Normal"}</span>}</div><button className="icon-button" onClick={() => { generation.current++; setSelected(null); }} aria-label="Fechar detalhes"><X /></button></div>
-              <h2>{selected.title}</h2>
-              <p className="detail-source"><ChannelIcon channel={selected.channel} />{selected.source_name}{selected.canonical_url && <a href={selected.canonical_url} target="_blank" rel="noreferrer" aria-label="Abrir publicação original"><ExternalLink /></a>}</p>
-              <blockquote>{selected.content}</blockquote>
+              <h2>{selected.classification_analysis ? "Análise da IA" : selected.title}</h2>
+              {selected.classification_analysis && <p className="monitor-brief">{selected.classification_analysis.summary}</p>}
+              <p className="detail-source"><ChannelIcon channel={selected.channel} />{selected.source_name}
+                {sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer" title={selected.title}>Abrir publicação original <ExternalLink aria-hidden="true" /></a>}
+              </p>
+              {selected.classification_analysis && <details className="monitor-evidence">
+                <summary>Trechos da fonte</summary>
+                <ul>{selected.classification_analysis.evidence.map((quote) => <li key={quote}><q>{quote}</q></li>)}</ul>
+              </details>}
               <div className="detail-facts"><div><span>Categoria</span><strong>{selected.category ?? (selected.classification_suggested_category
                 ? `${selected.classification_suggested_category} · sugestão da IA`
                 : selected.classification_review_reason ? "Em revisão" : "Não classificada")}</strong></div><div><span>Município</span><strong>{selected.municipality ?? "Não identificado"}</strong></div><div><span>Território</span><strong>{selected.territory ?? "Não identificado"}</strong></div><div><span>Confiança da IA</span><strong>{selected.confidence == null ? "—" : `${Math.round(selected.confidence * 100)}%`}</strong></div><div><span>Volume do caso</span><strong>{selected.case_mention_count ?? "—"} menções</strong></div><div><span>Autores/fontes</span><strong>{selected.unique_author_count ?? "—"} / {selected.source_count ?? "—"}</strong></div><div><span>Velocidade em 6h</span><strong>{selected.velocity_6h?.toLocaleString("pt-BR") ?? "0"}/hora</strong></div><div><span>Norma aplicada</span><strong>{selected.classification_policy_version ?? "Pendente"}</strong></div></div>
+              {selected.classification_status === "completed" && !selected.classification_analysis &&
+                <div className="classification-action"><p>A classificação existe, mas a síntese com evidência está indisponível.</p></div>}
               {selected.classification_status !== "completed" && selected.classification_review_reason &&
                 <div className="classification-action"><p>{selected.classification_suggested_category
                   ? "A IA sugeriu uma categoria. A classificação final depende de revisão humana."

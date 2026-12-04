@@ -185,42 +185,92 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
   };
 }
 
-export async function listMentions(env: Env, tenantId: string, limitValue: string | null) {
+export async function listMentions(env: Env, tenantId: string, limitValue: string | null, view: "intelligence" | "triage" | null = null) {
   const requested = Number(limitValue ?? "50");
   const limit = Number.isSafeInteger(requested) ? Math.min(Math.max(requested, 1), 100) : 50;
   const result = await env.DB.prepare(
-    `SELECT m.id, m.title, m.content, m.channel, m.author_name, m.author_handle,
-            m.published_at, m.captured_at, m.municipality, m.territory, m.category,
-            m.sentiment, m.severity, m.confidence, m.status, m.canonical_url,
-            m.category_code, m.municipality_code, m.municipality_key, m.classification_kind,
-            m.classification_status, m.classification_policy_version,
-            m.classification_evidence_json, m.risk_flags_json, m.classification_error,
-            CASE WHEN m.classification_status<>'completed' AND recovery.state='review' THEN recovery.outcome END AS classification_review_reason,
-            CASE WHEN m.classification_status<>'completed' AND recovery.state='review' AND recovery.outcome='human_review_required'
-              THEN (SELECT json_extract(a.output_json,'$.category') FROM ai_runs a
-                WHERE a.tenant_id=m.tenant_id AND a.input_reference=m.id AND a.status='completed'
-                  AND a.task=CASE recovery.source_mode WHEN 'radar' THEN 'classify_radar' ELSE 'classify_historical' END
-                ORDER BY a.created_at DESC,a.rowid DESC LIMIT 1) END AS classification_suggested_category,
-            s.name AS source_name, c.id AS case_id, c.pressure_level, c.pressure_score,
-            c.mention_count AS case_mention_count, c.unique_author_count, c.source_count,
-            c.velocity_6h, c.baseline_ratio
-     FROM mentions m
-     LEFT JOIN sources s ON s.id = m.source_id AND s.tenant_id = m.tenant_id
-     LEFT JOIN historical_recovery_items recovery ON recovery.tenant_id=m.tenant_id
-       AND recovery.mention_id=m.id AND recovery.content_hash=m.content_hash
-     LEFT JOIN cases c ON c.tenant_id = m.tenant_id AND c.id = (
-       SELECT cm.case_id FROM case_mentions cm JOIN cases own ON own.id = cm.case_id AND own.tenant_id = m.tenant_id
-       WHERE cm.mention_id = m.id ORDER BY cm.created_at DESC, cm.case_id LIMIT 1
+    `WITH runs AS (
+       SELECT input_reference, task, output_json,
+              ROW_NUMBER() OVER (PARTITION BY input_reference, task ORDER BY created_at DESC, rowid DESC) AS sequence
+       FROM ai_runs
+       WHERE tenant_id = ?1 AND status = 'completed' AND json_valid(output_json)
+         AND task IN ('classify_mention', 'classify_radar', 'classify_historical')
+     ), candidates AS (
+       SELECT m.id, m.title, CASE WHEN ?2 IS NULL THEN m.content END AS content,
+              m.channel, m.author_name, m.author_handle, m.published_at, m.captured_at,
+              m.municipality, m.territory, m.category, m.sentiment, m.severity, m.confidence, m.status, m.canonical_url,
+              m.category_code, m.municipality_code, m.municipality_key, m.classification_kind,
+              m.classification_status, m.classification_policy_version,
+              CASE WHEN ?2 IS NULL THEN m.classification_evidence_json END AS classification_evidence_json,
+              m.risk_flags_json, m.classification_error,
+              CASE WHEN m.classification_status <> 'completed' AND recovery.state = 'review'
+                THEN recovery.outcome END AS classification_review_reason,
+              CASE WHEN m.classification_status <> 'completed' AND recovery.state = 'review'
+                AND recovery.outcome = 'human_review_required'
+                THEN json_extract(metered.output_json, '$.category') END AS classification_suggested_category,
+              s.name AS source_name, c.id AS case_id, c.pressure_level, c.pressure_score,
+              c.mention_count AS case_mention_count, c.unique_author_count, c.source_count,
+              c.velocity_6h, c.baseline_ratio,
+              COALESCE(standard.output_json, metered.output_json) AS analysis,
+              COALESCE(m.title, '') || char(10) || m.content AS source_text
+       FROM mentions m
+       LEFT JOIN sources s ON s.id = m.source_id AND s.tenant_id = m.tenant_id
+       LEFT JOIN historical_recovery_items recovery ON recovery.tenant_id = m.tenant_id
+         AND recovery.mention_id = m.id AND recovery.content_hash = m.content_hash
+       LEFT JOIN runs standard ON standard.input_reference = m.id AND standard.task = 'classify_mention'
+         AND standard.sequence = 1 AND m.classification_status = 'completed'
+       LEFT JOIN runs metered ON metered.input_reference = m.id
+         AND metered.task = CASE recovery.source_mode WHEN 'radar' THEN 'classify_radar' ELSE 'classify_historical' END
+         AND metered.sequence = 1
+         AND ((recovery.state = 'completed' AND recovery.outcome = 'classified' AND m.classification_status = 'completed')
+           OR (recovery.state = 'review' AND recovery.outcome = 'human_review_required'))
+       LEFT JOIN cases c ON c.tenant_id = m.tenant_id AND c.id = (
+         SELECT cm.case_id FROM case_mentions cm JOIN cases own ON own.id = cm.case_id AND own.tenant_id = m.tenant_id
+         WHERE cm.mention_id = m.id ORDER BY cm.created_at DESC, cm.case_id LIMIT 1
+       )
+       WHERE m.tenant_id = ?1 AND m.status <> 'dismissed'
+         AND (?2 IS NULL OR (json_extract(analysis, '$.relevant') IS NOT 0
+           AND json_extract(analysis, '$.kind') IS NOT 'irrelevant'))
+     ), grounded AS (
+       SELECT candidates.*,
+              CASE WHEN json_extract(analysis, '$.relevant') = 1
+                     AND json_extract(analysis, '$.kind') <> 'irrelevant'
+                     AND json_type(analysis, '$.summary') = 'text'
+                     AND length(trim(json_extract(analysis, '$.summary'))) BETWEEN 1 AND 480
+                THEN trim(json_extract(analysis, '$.summary')) END AS briefing,
+              (SELECT json_group_array(quote) FROM (
+                SELECT DISTINCT trim(e.value, ' "“”' || char(9) || char(10) || char(13)) AS quote
+                FROM json_each(candidates.analysis, '$.evidence') e
+                WHERE e.type = 'text' AND length(quote) BETWEEN 12 AND 260
+                  AND instr(lower(candidates.source_text), lower(quote)) > 0
+                LIMIT 2
+              )) AS source_quotes
+       FROM candidates
      )
-     WHERE m.tenant_id = ? AND m.status <> 'dismissed' ORDER BY m.captured_at DESC LIMIT ?`,
+     SELECT * FROM grounded
+     WHERE ?2 IS NULL OR (?2 = 'intelligence' AND briefing IS NOT NULL AND source_quotes <> '[]')
+       OR (?2 = 'triage' AND (briefing IS NULL OR source_quotes = '[]'))
+     ORDER BY captured_at DESC, id DESC LIMIT ?3`,
   )
-    .bind(tenantId, limit)
-    .all();
+    .bind(tenantId, view, limit)
+    .all<{
+      id: string;
+      content: string | null;
+      category_code: string | null;
+      municipality_key: string | null;
+      analysis: string | null;
+      source_text: string;
+      briefing: string | null;
+      source_quotes: string;
+      [column: string]: unknown;
+    }>();
   const groups = await groupedPressureStats(env, tenantId);
   const pressures = new Map(groups.map((group) => [JSON.stringify([group.categoryCode, group.locationKey]), calculatePressure(group)]));
-  return result.results.map((mention) => {
+  return result.results.map(({briefing, source_quotes, analysis, source_text, ...mention}) => {
     const pressure = pressures.get(JSON.stringify([mention.category_code, mention.municipality_key]));
-    return { ...mention, pressure_level: pressure?.level ?? "normal", pressure_score: pressure?.score ?? 0,
+    return { ...mention, classification_analysis: briefing && source_quotes !== '[]' ? {
+      summary: briefing, evidence: JSON.parse(source_quotes) as string[],
+    } : null, pressure_level: pressure?.level ?? "normal", pressure_score: pressure?.score ?? 0,
       velocity_6h: pressure?.velocity6h ?? 0, baseline_ratio: pressure?.baselineRatio ?? 0 };
   });
 }

@@ -130,10 +130,12 @@ export interface MunicipalityPressure {
   hasPressureSignal?: boolean;
 }
 
+export type MonitoringView = "intelligence" | "triage";
+
 export interface Mention {
   id: string;
   title: string;
-  content: string;
+  content: string | null;
   channel: string;
   source_name: string;
   author_name?: string;
@@ -157,6 +159,7 @@ export interface Mention {
   classification_error?: string;
   classification_review_reason?: string | null;
   classification_suggested_category?: string | null;
+  classification_analysis?: { summary: string; evidence: string[] } | null;
   case_id?: string;
   pressure_level?: PressureLevel;
   pressure_score?: number;

@@ -177,7 +177,32 @@ it("exposes a verified Piauí city and an AI category suggestion during human re
         classification_suggested_category:"Qualidade da água"}),
       expect.objectContaining({id:"amarante-ma",municipality:null,municipality_code:null,classification_review_reason:"human_review_required"}),
     ]));
-    expect(await listMentions(env, "b", "20")).toEqual([]);
+    add("without-analysis", 3, "https://example.test/without-analysis");
+    add("unsubstantiated", 4, "https://example.test/unsubstantiated");
+    add("out-of-scope", 5, "https://example.test/out-of-scope");
+    sqlite.exec("UPDATE mentions SET classification_status='completed' WHERE id IN ('unsubstantiated','out-of-scope')");
+    const storeResult = sqlite.prepare(`INSERT INTO ai_runs(id,tenant_id,task,model,prompt_version,input_reference,output_json,status)
+      VALUES (?, ?, 'classify_mention', 'fixture', 'fixture', ?, ?, 'completed')`);
+    storeResult.run("forged", "a", "unsubstantiated", JSON.stringify({
+      relevant:true,kind:"news",summary:"Incidente operacional",evidence:["Uma frase que não consta na fonte"],
+    }));
+    storeResult.run("irrelevant", "a", "out-of-scope", JSON.stringify({
+      relevant:false,kind:"irrelevant",summary:"Vazamento de informações",evidence:[reference],
+    }));
+    storeResult.run("foreign", "b", "without-analysis", JSON.stringify({
+      relevant:true,kind:"news",summary:"Resumo de outra organização",evidence:[reference],
+    }));
+
+    const intelligence = await listMentions(env, "a", "20", "intelligence");
+    expect(intelligence.map((item) => item.id).sort()).toEqual(["amarante-ma", "amarante-pi"]);
+    expect(intelligence).toContainEqual(expect.objectContaining({
+      id:"amarante-pi",content:null,canonical_url:"https://example.test/noticia-1",
+      classification_analysis:{summary:"Coleta de amostras para analise",evidence:[reviewEvidence]},
+    }));
+    const triage = await listMentions(env, "a", "20", "triage");
+    expect(triage.map((item) => item.id).sort()).toEqual(["unsubstantiated", "without-analysis"]);
+    expect(triage.every((item) => item.content === null && item.classification_analysis === null)).toBe(true);
+    expect(await listMentions(env, "b", "20", "intelligence")).toEqual([]);
   } finally {
     vi.unstubAllGlobals();
     sqlite.close();

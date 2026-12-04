@@ -50,9 +50,9 @@ O OEI permanece sem pontuação representativa. Execução do Radar, classifica�
 
 | Portal | Resposta verificada | Estado |
 | --- | --- | --- |
-| Piauí em Foco | RSS HTTP 200 com 10 entradas de dezembro e caminho permitido em robots | Pendente de homologação do escopo da fonte |
-| Cidade Luz | RSS HTTP 200 com 10 entradas de dezembro e caminho permitido em robots | Pendente de homologação do escopo da fonte |
-| Portal Atualize | RSS HTTP 200 com 10 entradas de dezembro e caminho permitido em robots | Pendente de adequação ao limite de citação e validação do escopo |
+| Piauí em Foco | RSS HTTP 200 com 10 entradas e publicação mais recente em dezembro e caminho permitido em robots | Pendente de homologação do escopo da fonte |
+| Cidade Luz | RSS HTTP 200 com 10 entradas e publicação mais recente em dezembro e caminho permitido em robots | Pendente de homologação do escopo da fonte |
+| Portal Atualize | RSS HTTP 200 com 10 entradas e publicação mais recente em dezembro e caminho permitido em robots | Pendente de adequação ao limite de citação e validação do escopo |
 | Portal Ponto X | RSS HTTP 200 com 50 entradas. Robots distingue agentes gerais e agentes associados a IA | Pendente de validação de uso dos trechos por IA |
 | Folha Atual | HTTP 200 com HTML e zero entradas RSS no endereço testado | RSS testado indisponível |
 | Canal 121 | HTTP 301 no endereço testado | Pendente de verificar URL canônica diretamente |
@@ -85,3 +85,23 @@ O recorte Nexus refeito após a restauração retornou 120 menções, zero rela�
 Os pesos e critérios da OBS-027 permanecem. As primeiras execuções melhoram a evidência disponível. O indicador agregado continua indisponível.
 
 As classificações que o modelo registrou explicitamente como irrelevantes passaram a sair da visão ativa, mantendo texto, resultado e auditoria. Foram corrigidos 19 itens elegíveis identificados no histórico já processado. O ajuste preservou registros vinculados a casos e revisões humanas. O código publicado é `4cdad52` no Worker `5d37897a-e30c-4ba9-87ce-a734e12be4bd`. A última suíte aprovada teve 173 testes API e 93 Web.
+
+## Encerramento da coorte histórica
+
+Medição de produção às 14h30min42s de Fortaleza, em 4 de dezembro de 2026. O cron da rodada final e a varredura Sentinel estão confirmados. A coorte histórica está integralmente triada e sem itens pendentes.
+
+| Destino das 472 menções | Total |
+| --- | ---: |
+| Classificação concluída | 100 |
+| Revisão por texto de origem sem comprovação | 156 |
+| Revisão humana após retorno da IA | 37 |
+| Revisão por território inconclusivo | 12 |
+| Inelegível após teste de origem, termo ou texto mínimo | 166 |
+| Inelegível por publicação de fora do Piauí | 1 |
+| Falha técnica nova, pendência ou item em voo | 0 |
+
+O acervo original passou de 796/1.268 para 896/1.268 classificações concluídas, de 62,8% a 70,7%. Dentre as 100 classificações recuperadas, 25 estão descartadas da visão ativa por irrelevância. Revisões não representam incidentes. As metas de 90% e 95% de conclusão do acervo não foram atingidas. Os 205 itens retidos precisam de revisão ou evidência de origem, e os 167 inelegíveis não foram reapresentados automaticamente.
+
+A recuperação registrou 138 respostas HTTP 200 e 3.298 ms de latência p95. Somou 123.410 tokens de entrada e 16.741 de saída. O custo estimado por tokens foi de US$ 0,167944, equivalente a cerca de US$ 1,22 por mil chamadas nessas condições, ou US$ 1,68 por mil classificações concluídas quando se incluem as chamadas que ficaram para revisão. A classificação da nova menção RSS acrescentou US$ 0,000999. A exposição de recuperação foi de R$ 5,52 dentro do sublímite de R$ 20. A exposição mensal total foi de R$ 5,64, com R$ 394,36 disponíveis no teto de R$ 400. Esses valores em reais são reservas/exposições e ainda dependem da conciliação do provedor.
+
+O Radar registrou duas janelas reais concluídas, uma menção nova classificada, zero duplicidades observadas e duas fontes ativas em 278 cadastradas. A série é insuficiente para homologar a meta de 95% das janelas. Memory e Semantic tinham zero documentos e vetores, e Copilot registrou zero operações reais. As permissões territoriais e de uso externo correspondentes continuam pendentes. O OEI segue sem pontuação agregada representativa.

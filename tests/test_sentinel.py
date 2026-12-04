@@ -23,6 +23,7 @@ class Sentinel(unittest.TestCase):
         CREATE TABLE cases(id TEXT,tenant_id TEXT,title TEXT,municipality TEXT,status TEXT,
           merged_into TEXT,severity TEXT,version INTEGER,sla_due_at TEXT,first_response_at TEXT,
           pressure_level TEXT,pressure_score REAL,last_mention_at TEXT,assigned_to TEXT,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
           PRIMARY KEY(tenant_id,id));
         INSERT INTO tenants VALUES ('a','active'),('b','active'),('inactive','inactive');
         INSERT INTO users VALUES ('admin','a','active','tenant_admin'),('dir','a','active','director'),
@@ -30,10 +31,12 @@ class Sentinel(unittest.TestCase):
           ('disabled','a','inactive','tenant_admin'),('admin','b','active','tenant_admin');
         """)
         self.db.executescript((ROOT/'apps/api/migrations/0015_sentinel.sql').read_text(encoding="utf-8"))
+        self.db.executescript((ROOT/'apps/api/migrations/0034_bootstrap_origin.sql').read_text(encoding="utf-8"))
     def tearDown(self): self.db.close()
     def case(self, tenant='a', id='c', severity='P1', due=None, response=None, status='open',
              pressure='normal', mention=None, merged=None, assigned='op'):
-        self.db.execute("INSERT INTO cases VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        self.db.execute("""INSERT INTO cases(id,tenant_id,title,municipality,status,merged_into,severity,version,
+            sla_due_at,first_response_at,pressure_level,pressure_score,last_mention_at,assigned_to) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (id,tenant,'case title','city',status,merged,severity,1,due,response,pressure,80,mention,assigned))
     def date(self,delta):
         return self.db.execute("SELECT datetime('now',?)",(delta,)).fetchone()[0]
@@ -52,6 +55,15 @@ class Sentinel(unittest.TestCase):
             return self.db.execute(SQL['RECEIPT'],(user,tenant,id)).fetchone()
     def test_p1(self):
         self.case();self.scan();self.assertEqual(self.kinds(),{'severity_p1'})
+    def test_imported_case_opens_only_after_new_local_update(self):
+        self.case()
+        self.db.execute("INSERT INTO bootstrap_origin VALUES ('a','source','src','cases','c','c',?,'qa',datetime('now'))",("0"*64,))
+        self.db.execute("UPDATE cases SET updated_at=datetime('now','-1 day') WHERE id='c'")
+        self.scan()
+        self.assertEqual(self.kinds(),set())
+        self.db.execute("UPDATE cases SET updated_at=datetime('now','+1 second') WHERE id='c'")
+        self.scan()
+        self.assertEqual(self.kinds(),{'severity_p1'})
     def test_p2(self):
         self.case(severity='P2');self.scan();self.assertEqual(self.kinds(),{'severity_p2'})
     def test_p3_no_alert(self):

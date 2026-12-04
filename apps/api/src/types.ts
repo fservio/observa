@@ -19,6 +19,9 @@ export interface Env {
   ATLAS_ENABLED?: string;
   ATLAS_RELEASE_APPROVED?: string;
   ATLAS_PREVIEW_ENABLED?: string;
+  FORECAST_ENABLED?: string;
+  FORECAST_SHADOW_ENABLED?: string;
+  FORECAST_PREVIEW_ENABLED?: string;
   RADIO_CAPTURE_ENABLED?: string;
   RADIO_INGEST_ENABLED?: string;
   RADIO_PREVIEW_ENABLED?: string;

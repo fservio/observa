@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
+import { saveAISettings } from "../src/ai-settings";
 import { createSession, sessionCookie } from "../src/auth";
 import { testDatabase } from "./database";
 
@@ -69,4 +70,44 @@ describe("AI routes", () => {
       expect(await (await send("/api/mentions/a-mention/draft")).json()).toEqual({ draft: null });
     } finally { sqlite.close(); }
   });
+});
+
+it("makes the production draft writable after metered dispatch and masks contact details", async () => {
+  const { env, sqlite } = testDatabase();
+  try {
+    Object.assign(env,{APP_ENV:"production",PRODUCTION_INTERNAL_ENABLED:"true",
+      FINOPS_METERED_EGRESS_ENABLED:"true",SHIELD_CLOUDFLARE_INGRESS:"true",
+      WEB_ORIGIN:"https://app.example.test",OPENAI_API_KEY:"test-key",SHIELD_RATE_SECRET:"synthetic-draft-counter-secret-at-least-32-bytes"});
+    sqlite.exec(`INSERT INTO mentions(id,tenant_id,content,content_hash,channel)
+      VALUES('public','a','Falta de água em Picos. Contato: pessoa@example.test ou (89) 99999-1234.', 'hash','instagram');`);
+    sqlite.exec("UPDATE users SET role='operator' WHERE id='user-a'");
+    await saveAISettings(env,"a","user-a",{enabled:true,model:"gpt-5.4-mini",apiKey:"fixture"});
+    const session = await createSession(env,"user-a");
+    const send = () => worker.fetch(new Request(env.WEB_ORIGIN+"/api/ai/draft",{
+      method:"POST",headers:{Origin:env.WEB_ORIGIN,Cookie:sessionCookie(session,env),"Content-Type":"application/json","CF-Connecting-IP":"192.0.2.10"},
+      body:JSON.stringify({mentionId:"public",format:"instagram_comment"}),
+    }),env);
+    const provider = vi.fn(async (_url:unknown, init:RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      expect(body.max_output_tokens).toBe(1100);
+      expect(body.input).not.toMatch(/pessoa@example.test|99999-1234/u);
+      expect(sqlite.prepare("SELECT count(*) n FROM finops_meter_dispatches").get()).toEqual({n:1});
+      const output = {response:"Agradecemos o aviso. Vamos apurar o relato.",confirmedFacts:[],
+        unconfirmedPoints:["Informações operacionais em apuração"],warnings:[],sourcesUsed:[]};
+      return Response.json({usage:{input_tokens:300,output_tokens:80},output:[
+        {content:[{type:"output_text",text:JSON.stringify(output)}]},
+      ]});
+    });
+    vi.stubGlobal("fetch",provider);
+    const denied = await send();
+    expect(denied.status, await denied.text()).toBe(429);
+    expect(provider).not.toHaveBeenCalled();
+    sqlite.exec(`INSERT INTO finops_monthly_policy VALUES('observa',40000,0,'test');
+      INSERT INTO finops_ptax VALUES('2026-12-04',0,CAST(unixepoch('subsec')*1000 AS INTEGER)+3600000,5606500,645,'BCB/PTAX/USD/venda',0);`);
+    const result = await send();
+    expect(result.status).toBe(200);
+    expect(await result.json()).toMatchObject({status:"draft",response:"Agradecemos o aviso. Vamos apurar o relato."});
+    expect(sqlite.prepare("SELECT status FROM mention_response_drafts").get()).toEqual({status:"draft"});
+    expect(sqlite.prepare("SELECT state FROM finops_obligations").get()).toEqual({state:"uncertain"});
+  } finally { sqlite.close(); }
 });

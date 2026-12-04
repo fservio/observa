@@ -49,6 +49,10 @@ it("releases internal operations in production and keeps egress, object permissi
     for(const route of ["/api/memory/documents","/api/response/rooms","/api/editor/options","/api/institutional/cities","/api/forecast/options"])
       expect((await request(route)).status,route).toBe(200);
     expect(await (await request("/api/forecast/options")).json()).toEqual({options:[]});
+    env.RESPONSE_WRITE_ENABLED="false";
+    expect(await (await request("/api/response/rooms")).json()).toMatchObject({rooms:[],writable:false});
+    env.RESPONSE_WRITE_ENABLED="true";
+    expect(await (await request("/api/response/rooms")).json()).toMatchObject({rooms:[],writable:true});
     const efficiency = await request("/api/operations/efficiency");
     expect(efficiency.status).toBe(200);
     expect(efficiency.headers.get("server-timing")).toMatch(/^worker;dur=[0-9.]+$/u);
@@ -69,7 +73,8 @@ it("releases internal operations in production and keeps egress, object permissi
     expect(await (await request("/api/customer-success/overview")).json()).toMatchObject({
       metrics:{sources:1,collectionRuns:0},collectionEnabled:false,
     });
-    for (const path of ["/api/ai/draft","/api/ai/classify","/api/settings/openai/test"])
+    expect((await request("/api/ai/draft",cookie,"POST",{})).status).toBe(400);
+    for (const path of ["/api/ai/classify","/api/settings/openai/test"])
       expect((await request(path,cookie,"POST",{})).status).toBe(503);
     expect(provider).not.toHaveBeenCalled();
     env.ATLAS_PREVIEW_ENABLED="true";

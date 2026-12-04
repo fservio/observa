@@ -64,12 +64,13 @@ import {
 } from "./classification-service";
 import { listMunicipalities } from "./geography";
 import { corsHeaders, handleError, HttpError, json, readJson } from "./http";
-import { classifyComplaint, draftResponse, testOpenAI, inspectOpenAIModels } from "./openai";
+import { classifyComplaint, testOpenAI, inspectOpenAIModels } from "./openai";
 import { refreshPtax } from "./finops/ptax";
 import { efficiencySnapshot } from "./efficiency";
 import { enqueueHistoricalRecovery, processHistoricalRecovery, recoveryOverview } from "./historical-recovery";
 import type { HistoricalRecoveryMessage } from "./types";
 import { paidOpenAIProbe } from "./finops/probe";
+import { generateMeteredMentionDraft } from "./finops/mention-draft";
 import { getAISettings, saveAISettings, resolveAIEnv } from "./ai-settings";
 import type { AuthUser, CollectionJobMessage, CollectionMessage, Env, UserRole } from "./types";
 
@@ -484,7 +485,7 @@ async function runClassification(request: Request, env: Env, user: AuthUser): Pr
 
 async function runDraft(request: Request, env: Env, user: AuthUser): Promise<Response> {
   requireRole(user, CONTENT_ROLES);
-  requireLegacyEgressAdmission(env);
+  if (env.APP_ENV === "production") await enforceRequestRate(request,env,"mention_draft",6,[user.tenantId,user.id]);
   const body = await readJson<{
     mentionId?: string;
     mention?: string;
@@ -495,21 +496,22 @@ async function runDraft(request: Request, env: Env, user: AuthUser): Promise<Res
   if (typeof body.mentionId !== "string" || !["instagram_comment", "press_note", "release"].includes(body.format ?? "")) {
     throw new HttpError(400, "Informe o conteúdo e o formato da resposta.", "invalid_draft_request");
   }
-  const mention = await env.DB.prepare("SELECT content, tenant_id FROM mentions WHERE id = ? AND tenant_id = ?")
+  const mention = await env.DB.prepare("SELECT content, tenant_id FROM mentions WHERE id = ? AND tenant_id = ? AND status <> 'dismissed'")
     .bind(body.mentionId, user.tenantId).first<{ content: string; tenant_id: string }>();
   if (!mention) throw new HttpError(404, "Menção não encontrada.", "mention_not_found");
   const started = Date.now();
   assertTenant(user, mention.tenant_id);
   const context = await operationalContext(env, user.tenantId, body.mentionId);
   const evidence = context.map(item => ({ id: String(item.id), tenantId: user.tenantId, text: String(item.public_message), status: "verified" as const }));
-  const result = await draftResponse(await resolveAIEnv(env, user.tenantId), await createSafetyIdentifier(user.tenantId, user.id), {
+  const runId = crypto.randomUUID();
+  const result = await generateMeteredMentionDraft(await resolveAIEnv(env, user.tenantId), user, await createSafetyIdentifier(user.tenantId, user.id), {
     mention: mention.content,
     format: body.format!,
     // Verified context comes exclusively from the database, never from client facts.
-    verifiedContext: context.map((item) => JSON.stringify(item)),
+    verifiedContext: context.map(({id, municipality, affected_areas_json, public_message}) =>
+      JSON.stringify({id, municipality, affected_areas_json, public_message})),
     knowledge: [],
-  });
-  const runId = crypto.randomUUID();
+  }, "mention-draft:" + runId);
   const output = result.data;
   const lists = [output?.confirmedFacts, output?.unconfirmedPoints, output?.warnings, output?.sourcesUsed];
   if (typeof output?.response !== "string" || !output.response.trim() || output.response.length > 20_000 ||

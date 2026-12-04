@@ -42,7 +42,7 @@
     "RESPONSE_ENABLED": "true",
     "RESPONSE_PREVIEW_ENABLED": "false",
     "RESPONSE_RELEASE_APPROVED": "true",
-    "RESPONSE_WRITE_ENABLED": "false",
+    "RESPONSE_WRITE_ENABLED": "true",
     "FORECAST_ENABLED": "true",
     "FORECAST_SHADOW_ENABLED": "true",
     "FORECAST_PREVIEW_ENABLED": "false",

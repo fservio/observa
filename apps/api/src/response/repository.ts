@@ -13,8 +13,8 @@ export const preview=(env:Env)=>env.APP_ENV==="staging"&&env.RESPONSE_PREVIEW_EN
   /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/u.test(env.WEB_ORIGIN);
 export const available=(env:Env)=>preview(env)||(env.RESPONSE_PREVIEW_ENABLED!=="true"&&(env.APP_ENV==="staging"||productionInternal(env))&&
   env.RESPONSE_ENABLED==="true"&&env.RESPONSE_RELEASE_APPROVED==="true");
-// The integrated CAS was exercised in loopback. Remote staging remains read-only pending sign-off.
-export const writable=(env:Env)=>preview(env)&&env.RESPONSE_WRITE_ENABLED==="true";
+export const writable=(env:Env)=>env.RESPONSE_WRITE_ENABLED==="true" && available(env)
+  && (preview(env) || productionInternal(env));
 
 const coordinator="('tenant_admin','platform_admin','operator')";
 const contributor="('tenant_admin','platform_admin','operator','technician')";

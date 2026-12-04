@@ -5,7 +5,7 @@ import {OpenAIHttpError} from "../src/openai";
 import type {HistoricalRecoveryMessage} from "../src/types";
 import {testDatabase} from "./database";
 
-const reference="Os moradores relatam falta de água desde o início da manhã.";
+const reference="Os moradores de Teresina relatam falta de água desde o início da manhã.";
 const body=reference.repeat(5)+" Contato (86) 99999-1234.";
 const now=()=>Date.now();
 

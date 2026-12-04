@@ -53,7 +53,8 @@ export async function recoverClassificationJobs(env: Env, tenantId: string) {
 }
 
 export async function dispatchJobs(env: Env, tenantId: string, onlyRunId?: string) {
-  if (env.COLLECTION_ENABLED !== "true") return { sent: 0, deferred: 0 };
+  const radar = radarExecutionAllowed(env);
+  if (env.COLLECTION_ENABLED !== "true" && !radar) return { sent: 0, deferred: 0 };
   const settings = env.APP_ENV === "production" ? null : await getAISettings(env, tenantId);
   const expired = await env.DB.prepare(`UPDATE work_jobs SET state = 'failed', last_error = 'Processamento interrompido após três tentativas. Reprocessamento manual necessário.',
     lease_token = NULL, lease_until = NULL, updated_at = CURRENT_TIMESTAMP
@@ -61,8 +62,9 @@ export async function dispatchJobs(env: Env, tenantId: string, onlyRunId?: strin
   for (const runId of new Set(expired.results.map((job) => job.run_id).filter((id): id is string => Boolean(id)))) await refreshRun(env, runId, tenantId);
   const jobs = await env.DB.prepare(`SELECT * FROM work_jobs WHERE tenant_id = ?
     AND (state = 'pending' OR (state IN ('dispatched', 'processing') AND datetime(lease_until) < CURRENT_TIMESTAMP))
-    AND (kind = 'collect_source' OR ? = 1) AND (id NOT LIKE 'radar:%' OR ? = 1) AND (? IS NULL OR run_id = ?) ORDER BY created_at, id LIMIT 100`)
-    .bind(tenantId, settings?.enabled && settings.configured ? 1 : 0, radarExecutionAllowed(env) ? 1 : 0, onlyRunId ?? null, onlyRunId ?? null).all<WorkJob>();
+    AND (kind = 'collect_source' OR ? = 1) AND ((id LIKE 'radar:%' AND ? = 1) OR (id NOT LIKE 'radar:%' AND ? = 1))
+    AND (? IS NULL OR run_id = ?) ORDER BY created_at, id LIMIT 100`)
+    .bind(tenantId, settings?.enabled && settings.configured ? 1 : 0, radar ? 1 : 0, env.COLLECTION_ENABLED === "true" ? 1 : 0, onlyRunId ?? null, onlyRunId ?? null).all<WorkJob>();
   let sent = 0, deferred = 0;
   for (const job of jobs.results) {
     const token = crypto.randomUUID();
@@ -100,7 +102,8 @@ export async function refreshRun(env: Env, runId: string, tenantId: string) {
 }
 
 export async function executeJob(env: Env, message: CollectionMessage) {
-  if (env.COLLECTION_ENABLED !== "true") throw new HttpError(503, "As buscas estão desativadas nesta instalação.", "collection_disabled");
+  const managed=message.kind==="collect_source" && message.jobId?.startsWith("radar:") && radarExecutionAllowed(env);
+  if (env.COLLECTION_ENABLED !== "true" && !managed) throw new HttpError(503, "As buscas estão desativadas nesta instalação.", "collection_disabled");
   // Import old, already-enqueued messages into the same idempotency ledger.
   const id = message.jobId ?? (message.kind === "collect_source" ? `${message.runId}:${message.sourceId}` : `classify:${message.mentionId}`);
   if (!message.jobId) {

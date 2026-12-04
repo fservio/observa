@@ -24,6 +24,7 @@ import { atlasAvailable, atlasRoute } from "./atlas/routes";
 import { memoryAvailable, memoryRoute } from "./memory/routes";
 import { radarAvailable, radarRoute } from "./radar/routes";
 import { scheduleRadarTenant } from "./radar/scheduler";
+import { radarExecutionAllowed } from "./radar/gateway";
 import { aiCoreRoute } from "./ai-core/routes";
 import { pilotAvailable } from "./ai-core/config";
 import { nexusAvailable, nexusRoute } from "./nexus/routes";
@@ -821,11 +822,11 @@ async function route(request: Request, env: Env): Promise<Response> {
 }
 
 async function scheduleCollections(env: Env, collect = true): Promise<void> {
-  if (env.COLLECTION_ENABLED !== "true") return;
+  if (env.COLLECTION_ENABLED !== "true" && !radarExecutionAllowed(env)) return;
   const tenants = await env.DB.prepare("SELECT id FROM tenants WHERE status = 'active'").all<{ id: string }>();
   for (const tenant of tenants.results) {
     await recoverClassificationJobs(env, tenant.id);
-    if (collect) await createCollectionRun(env, tenant.id, null, "scheduled");
+    if (collect && env.COLLECTION_ENABLED === "true") await createCollectionRun(env, tenant.id, null, "scheduled");
     else { await scheduleRadarTenant(env,tenant.id); await dispatchJobs(env, tenant.id); }
   }
 }

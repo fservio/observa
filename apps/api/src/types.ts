@@ -72,6 +72,7 @@ export interface Env {
   RADAR_RELEASE_APPROVED?: string;
   RADAR_DISCOVERY_RESERVE_MICROS?: string;
   RADAR_EGRESS?: Fetcher;
+  RADAR_LIVE_RSS_ENABLED?: string;
   AI_CORE_ENABLED?: string;
   SENTINEL_RECORDED_PRESSURE_ENABLED?: string;
   WEB_ORIGIN: string;

@@ -71,11 +71,13 @@
     "MEMORY_AI_EGRESS_ENABLED": "false",
     "MEMORY_PREVIEW_ENABLED": "false",
     "RADAR_ENABLED": "true",
+    "RADAR_LIVE_RSS_ENABLED": "true",
     "RADAR_DISCOVERY_ENABLED": "false",
     "RADAR_PREVIEW_ENABLED": "false",
     "RADAR_RELEASE_APPROVED": "true",
     "SENTINEL_RECORDED_PRESSURE_ENABLED": "false"
   },
+  "services": [{"binding":"RADAR_EGRESS","service":"observa-radar-rss"}],
   "d1_databases": [
     {
       "binding": "DB",

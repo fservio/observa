@@ -4,6 +4,8 @@ import { minimizePublicMessage } from "./ai-core/source";
 import { applyClassificationPolicy, CLASSIFICATION_POLICY_VERSION, normalizeComparable } from "./classification-policy";
 import { createSafetyIdentifier } from "./classification-service";
 import { matchMonitoringTerms } from "./collectors/common";
+import { hasPiauiEvidence } from "./collectors/direct-web";
+import { radarExecutionAllowed } from "./radar/gateway";
 import { claimMeteredDispatch, meteredEnvironment } from "./finops/dispatch";
 import { HttpError } from "./http";
 import { classifyComplaint, OpenAIHttpError } from "./openai";
@@ -21,6 +23,7 @@ const leaseDuration = 10 * 60_000;
 interface RecordRow {
   attempts: number;
   position: number;
+  source_mode: "historical" | "radar";
   content_hash: string;
   title: string | null;
   content: string;
@@ -39,6 +42,10 @@ function publicArticle(row: RecordRow) {
     if (row.channel === "instagram") {
       return row.provider === "scrapfly" && /^(www\.)?instagram\.com$/u.test(url.hostname) &&
         /^\/(?:p|reels?|tv)\/[\w-]+\/?$/u.test(url.pathname);
+    }
+    if (row.source_mode === "radar") {
+      const source = new URL(row.base_url ?? "");
+      return row.provider === "rss" && url.hostname === source.hostname && url.pathname.length > 8;
     }
     if (row.channel !== "web" || row.provider !== "direct") return false;
     const source = new URL(row.base_url ?? "");
@@ -59,11 +66,13 @@ export function recoveryEnabled(env: Env) {
 export async function recoveryOverview(env: Env, tenant: string) {
   const [program, counts, attempts, exposure] = await Promise.all([
     env.DB.prepare("SELECT phase FROM historical_recovery_program WHERE tenant_id=?").bind(tenant).first<{phase:string}>(),
-    env.DB.prepare("SELECT state,outcome,count(*) AS total FROM historical_recovery_items WHERE tenant_id=? GROUP BY state,outcome ORDER BY state,outcome")
+    env.DB.prepare("SELECT state,outcome,count(*) AS total FROM historical_recovery_items WHERE tenant_id=? AND source_mode='historical' GROUP BY state,outcome ORDER BY state,outcome")
       .bind(tenant).all<{state:string;outcome:string|null;total:number}>(),
     env.DB.prepare(`SELECT count(*) AS total, count(*) FILTER(WHERE estimated_micro_usd IS NOT NULL) AS measured,
       sum(estimated_micro_usd) AS estimate, sum(input_tokens) AS input, sum(output_tokens) AS output
-      FROM historical_recovery_attempts WHERE tenant_id=?`).bind(tenant).first(),
+      FROM historical_recovery_attempts a WHERE tenant_id=? AND EXISTS(
+        SELECT 1 FROM historical_recovery_items i WHERE i.tenant_id=a.tenant_id AND i.mention_id=a.mention_id AND i.source_mode='historical')
+      `).bind(tenant).first(),
     env.DB.prepare("SELECT cents FROM historical_recovery_exposure").first<{cents:number}>(),
   ]);
   return {phase:program?.phase??null,enabled:recoveryEnabled(env),counts:counts.results,attempts,
@@ -80,17 +89,29 @@ export async function enqueueHistoricalRecovery(env: Env, tenant?: string, now =
     env.DB.prepare(`UPDATE historical_recovery_items SET state='failed',outcome='outcome_unknown',lease_token=NULL,lease_ms=NULL
       WHERE state='processing' AND lease_ms<=?`).bind(now),
   ]);
+  const radar=radarExecutionAllowed(env);
+  if(radar) await env.DB.prepare(`WITH incoming AS (
+    SELECT m.tenant_id,m.id,m.content_hash,row_number() OVER(PARTITION BY m.tenant_id ORDER BY m.captured_at,m.id) AS n
+    FROM mentions m JOIN radar_source_policy p ON p.tenant_id=m.tenant_id AND p.source_id=m.source_id AND p.enabled=1
+    JOIN sources s ON s.tenant_id=p.tenant_id AND s.id=p.source_id AND s.provider='rss' AND s.deleted_at IS NULL
+    WHERE m.classification_status='pending' AND m.status<>'dismissed' AND (? IS NULL OR m.tenant_id=?)
+      AND NOT EXISTS(SELECT 1 FROM historical_recovery_items i WHERE i.tenant_id=m.tenant_id AND i.mention_id=m.id)
+    ORDER BY m.captured_at,m.id LIMIT 50)
+    INSERT INTO historical_recovery_items(tenant_id,mention_id,position,content_hash,source_mode)
+    SELECT i.tenant_id,i.id,i.n+COALESCE((SELECT max(position) FROM historical_recovery_items p WHERE p.tenant_id=i.tenant_id),0),i.content_hash,'radar'
+    FROM incoming i WHERE 1 ON CONFLICT(tenant_id,mention_id) DO NOTHING`).bind(tenant??null,tenant??null).run();
   const eligible = await env.DB.prepare(`SELECT i.tenant_id,i.mention_id FROM historical_recovery_items i
-    JOIN historical_recovery_program p ON p.tenant_id=i.tenant_id
+    LEFT JOIN historical_recovery_program p ON p.tenant_id=i.tenant_id
     JOIN tenants t ON t.id=i.tenant_id AND t.status='active'
     CROSS JOIN historical_recovery_exposure e CROSS JOIN finops_monthly_balance b CROSS JOIN finops_active_ptax q
     WHERE (?1 IS NULL OR i.tenant_id=?1) AND i.retry_ms<=?2 AND
       (i.state='pending' OR (i.state='dispatched' AND i.lease_ms<=?2))
-      AND (p.phase='running' OR (p.phase='pilot' AND i.position<=10))
+      AND ((i.source_mode='historical' AND (p.phase='running' OR (p.phase='pilot' AND i.position<=10)))
+        OR (i.source_mode='radar' AND ?5=1))
       AND i.attempts<3
-      AND e.cents+(?3*q.cents_per_usd+999999)/1000000<=?4
+      AND (i.source_mode='radar' OR e.cents+(?3*q.cents_per_usd+999999)/1000000<=?4)
       AND (b.used_cents+(?3*q.cents_per_usd+999999)/1000000)*100<=b.cap_cents*90
-    ORDER BY i.position,i.tenant_id LIMIT 50`).bind(tenant??null,now,reserveMicros,reserveCapCents)
+    ORDER BY (i.source_mode='radar') DESC,i.position,i.tenant_id LIMIT 50`).bind(tenant??null,now,reserveMicros,reserveCapCents,Number(radar))
     .all<{tenant_id:string;mention_id:string}>();
   let sent=0;
   for(const item of eligible.results){
@@ -123,15 +144,18 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
   if (!recoveryEnabled(env)) return;
   const {tenantId:tenant,mentionId:mention,token}=job;
   const started=Date.now();
-  const row=await env.DB.prepare(`SELECT i.attempts,i.position,i.content_hash,m.title,m.content,m.canonical_url,
+  const row=await env.DB.prepare(`SELECT i.attempts,i.position,i.content_hash,i.source_mode,m.title,m.content,m.canonical_url,
     m.channel,m.municipality,m.territory,s.base_url,s.provider FROM historical_recovery_items i
-    JOIN historical_recovery_program p ON p.tenant_id=i.tenant_id
+    LEFT JOIN historical_recovery_program p ON p.tenant_id=i.tenant_id
     JOIN mentions m ON m.id=i.mention_id AND m.tenant_id=i.tenant_id AND m.content_hash=i.content_hash
     LEFT JOIN sources s ON s.id=m.source_id AND s.tenant_id=m.tenant_id AND s.deleted_at IS NULL
     WHERE i.tenant_id=? AND i.mention_id=? AND i.state='dispatched' AND i.lease_token=? AND i.lease_ms>?
-      AND (p.phase='running' OR (p.phase='pilot' AND i.position<=10)) AND i.attempts<3
-      AND m.classification_status='failed' AND m.status<>'dismissed' AND m.human_reviewed_by IS NULL`)
-    .bind(tenant,mention,token,started).first<RecordRow>();
+      AND ((i.source_mode='historical' AND m.classification_status='failed'
+          AND (p.phase='running' OR (p.phase='pilot' AND i.position<=10)))
+        OR (i.source_mode='radar' AND ?=1 AND m.classification_status='pending'
+          AND EXISTS(SELECT 1 FROM radar_source_policy r WHERE r.tenant_id=m.tenant_id AND r.source_id=m.source_id AND r.enabled=1)))
+      AND i.attempts<3 AND m.status<>'dismissed' AND m.human_reviewed_by IS NULL`)
+    .bind(tenant,mention,token,started,Number(radarExecutionAllowed(env))).first<RecordRow>();
   if (!row) return;
   const evidence=excerpt(row);
   const terms=await env.DB.prepare(`SELECT * FROM monitoring_terms WHERE tenant_id=? AND status='active'
@@ -139,6 +163,16 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
     .bind(tenant,row.municipality,row.territory).all<MonitoringTerm>();
   if (!publicArticle(row) || evidence.trim().length<100 || !matchMonitoringTerms(evidence,row.channel,terms.results)?.length) {
     await env.DB.prepare(`UPDATE historical_recovery_items SET state='ineligible',outcome='public_origin_or_terms',lease_token=NULL,lease_ms=NULL
+      WHERE tenant_id=? AND mention_id=? AND state='dispatched' AND lease_token=?`).bind(tenant,mention,token).run();
+    return;
+  }
+  const municipalities=await env.DB.prepare("SELECT name FROM municipalities").all<{name:string}>();
+  const lead=evidence.slice(0,850);
+  const comparableLead=" "+normalizeComparable(lead).replace(/[^a-z0-9 ]/gu," ")+" ";
+  const cityNamed=municipalities.results.some(item=>item.name.length>=5 &&
+    comparableLead.includes(" "+normalizeComparable(item.name)+" "));
+  if (!cityNamed && !hasPiauiEvidence(lead,municipalities.results.map(item=>item.name))) {
+    await env.DB.prepare(`UPDATE historical_recovery_items SET state='review',outcome='territory_unconfirmed',lease_token=NULL,lease_ms=NULL
       WHERE tenant_id=? AND mention_id=? AND state='dispatched' AND lease_token=?`).bind(tenant,mention,token).run();
     return;
   }
@@ -154,15 +188,19 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
   const booked=await env.DB.batch([
     env.DB.prepare(`INSERT INTO finops_meter_entries(tenant_id,service,request_id,reserved_micro_usd,cents_per_usd,rate_reference,price_version)
       SELECT i.tenant_id,'openai',?1,?2,q.cents_per_usd,'PTAX:'||q.quote_day,?3 FROM historical_recovery_items i
-      JOIN historical_recovery_program p ON p.tenant_id=i.tenant_id
+      LEFT JOIN historical_recovery_program p ON p.tenant_id=i.tenant_id
       JOIN mentions m ON m.id=i.mention_id AND m.tenant_id=i.tenant_id AND m.content_hash=i.content_hash
       CROSS JOIN historical_recovery_exposure e CROSS JOIN finops_monthly_balance b CROSS JOIN finops_active_ptax q
       WHERE i.tenant_id=?4 AND i.mention_id=?5 AND i.state='dispatched' AND i.lease_token=?6 AND i.attempts=?7
-        AND i.lease_ms>?8 AND m.classification_status='failed' AND m.human_reviewed_by IS NULL AND m.status<>'dismissed'
-        AND (p.phase='running' OR (p.phase='pilot' AND i.position<=10))
-        AND e.cents+(?2*q.cents_per_usd+999999)/1000000<=?9
+        AND i.lease_ms>?8 AND m.human_reviewed_by IS NULL AND m.status<>'dismissed'
+        AND ((i.source_mode='historical' AND m.classification_status='failed'
+          AND (p.phase='running' OR (p.phase='pilot' AND i.position<=10)))
+          OR (i.source_mode='radar' AND ?10=1 AND m.classification_status='pending'
+            AND EXISTS(SELECT 1 FROM radar_source_policy r WHERE r.tenant_id=m.tenant_id AND r.source_id=m.source_id AND r.enabled=1)))
+        AND (i.source_mode='radar' OR e.cents+(?2*q.cents_per_usd+999999)/1000000<=?9)
         AND (b.used_cents+(?2*q.cents_per_usd+999999)/1000000)*100<=b.cap_cents*90
-      ON CONFLICT(tenant_id,service,request_id) DO NOTHING`).bind(requestId,reserveMicros,priceVersion,tenant,mention,token,row.attempts,started,reserveCapCents),
+      ON CONFLICT(tenant_id,service,request_id) DO NOTHING`).bind(requestId,reserveMicros,row.source_mode==="radar"?"obs027b-radar-classification":priceVersion,
+        tenant,mention,token,row.attempts,started,reserveCapCents,Number(radarExecutionAllowed(env))),
     env.DB.prepare(`UPDATE historical_recovery_items SET state='processing',attempts=?,lease_ms=?
       WHERE tenant_id=? AND mention_id=? AND lease_token=? AND state='dispatched' AND changes()=1`)
       .bind(attempt,started+leaseDuration,tenant,mention,token),
@@ -190,16 +228,17 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
     disposition=review?"review":"completed";
     outcome=review?"human_review_required":"classified";
     writes.push(env.DB.prepare(`INSERT INTO ai_runs(id,tenant_id,task,model,prompt_version,input_reference,output_json,status,input_tokens,output_tokens,latency_ms)
-      VALUES(?,?,'classify_historical',?,?,?,?, 'completed',?,?,?)`).bind(crypto.randomUUID(),tenant,model.id,
+      VALUES(?,?,?,?,?,?,?, 'completed',?,?,?)`).bind(crypto.randomUUID(),tenant,
+      row.source_mode==="radar"?"classify_radar":"classify_historical",model.id,
       CLASSIFICATION_POLICY_VERSION,mention,JSON.stringify(classified),input,output,Date.now()-started));
     if (!review) writes.push(env.DB.prepare(`UPDATE mentions SET classification_status='completed',
       category=?,category_code=?,classification_kind=?,classification_evidence_json=?,risk_flags_json=?,
       classification_policy_version=?,sentiment=?,relevance_score=?,severity=?,confidence=?,classified_at=CURRENT_TIMESTAMP,
       status=CASE WHEN ?='irrelevant' AND status='new' THEN 'dismissed' ELSE status END
-      WHERE tenant_id=? AND id=? AND content_hash=? AND classification_status='failed' AND human_reviewed_by IS NULL AND status<>'dismissed'`)
+      WHERE tenant_id=? AND id=? AND content_hash=? AND classification_status=? AND human_reviewed_by IS NULL AND status<>'dismissed'`)
       .bind(classified.category,classified.categoryCode,classified.kind,JSON.stringify(quotes),JSON.stringify(classified.riskFlags),
         CLASSIFICATION_POLICY_VERSION,classified.sentiment,classified.relevant?classified.confidence:0,classified.severity,
-        classified.confidence,classified.kind,tenant,mention,row.content_hash));
+        classified.confidence,classified.kind,tenant,mention,row.content_hash,row.source_mode==="radar"?"pending":"failed"));
   } catch (error) {
     const failure=typeOfFailure(error);
     outcome=failure.outcome; providerStatus=failure.status??providerStatus; retry=failure.retry; providerDelay=failure.delay??0;

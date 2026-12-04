@@ -29,10 +29,10 @@ async function municipality(env: Env, code: unknown) {
 
 async function snapshot(env: Env, tenant: string, now: number) {
   const day = new Date(now).toISOString().slice(0,10);
-  const [sources,candidates,cities,minutes,budget] = await Promise.all([
+  const [sources,candidates,cities,minutes,budget,health] = await Promise.all([
     env.DB.prepare(`SELECT id,name,type,provider,status,last_collected_at,
       CASE WHEN last_error IS NULL THEN 0 ELSE 1 END AS warning
-      FROM sources WHERE tenant_id=? AND deleted_at IS NULL ORDER BY name,id LIMIT 201`).bind(tenant).all(),
+      FROM sources WHERE tenant_id=? AND deleted_at IS NULL ORDER BY (status='active') DESC,name,id LIMIT 501`).bind(tenant).all(),
     env.DB.prepare(`SELECT c.id,c.domain,c.url,c.title,c.provider,c.topic,c.discovery_query,c.status,c.review_note,c.discovered_at,m.name AS municipality
       FROM radar_candidates c JOIN municipalities m ON m.ibge_code=c.municipality_code
       WHERE c.tenant_id=? ORDER BY c.discovered_at DESC,c.id LIMIT 101`).bind(tenant).all(),
@@ -44,15 +44,33 @@ async function snapshot(env: Env, tenant: string, now: number) {
       COALESCE(SUM(CASE WHEN r.state IN ('unknown','reserved','running') THEN r.charged_micros ELSE 0 END),0) AS pending
       FROM radar_budget b LEFT JOIN radar_reservations r ON r.tenant_id=b.tenant_id AND r.day=?
       WHERE b.tenant_id=? GROUP BY b.tenant_id`).bind(day,tenant).first(),
+    env.DB.prepare(`SELECT p.source_id AS id,p.failures,
+      (SELECT count(*) FROM radar_reservations r JOIN collection_runs c ON c.id=r.run_id AND c.tenant_id=r.tenant_id
+        WHERE r.tenant_id=p.tenant_id AND r.source_id=p.source_id AND datetime(c.created_at)>=datetime('now','-7 days')
+        AND c.status IN ('completed','failed','partial')) AS closed,
+      (SELECT count(*) FROM radar_reservations r JOIN collection_runs c ON c.id=r.run_id AND c.tenant_id=r.tenant_id
+        WHERE r.tenant_id=p.tenant_id AND r.source_id=p.source_id AND datetime(c.created_at)>=datetime('now','-7 days')
+        AND c.status='completed') AS succeeded,
+      (SELECT count(*) FROM work_jobs j WHERE j.tenant_id=p.tenant_id AND j.source_id=p.source_id
+        AND j.state IN ('pending','dispatched','processing')) AS backlog,
+      (SELECT sum(u.items_created) FROM collection_usage u JOIN radar_reservations r ON r.run_id=u.run_id AND r.tenant_id=u.tenant_id
+        WHERE u.tenant_id=p.tenant_id AND u.source_id=p.source_id AND datetime(u.created_at)>=datetime('now','-7 days')) AS newMentions,
+      (SELECT sum(max(u.items_found-u.items_created,0)) FROM collection_usage u JOIN radar_reservations r ON r.run_id=u.run_id AND r.tenant_id=u.tenant_id
+        WHERE u.tenant_id=p.tenant_id AND u.source_id=p.source_id AND datetime(u.created_at)>=datetime('now','-7 days')) AS duplicates,
+      (SELECT round(avg(u.duration_ms)) FROM collection_usage u JOIN radar_reservations r ON r.run_id=u.run_id AND r.tenant_id=u.tenant_id
+        WHERE u.tenant_id=p.tenant_id AND u.source_id=p.source_id AND datetime(u.created_at)>=datetime('now','-7 days')) AS averageMs,
+      (SELECT sum(r.charged_micros) FROM radar_reservations r WHERE r.tenant_id=p.tenant_id AND r.source_id=p.source_id
+        AND r.state IN ('settled','reconciled') AND datetime(r.created_at)>=datetime('now','-7 days')) AS reportedMicroUsd
+      FROM radar_source_policy p WHERE p.tenant_id=? ORDER BY p.source_id LIMIT 200`).bind(tenant).all(),
   ]);
   const territory = await territorialCoverage(env,tenant,cities.results.map(city => ({ code:city.code, signals:0 })),now);
-  return { sources: sources.results.slice(0,200), candidates:candidates.results.slice(0,100),
+  return { sources: sources.results.slice(0,500), health:health.results, candidates:candidates.results.slice(0,100),
     cities: cities.results, coverage: territory, budget, day,
     plans: minutes.entries.map(entry => ({ id:entry.id, interval:intervalMinutes(entry), reason:entry.reason,
       nextAt: entry.enabled && radarExecutionAllowed(env) ? entry.nextAt : null, blockedUntil:entry.blockedUntilMs })),
-    truncated: sources.results.length>200 || candidates.results.length>100 || minutes.truncated || territory.some(item => item.truncated),
+    truncated: sources.results.length>500 || candidates.results.length>100 || minutes.truncated || territory.some(item => item.truncated),
     schedulingAvailable: radarExecutionAllowed(env),
-    discoveryAvailable: radarExecutionAllowed(env) && env.RADAR_DISCOVERY_ENABLED === "true",
+    discoveryAvailable: env.APP_ENV==="staging" && radarExecutionAllowed(env) && env.RADAR_DISCOVERY_ENABLED === "true",
   };
 }
 

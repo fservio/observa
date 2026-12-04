@@ -57,6 +57,7 @@ export function RadarPage({contextualPreparation=false}:{contextualPreparation?:
   }
   const selectedCity = info?.coverage.find(row=>row.municipalityCode===city);
   const plans = new Map(info?.plans.map(plan=>[plan.id,plan]));
+  const health = new Map(info?.health?.map(item=>[item.id,item]));
   const canSearch = Boolean(city && info?.canReview && !busy);
   return <div className="radar-page">
     <PageHeader title="Radar" description="Acompanhe fontes, cobertura municipal, plano de coleta e orçamento de descoberta." />
@@ -67,6 +68,7 @@ export function RadarPage({contextualPreparation=false}:{contextualPreparation?:
       {!info.schedulingAvailable && <p className="settings-warning" role="status">A coleta adaptativa está desabilitada. Fontes e cadastros podem ser revisados nesta tela.</p>}
       {info.truncated && <p className="settings-warning">A listagem atingiu o limite de resultados. Consulte o cadastro original para conferir o conjunto completo.</p>}
       <section className="obs-metric-grid" aria-label="Consumo diário">
+        <MetricCard label="Fontes ativas" value={info.sources.filter(source=>source.status==="active").length} detail="Catálogo Radar" />
         <MetricCard label="Orçamento diário" value={info.budget ? usd(info.budget.daily_micros) : "—"} detail={info.budget ? info.day + " UTC" : "Indisponível"} />
         <MetricCard label="Comprometido" value={info.budget ? usd(info.budget.committed) : "—"} detail={info.budget ? info.budget.requests + " chamadas ao serviço Radar" : "Indisponível"} />
         <MetricCard label="Reservado ou incerto" value={info.budget ? usd(info.budget.pending) : "—"} detail="Inclui valores em conciliação" />
@@ -108,10 +110,17 @@ export function RadarPage({contextualPreparation=false}:{contextualPreparation?:
         {info.sources.length===0 && <EmptyState title="Nenhuma fonte cadastrada" description="As fontes de Fontes e APIs aparecem aqui." />}
         {info.sources.length>0 && <ul className="radar-list">{info.sources.map(item=>{
           const plan=plans.get(item.id);
+          const stats=health.get(item.id);
           return <li key={item.id}><strong>{item.name}</strong><p>{item.type} · {sourceLabels[item.status] ?? item.status}{item.warning ? " · Com aviso de coleta" : ""}</p>
             <dl><div><dt>Última coleta</dt><dd>{date(item.last_collected_at)}</dd></div><div><dt>Próxima coleta Radar</dt><dd>{date(plan?.nextAt)}</dd></div>
               <div><dt>Intervalo adaptativo</dt><dd>{plan ? plan.interval+" min" : "Sem política aprovada"}</dd></div>
-              {plan && <div><dt>Prioridade e bloqueio</dt><dd>{plan.reason}{plan.blockedUntil ? " · Até "+date(plan.blockedUntil) : ""}</dd></div>}</dl></li>;
+              {plan && <div><dt>Prioridade e bloqueio</dt><dd>{plan.reason}{plan.blockedUntil ? " · Até "+date(plan.blockedUntil) : ""}</dd></div>}
+              {stats && <>
+                <div><dt>Sucesso · 7 dias</dt><dd>{stats.closed ? `${stats.succeeded}/${stats.closed} janelas finalizadas` : "Sem janelas finalizadas"}</dd></div>
+                <div><dt>Falhas seguidas / fila</dt><dd>{stats.failures} / {stats.backlog}</dd></div>
+                <div><dt>Menções novas / duplicadas · 7 dias</dt><dd>{stats.newMentions ?? "—"} / {stats.duplicates ?? "—"}</dd></div>
+                <div><dt>Latência média / custo do provedor · 7 dias</dt><dd>{stats.averageMs===null?"—":stats.averageMs+" ms"} / {stats.reportedMicroUsd===null?"—":usd(stats.reportedMicroUsd)}</dd></div>
+              </>}</dl></li>;
         })}</ul>}
       </section>
       <section className="panel radar-panel">

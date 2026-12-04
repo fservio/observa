@@ -30,7 +30,7 @@ export async function policies(env: Env, tenant: string, now: number, eligibleOn
       baseMinutes: row.base_minutes, lastAttemptMs: row.last_attempt_ms, lastSuccessMs: row.last_success_ms,
       failures: row.failures, blockedUntilMs: blockedUntil, estimatedMicros: row.estimated_micros };
     entries.push({ ...model, name: row.name, url: row.base_url,
-      nextAt: Math.max(row.blocked_until_ms ?? 0, row.last_attempt_ms === null ? now : row.last_attempt_ms + intervalMinutes(model) * 60_000),
+      nextAt: Math.max(blockedUntil ?? 0, row.last_attempt_ms === null ? now : row.last_attempt_ms + intervalMinutes(model) * 60_000),
       reason: blockedUntil && blockedUntil > now ? "Bloqueio do fornecedor" :
         row.failures ? "Espera progressiva após falha" : row.priority === "critical" || row.priority === "high" ? "Prioridade cadastrada" : "Intervalo regular" });
   }

@@ -59,6 +59,12 @@ export async function finalize(env: Env, tenant: string, job: string, reported: 
   await env.DB.prepare(`UPDATE radar_reservations SET state=?,charged_micros=COALESCE(?,charged_micros),
     finalized_at=CURRENT_TIMESTAMP WHERE tenant_id=? AND job_id=? AND state='running'`)
     .bind(valid ? "settled" : "unknown", valid ? reported : null, tenant, job).run();
+  if(env.APP_ENV==="production" && reported===0) {
+    await env.DB.prepare(`UPDATE finops_obligations SET state='released',cents=0,evidence='fixed_rss_no_provider_charge',
+      recorded_ms=CAST(unixepoch('subsec')*1000 AS INTEGER) WHERE tenant_id=? AND state='uncertain' AND id=(
+      SELECT 'meter:'||id FROM finops_meter_entries WHERE tenant_id=? AND service='external_api' AND request_id=?)`)
+      .bind(tenant,tenant,job).run();
+  }
 }
 
 export async function reconcile(env: Env, tenant: string, actor: string, job: string, amount: number, reference: string) {

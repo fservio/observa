@@ -1,5 +1,5 @@
 import { collectRadar } from "../radar/collector";
-import { loadSourceCredentials } from "../credentials";
+import { loadInstagramScrapflyCredentials, loadSourceCredentials } from "../credentials";
 import type { CollectionResult, CollectionSource, Env, MonitoringTerm } from "../types";
 import { sha256, parseConfig } from "./common";
 import { collectScrapflySearch } from './scrapfly-search';
@@ -44,10 +44,13 @@ async function collect(
   if (source.provider === "native") {
     throw new Error("O adaptador interno ainda não está implementado.");
   }
+  if (source.provider === "scrapfly" && source.type === "instagram") {
+    const credentials = await loadInstagramScrapflyCredentials(env, source.tenant_id, source.id);
+    return collectInstagram(env, source, terms, credentials, runId);
+  }
   const credentials = await loadSourceCredentials(env, source.tenant_id, source.id);
   if (source.provider === "google") return collectGoogle(source, terms, credentials);
   if (source.provider === "scrapfly" && parseConfig(source.config_json).mode === 'google_search') return collectScrapflySearch(env, source, terms, credentials, runId);
-  if (source.provider === "scrapfly" && source.type === 'instagram') return collectInstagram(env, source, terms, credentials, runId);
   if (source.provider === "scrapfly") return collectScrapfly(source, terms, credentials, runId);
   if (source.provider === "meta") return collectMeta(source, terms, credentials);
   throw new Error(`Provedor não suportado: ${String(source.provider)}`);

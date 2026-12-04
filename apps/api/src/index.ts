@@ -46,7 +46,7 @@ import {
   verifyPassword,
 } from "./auth";
 import { getCollectionUsageSummary, getDashboardSummary, listMentions, listMonitoringTerms, listSources } from "./data";
-import { encryptCredentials } from "./credentials";
+import { encryptCredentials, saveSharedScrapfly, sharedScrapflySettings } from "./credentials";
 import { createCollectionRun, dispatchJobs, recoverClassificationJobs, executeJob, listJobs, retryJob } from "./jobs";
 import { listCases, caseDetail, caseAssignees, updateCase } from "./cases";
 import { reviewCase, mergeCases, splitCase } from "./case-review";
@@ -236,7 +236,9 @@ async function createSource(request: Request, env: Env, user: AuthUser): Promise
     if (provider !== 'scrapfly' || body.type !== 'website') throw new HttpError(400, 'Busca Google via Scrapfly exige tipo site e provedor Scrapfly.');
     try { sourceConfig = searchConfig(sourceConfig); } catch (e) { throw new HttpError(400, (e as Error).message); }
   }
-  const status = ["meta", "scrapfly", "google"].includes(provider) ? "pending_credentials" : "active";
+  const sharedScrapfly = provider === "scrapfly" && body.type === "instagram"
+    && await env.DB.prepare("SELECT 1 FROM shared_scrapfly_credentials WHERE tenant_id=?").bind(user.tenantId).first();
+  const status = ["meta", "scrapfly", "google"].includes(provider) && !sharedScrapfly ? "pending_credentials" : "active";
   await env.DB.prepare(
     `INSERT INTO sources
        (id, tenant_id, type, provider, name, base_url, municipality, territory, scope, priority,
@@ -807,6 +809,12 @@ async function route(request: Request, env: Env): Promise<Response> {
     const result = await reviewWebDiscovery(env, user, discoveryMatch[1]!, await readJson(request));
     await dispatchJobs(env, user.tenantId);
     return json(result, 200, corsHeaders(request, env));
+  }
+  if (path === "/api/integrations/scrapfly/instagram") {
+    requireRole(user, ["platform_admin", "tenant_admin"]);
+    if (request.method === "GET") return json(await sharedScrapflySettings(env, user.tenantId), 200, corsHeaders(request, env));
+    if (request.method === "PUT") return json(await saveSharedScrapfly(env, user.tenantId, user.id, await readJson(request)), 200, corsHeaders(request, env));
+    throw new HttpError(405, "Método indisponível.");
   }
   const credentialMatch = path.match(/^\/api\/sources\/([^/]+)\/credentials$/u);
   if (request.method === "POST" && credentialMatch) {

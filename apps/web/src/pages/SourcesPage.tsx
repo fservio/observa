@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, CircleAlert, Clock3, Gauge, KeyRound, Plus, RadioTower, RefreshCw, ShieldCheck, Trash2, X } from "lucide-react";
-import { api } from "../api";
+import { api, request } from "../api";
 import { WebDiscoveries } from '../components/WebDiscoveries';
 import type { CollectionUsageSummary, Source, User } from "../types";
 
@@ -23,6 +23,9 @@ const providerLabels: Record<string, string> = {
   openai: 'Busca web · OpenAI',
 };
 
+type SharedScrapfly = { configured: boolean; candidates: Array<{ id: string; name: string }> };
+const sharedScrapflyPath = "/api/integrations/scrapfly/instagram";
+
 export function SourcesPage({ user }: { user: User }) {
   const [sources, setSources] = useState<Source[]>([]);
   const [deleteTarget,setDeleteTarget]=useState<Source|null>(null);
@@ -32,6 +35,12 @@ export function SourcesPage({ user }: { user: User }) {
   const [usage, setUsage] = useState<CollectionUsageSummary | null>(null);
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
+  const [sharedScrapfly, setSharedScrapfly] = useState<SharedScrapfly | null>(null);
+  const [sharedError, setSharedError] = useState("");
+  const [sharedSourceId, setSharedSourceId] = useState("");
+  const [sharedOpen, setSharedOpen] = useState(false);
+  const canManageSharedScrapfly = !api.demoMode && ["platform_admin", "tenant_admin"].includes(user.role);
+
   const [connector, setConnector] = useState('news_portal:direct');
   const canConfigure = ["platform_admin", "tenant_admin", "technician"].includes(user.role) || api.demoMode;
 
@@ -41,6 +50,40 @@ export function SourcesPage({ user }: { user: User }) {
       setUsage(usageSummary);
     }).catch((error: Error) => setNotice(error.message));
   }, []);
+
+  useEffect(() => {
+    setSharedScrapfly(null);
+    setSharedError("");
+    setSharedOpen(false);
+    setSharedSourceId("");
+    if (!canManageSharedScrapfly) return;
+    const controller = new AbortController();
+    void request<SharedScrapfly>(sharedScrapflyPath, { signal: controller.signal })
+      .then(setSharedScrapfly)
+      .catch(() => {
+        if (!controller.signal.aborted) setSharedError("Não foi possível consultar a chave compartilhada.");
+      });
+    return () => controller.abort();
+  }, [canManageSharedScrapfly, user.tenantId, user.id]);
+
+  async function saveSharedKey(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const input = sharedSourceId ? { sourceId: sharedSourceId } : { apiKey: String(form.get("sharedApiKey") ?? "") };
+    setSaving(true);
+    setSharedError("");
+    try {
+      const settings = await request<SharedScrapfly>(sharedScrapflyPath, { method: "PUT", body: JSON.stringify(input) });
+      setSharedScrapfly(settings);
+      setSharedOpen(false);
+      setSharedSourceId("");
+      setNotice("Chave compartilhada do Instagram salva no cofre.");
+    } catch (error) {
+      setSharedError(error instanceof Error ? error.message : "Não foi possível salvar a chave compartilhada.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function removeSource(){
     if(!deleteTarget)return;setSaving(true);setDeleteError('');
@@ -116,6 +159,12 @@ export function SourcesPage({ user }: { user: User }) {
       setSources((current) => current.map((source) =>
         source.id === configSource.id ? { ...source, status: "active" } : source,
       ));
+      if (canManageSharedScrapfly && configSource.provider === "scrapfly" && configSource.type === "instagram") {
+        const savedSource = { id: configSource.id, name: configSource.name };
+        setSharedScrapfly(current => current && ({
+          ...current, candidates: [...current.candidates.filter(item => item.id !== savedSource.id), savedSource],
+        }));
+      }
       setConfigSource(null);
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Não foi possível salvar a credencial.'); } finally {
       setSaving(false);
@@ -130,6 +179,33 @@ export function SourcesPage({ user }: { user: User }) {
       </section>
 
       {notice && <div className="toast">{notice}</div>}
+      {canManageSharedScrapfly && <section className="panel case-editor" aria-label="Chave Scrapfly do Instagram">
+        <h2>Chave Scrapfly do Instagram</h2>
+        <p>{sharedScrapfly?.configured ? "Chave padrão cadastrada para os perfis desta organização."
+          : "Cadastre uma chave ou reaproveite a chave de um perfil. A coleta continua sujeita ao estado de cada fonte."}</p>
+        {sharedError && <p role="alert">{sharedError}</p>}
+        {!sharedOpen && <button className="secondary-button" disabled={saving || !sharedScrapfly}
+          onClick={() => { setSharedOpen(true); setSharedError(""); }}>
+          {sharedScrapfly?.configured ? "Alterar chave padrão" : "Configurar chave padrão"}
+        </button>}
+        {sharedOpen && <form className="settings-form" onSubmit={saveSharedKey}>
+          {!!sharedScrapfly?.candidates.length && <label className="full-field">
+            <span>Credencial para usar como padrão</span>
+            <select value={sharedSourceId} onChange={event => setSharedSourceId(event.target.value)}>
+              <option value="">Cadastrar uma nova chave</option>
+              {sharedScrapfly.candidates.map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
+            </select>
+          </label>}
+          {!sharedSourceId && <label className="full-field"><span>API key da Scrapfly</span>
+            <input name="sharedApiKey" type="password" autoComplete="new-password" required maxLength={512} />
+          </label>}
+          <div className="modal-actions full-field">
+            <button type="button" className="secondary-button" disabled={saving}
+              onClick={() => { setSharedOpen(false); setSharedSourceId(""); setSharedError(""); }}>Cancelar</button>
+            <button className="primary-button" disabled={saving}>Salvar chave padrão</button>
+          </div>
+        </form>}
+      </section>}
       <section className="source-summary-grid integration-summary">
         <article><span className="summary-icon aqua"><RadioTower /></span><div><strong>{sources.filter((source) => source.status === "active").length}</strong><span>fontes ativas</span></div></article>
         <article><span className="summary-icon amber"><KeyRound /></span><div><strong>{sources.filter((source) => source.status === "pending_credentials").length}</strong><span>aguardando credenciais</span></div></article>
@@ -153,7 +229,9 @@ export function SourcesPage({ user }: { user: User }) {
                 <td>06h · 12h · 18h{Boolean(source.pending_posts) && <small className="cell-subtitle">{source.pending_posts} links aguardando leitura</small>}{Boolean(source.failed_posts) && <small className="job-error">{source.failed_posts} publicações indisponíveis após 3 tentativas</small>}{canConfigure && ['active', 'error'].includes(source.status) && source.provider !== 'native' && <button className="text-button" disabled={saving} onClick={() => runCollection(source.id)}>Coletar esta fonte</button>}</td>
                 <td>{source.last_collected_at ? new Date(source.last_collected_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "Ainda não executada"}{source.last_error && <small className="job-error" role="status">{source.last_error}</small>}</td>
                 <td><span className={`status-label status-${source.status}`}>{source.status === "active" ? <CheckCircle2 /> : <CircleAlert />}{source.status === "active" ? "Ativa" : source.status === "error" ? "Falha de leitura" : source.status === "paused" ? "Pausada" : "Configurar API"}</span></td>
-                <td>{canConfigure && source.provider === 'openai' && <span>Chave e modelo em Configurações de IA</span>}{canConfigure && ["meta", "scrapfly", "google"].includes(source.provider) && <button className="text-button" onClick={() => setConfigSource(source)}>Configurar</button>}{canConfigure&&!api.demoMode&&<button className="text-button" disabled={saving} aria-label={`Excluir ${source.name}`} onClick={()=>{setDeleteError('');setDeleteTarget(source);}}><Trash2/>Excluir</button>}</td>
+                <td>{canConfigure && source.provider === 'openai' && <span>Chave e modelo em Configurações de IA</span>}{source.type === "instagram" && source.provider === "scrapfly" && sharedScrapfly?.configured
+                  ? <span>Chave compartilhada</span>
+                  : canConfigure && ["meta", "scrapfly", "google"].includes(source.provider) && <button className="text-button" onClick={() => setConfigSource(source)}>Configurar</button>}{canConfigure&&!api.demoMode&&<button className="text-button" disabled={saving} aria-label={`Excluir ${source.name}`} onClick={()=>{setDeleteError('');setDeleteTarget(source);}}><Trash2/>Excluir</button>}</td>
               </tr>
             ))}</tbody>
           </table>

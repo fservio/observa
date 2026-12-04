@@ -4,7 +4,7 @@ import { parseConfig, sha256 } from './common';
 import { publicResultUrl } from './scrapfly-search';
 import { collectDirectWeb, searchableArticleUrl } from './direct-web';
 import { collectInstagram, instagramUrl } from './instagram';
-import { loadSourceCredentials } from '../credentials';
+import { loadInstagramScrapflyCredentials } from '../credentials';
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => v && typeof v === 'object' && !Array.isArray(v) ? v as Obj : {};
@@ -39,7 +39,7 @@ async function readDiscoveries(env:Env, source:CollectionSource, terms:Monitorin
     const credentialSource = await env.DB.prepare("SELECT id FROM sources WHERE id=? AND tenant_id=? AND provider='scrapfly' AND deleted_at IS NULL AND status IN ('active','error')")
       .bind(config.scrapflySourceId!,source.tenant_id).first<{id:string}>();
     if (!credentialSource) throw new Error('Fonte Scrapfly de leitura indisponível nesta empresa.');
-    const credentials = await loadSourceCredentials(env,source.tenant_id,credentialSource.id);
+    const credentials = await loadInstagramScrapflyCredentials(env,source.tenant_id,credentialSource.id);
     const rows = await env.DB.prepare("SELECT canonical_url FROM web_discoveries WHERE tenant_id=? AND source_id=? AND status='pending'").bind(source.tenant_id,source.id).all<{canonical_url:string}>();
     for (const row of rows.results) {
       const url = instagramUrl(row.canonical_url); if (!url) continue;

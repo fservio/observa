@@ -2,6 +2,8 @@
 
 Publicação inicial verificada em 4 de dezembro de 2026. Commit c64e60b0fea95efe11a20977b5142da1fd37afbb. Worker 8d8cbdd6-d4a3-4620-a7a7-929ba9f85d0c com 100% do tráfego e D1 com 32 migrações. Página inicial, BI e health responderam 200. O onboarding sem sessão retornou 401.
 
+O resultado posterior da carga e da verificação em produção está em [OBS-026C](OBS-026C.md).
+
 ## Entregas
 
 O **Customer Success → Preparação da implantação** recebeu as 11 etapas G12 da OBS-025. O registro aceita apenas códigos de evidência e grava revisões em trilha por organização. A aprovação exige um revisor autorizado diferente do autor. Os modelos de responsabilidades, atendimento, treinamento e aceite e o verificador offline estão em [Onboarding](../onboarding/README.md). O dossiê sem evidências continuou bloqueado nas fases G12, piloto e recorrência. A tela não dá início ao piloto.

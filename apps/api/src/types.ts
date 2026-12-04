@@ -10,6 +10,8 @@ export interface Env {
   FILES: R2Bucket;
   COLLECTION_QUEUE: Queue<CollectionMessage>;
   APP_ENV: string;
+  PRODUCTION_INTERNAL_ENABLED?: string;
+  INSTITUTIONAL_RELEASE_APPROVED?: string;
   COLLECTION_ENABLED?: string;
   SHIELD_RATE_SECRET?: string;
   SHIELD_CLOUDFLARE_INGRESS?: string;

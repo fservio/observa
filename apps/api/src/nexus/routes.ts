@@ -1,3 +1,4 @@
+import {productionInternal} from "../production";
 import { flags as semanticFlags } from "../semantic/config";
 import { territorialCoverage } from "../radar/coverage";
 import { radarExecutionAllowed } from "../radar/gateway";
@@ -12,12 +13,12 @@ const REVIEW_ROLES: UserRole[] = ["platform_admin", "tenant_admin"];
 const DAY = 86_400_000;
 
 export function nexusAvailable(env: Env, user: AuthUser) {
-  return env.APP_ENV === "staging" && env.NEXUS_ENABLED === "true" && REVIEW_ROLES.includes(user.role);
+  return (env.APP_ENV === "staging" || productionInternal(env)) && env.NEXUS_ENABLED === "true" && REVIEW_ROLES.includes(user.role);
 }
 
 export async function nexusRoute(request: Request, env: Env, user: AuthUser, path: string): Promise<Response | null> {
   if (path !== "/api/nexus/analysis") return null;
-  if (request.method !== "POST" || env.APP_ENV !== "staging" || env.NEXUS_ENABLED !== "true") {
+  if (request.method !== "POST" || (env.APP_ENV !== "staging" && !productionInternal(env)) || env.NEXUS_ENABLED !== "true") {
     throw new HttpError(404, "Revisão de relações indisponível.", "nexus_unavailable");
   }
   requireRole(user, REVIEW_ROLES);

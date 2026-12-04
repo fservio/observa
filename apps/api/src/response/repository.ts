@@ -1,3 +1,4 @@
+import {productionInternal} from "../production";
 import {requireSession} from "../auth";
 import {HttpError} from "../http";
 import type {Env} from "../types";
@@ -10,7 +11,8 @@ import {APPEND_VALUES,INSERT_COLUMNS} from "./sql";
 export type Session=Awaited<ReturnType<typeof requireSession>>;
 export const preview=(env:Env)=>env.APP_ENV==="staging"&&env.RESPONSE_PREVIEW_ENABLED==="true"&&
   /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/u.test(env.WEB_ORIGIN);
-export const available=(env:Env)=>preview(env)||(env.APP_ENV==="staging"&&env.RESPONSE_ENABLED==="true"&&env.RESPONSE_RELEASE_APPROVED==="true");
+export const available=(env:Env)=>preview(env)||(env.RESPONSE_PREVIEW_ENABLED!=="true"&&(env.APP_ENV==="staging"||productionInternal(env))&&
+  env.RESPONSE_ENABLED==="true"&&env.RESPONSE_RELEASE_APPROVED==="true");
 // The integrated CAS was exercised in loopback. Remote staging remains read-only pending sign-off.
 export const writable=(env:Env)=>preview(env)&&env.RESPONSE_WRITE_ENABLED==="true";
 

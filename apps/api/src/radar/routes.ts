@@ -1,3 +1,4 @@
+import {productionInternal} from "../production";
 import { requireRole } from "../auth";
 import { corsHeaders, HttpError, json, readJson } from "../http";
 import { enforceRequestRate } from "../shield/worker";
@@ -12,8 +13,10 @@ const topics: Topic[] = ["supply","billing","sewage","works","quality"];
 const reviewers = ["platform_admin","tenant_admin"] as const;
 const readable = ["platform_admin","tenant_admin","technician"] as const;
 export function radarAvailable(env: Env, user: AuthUser) {
-  return env.APP_ENV === "staging" &&
-    (env.RADAR_PREVIEW_ENABLED === "true" || radarExecutionAllowed(env)) && readable.some(role => role === user.role);
+  const staging = env.APP_ENV === "staging" && (env.RADAR_PREVIEW_ENABLED === "true" || radarExecutionAllowed(env));
+  const inventory = productionInternal(env) && env.RADAR_PREVIEW_ENABLED !== "true" &&
+    env.RADAR_ENABLED === "true" && env.RADAR_RELEASE_APPROVED === "true";
+  return (staging || inventory) && readable.some(role => role === user.role);
 }
 
 async function municipality(env: Env, code: unknown) {
@@ -97,7 +100,7 @@ export async function radarRoute(request: Request, env: Env, user: AuthUser, pat
   if (path === "/api/radar/queries" && request.method === "POST") {
     const input = await readJson<{ municipalityCode?:string; topics?:Topic[]; execute?:boolean }>(request);
     const city = await municipality(env,input.municipalityCode);
-    const selected = [...new Set(input.topics)];
+    const selected = Array.isArray(input.topics) ? [...new Set(input.topics)] : [];
     if (!selected.length || selected.some(topic => !topics.includes(topic))) throw new HttpError(400,"Escolha temas de saneamento do catálogo.");
     const queries = buildQueries(city,selected,8);
     if (!input.execute) return json({queries},200,headers);

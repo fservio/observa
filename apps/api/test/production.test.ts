@@ -1,0 +1,63 @@
+import {expect,it,vi} from "vitest";
+import {createSession} from "../src/auth";
+import app from "../src/index";
+import {memoryEgress} from "../src/memory/routes";
+import {radarExecutionAllowed} from "../src/radar/gateway";
+import {testDatabase} from "./database";
+
+const origin="https://observa.example.invalid";
+const flags={
+  APP_ENV:"production",WEB_ORIGIN:origin,SHIELD_CLOUDFLARE_INGRESS:"true",PRODUCTION_INTERNAL_ENABLED:"true",
+  SHIELD_RATE_SECRET:"isolated-production-tests-only-0123456789",COLLECTION_ENABLED:"false",
+  NEXUS_ENABLED:"true",ATLAS_ENABLED:"true",ATLAS_RELEASE_APPROVED:"true",MEMORY_ENABLED:"true",
+  MEMORY_RELEASE_APPROVED:"true",MEMORY_AI_EGRESS_ENABLED:"true",RADAR_ENABLED:"true",RADAR_RELEASE_APPROVED:"true",
+  RADAR_DISCOVERY_ENABLED:"true",RESPONSE_ENABLED:"true",RESPONSE_RELEASE_APPROVED:"true",RESPONSE_WRITE_ENABLED:"true",
+  EDITOR_ENABLED:"true",EDITOR_RELEASE_APPROVED:"true",EDITOR_AI_EGRESS_ENABLED:"true",
+  INSTITUTIONAL_ENABLED:"true",INSTITUTIONAL_RELEASE_APPROVED:"true",INSTITUTIONAL_WRITE_ENABLED:"true",
+  FORECAST_ENABLED:"true",FORECAST_SHADOW_ENABLED:"true",
+};
+const catalog="/api/atlas/overview";
+
+it("releases internal operations in production and keeps egress, object permissions and critical writes gated",async()=>{
+  const {env,sqlite}=testDatabase();
+  Object.assign(env,flags);
+  const provider=vi.fn(()=>{throw new Error("External provider reached");});
+  vi.stubGlobal("fetch",provider);
+  try{
+    sqlite.exec("INSERT INTO users(id,tenant_id,name,email,password_hash,role) VALUES"+
+      "('a-admin','a','Admin','a-admin@example.invalid','unused','platform_admin'),"+
+      "('b-admin','b','Another Admin','b-admin@example.invalid','unused','platform_admin');"+
+      "INSERT INTO sources(id,tenant_id,type,name) VALUES ('a-source','a','rss','Fonte A'),('b-source','b','rss','Fonte Exclusiva B');");
+    const cookie=await createSession(env,"a-admin"),other=await createSession(env,"b-admin"),tech=await createSession(env,"user-a");
+    const request=(path:string,token:string|undefined=cookie,method="GET",payload?:unknown)=>app.fetch(new Request(origin+path,{
+      method,headers:{"CF-Connecting-IP":"127.0.0.1",Origin:origin,Cookie:token?"observa_session="+token:"",
+        ...(payload?{"Content-Type":"application/json"}:{})},body:payload?JSON.stringify(payload):undefined,
+    }),env);
+    const me=await request("/api/auth/me");
+    expect(await me.json()).toMatchObject({user:{nexusAvailable:true,atlasAvailable:true,memoryAvailable:true,radarAvailable:true,
+      responseAvailable:true,editorAvailable:true,institutionalAvailable:true,forecastAvailable:true,aiCoreAvailable:false}});
+    const atlas=await request(catalog);
+    expect(atlas.status).toBe(200);
+    expect(atlas.headers.get("cache-control")).toBe("no-store");
+    expect(await (await request("/api/atlas/municipalities/2211001")).json())
+      .toMatchObject({operationalAvailable:false,events:null});
+    expect((await request("/api/nexus/analysis",cookie,"POST",{days:2,expectedUser:"a-admin",expectedTenant:"a"})).status).toBe(200);
+    expect((await request("/api/nexus/analysis",tech,"POST",{days:2,expectedUser:"user-a",expectedTenant:"a"})).status).toBe(403);
+    expect((await request("/api/nexus/analysis",other,"POST",{days:2,expectedUser:"a-admin",expectedTenant:"a"})).status).toBe(403);
+    for(const route of ["/api/memory/documents","/api/response/rooms","/api/editor/options","/api/institutional/cities","/api/forecast/options"])
+      expect((await request(route)).status,route).toBe(200);
+    expect(await (await request("/api/forecast/options")).json()).toEqual({options:[]});
+    const radar=await request("/api/radar/overview");
+    expect(radar.status).toBe(200);
+    expect(await radar.json()).toMatchObject({sources:[{id:"a-source"}],schedulingAvailable:false,discoveryAvailable:false});
+    expect((await request("/api/radar/queries",cookie,"POST",{municipalityCode:"2211001",topics:["supply"],execute:true})).status).toBe(503);
+    expect(memoryEgress(env)).toBe(false);
+    expect(radarExecutionAllowed(env)).toBe(false);
+    expect(provider).not.toHaveBeenCalled();
+    env.ATLAS_PREVIEW_ENABLED="true";
+    expect((await request(catalog)).status).toBe(404);
+    env.ATLAS_PREVIEW_ENABLED="false";
+    env.PRODUCTION_INTERNAL_ENABLED="false";
+    expect((await request(catalog)).status).toBe(404);
+  }finally{vi.unstubAllGlobals();sqlite.close();}
+});

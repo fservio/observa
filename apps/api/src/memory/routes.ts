@@ -1,3 +1,4 @@
+import {productionInternal} from "../production";
 import { corsHeaders, HttpError, json, readJson } from "../http";
 import { enforceRequestRate } from "../shield/worker";
 import type { AuthUser, Env } from "../types";
@@ -11,7 +12,7 @@ function memoryReleased(env: Env) {
 export function memoryAvailable(env: Env) {
   if (env.MEMORY_PREVIEW_ENABLED === "true")
     return env.APP_ENV === "staging" && /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/u.test(env.WEB_ORIGIN);
-  return memoryReleased(env);
+  return memoryReleased(env) || (productionInternal(env) && env.MEMORY_ENABLED==="true" && env.MEMORY_RELEASE_APPROVED==="true");
 }
 export function memoryEgress(env: Env) {
   return memoryReleased(env) && env.MEMORY_AI_EGRESS_ENABLED === "true" && env.MEMORY_PREVIEW_ENABLED !== "true";

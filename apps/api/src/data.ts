@@ -12,6 +12,9 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
   const days = safeDays(daysValue);
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
 
+  // Keep the exact datetime comparison while letting SQLite seek the capture index.
+  // The lexical margin includes timestamps carrying explicit UTC offsets.
+  const capturedFloor = new Date(Date.parse(since) - 86_400_000).toISOString().slice(0, 10);
   const scope = dashboardFilters(filtersInput);
   const caseValues = scope.values.length ? [since, ...scope.values] : [];
   const [totals, channels, categories, severities, territories, timeline, pressureClusters, municipalityPressure,
@@ -23,21 +26,21 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
          SUM(CASE WHEN severity IN ('P1', 'P2') THEN 1 ELSE 0 END) AS high_risk_mentions,
          SUM(CASE WHEN classification_status <> 'completed' THEN 1 ELSE 0 END) AS pending_classifications,
          MAX(captured_at) AS last_captured_at
-       FROM mentions WHERE tenant_id = ? AND status <> 'dismissed' AND datetime(captured_at) >= datetime(?)${scope.sql}`,
+       FROM mentions WHERE tenant_id = ? AND status <> 'dismissed' AND captured_at >= ? AND datetime(captured_at) >= datetime(?)${scope.sql}`,
     )
-      .bind(tenantId, since, ...scope.values)
+      .bind(tenantId, capturedFloor, since, ...scope.values)
       .first<{ mentions: number; relevant_mentions: number; high_risk_mentions: number; pending_classifications: number; last_captured_at: string | null }>(),
     env.DB.prepare(
       `SELECT channel AS label, COUNT(*) AS value FROM mentions
-       WHERE tenant_id = ? AND status <> 'dismissed' AND datetime(captured_at) >= datetime(?)${scope.sql} GROUP BY channel ORDER BY value DESC`,
+       WHERE tenant_id = ? AND status <> 'dismissed' AND captured_at >= ? AND datetime(captured_at) >= datetime(?)${scope.sql} GROUP BY channel ORDER BY value DESC`,
     )
-      .bind(tenantId, since, ...scope.values)
+      .bind(tenantId, capturedFloor, since, ...scope.values)
       .all<{ label: string; value: number }>(),
     env.DB.prepare(
       `SELECT ${dashboardLabel('category', 'Não classificado')} AS label, COUNT(*) AS value FROM mentions
-       WHERE tenant_id = ? AND status <> 'dismissed' AND datetime(captured_at) >= datetime(?)${scope.sql} GROUP BY label ORDER BY value DESC`,
+       WHERE tenant_id = ? AND status <> 'dismissed' AND captured_at >= ? AND datetime(captured_at) >= datetime(?)${scope.sql} GROUP BY label ORDER BY value DESC`,
     )
-      .bind(tenantId, since, ...scope.values)
+      .bind(tenantId, capturedFloor, since, ...scope.values)
       .all<{ label: string; value: number }>(),
     env.DB.prepare(
       `SELECT severity AS label, COUNT(*) AS value FROM cases
@@ -47,17 +50,17 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
       .all<{ label: string; value: number }>(),
     env.DB.prepare(
       `SELECT ${dashboardLabel('territory', 'Não identificado')} AS label, COUNT(*) AS value FROM mentions
-       WHERE tenant_id = ? AND status <> 'dismissed' AND datetime(captured_at) >= datetime(?)${scope.sql} GROUP BY label ORDER BY value DESC`,
+       WHERE tenant_id = ? AND status <> 'dismissed' AND captured_at >= ? AND datetime(captured_at) >= datetime(?)${scope.sql} GROUP BY label ORDER BY value DESC`,
     )
-      .bind(tenantId, since, ...scope.values)
+      .bind(tenantId, capturedFloor, since, ...scope.values)
       .all<{ label: string; value: number }>(),
     env.DB.prepare(
       `SELECT date(captured_at, '-3 hours') AS date, COUNT(*) AS mentions,
               SUM(CASE WHEN severity IN ('P1', 'P2') THEN 1 ELSE 0 END) AS critical
-       FROM mentions WHERE tenant_id = ? AND status <> 'dismissed' AND datetime(captured_at) >= datetime(?)${scope.sql}
+       FROM mentions WHERE tenant_id = ? AND status <> 'dismissed' AND captured_at >= ? AND datetime(captured_at) >= datetime(?)${scope.sql}
        GROUP BY date(captured_at, '-3 hours') ORDER BY date(captured_at, '-3 hours')`,
     )
-      .bind(tenantId, since, ...scope.values)
+      .bind(tenantId, capturedFloor, since, ...scope.values)
       .all<{ date: string; mentions: number; critical: number }>(),
     env.DB.prepare(
       `SELECT id, title, category, category_code, municipality_key, severity, municipality, territory, pressure_level,
@@ -86,10 +89,10 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
        LEFT JOIN municipalities mu ON mu.ibge_code = m.municipality_code
        LEFT JOIN case_mentions cm ON cm.mention_id = m.id
        LEFT JOIN cases c ON c.id = cm.case_id AND c.tenant_id = m.tenant_id AND c.status NOT IN ('resolved', 'dismissed') AND c.merged_into IS NULL
-       WHERE m.tenant_id = ? AND m.status <> 'dismissed' AND datetime(m.captured_at) >= datetime(?)${scope.aliasSql}
+       WHERE m.tenant_id = ? AND m.status <> 'dismissed' AND m.captured_at >= ? AND datetime(m.captured_at) >= datetime(?)${scope.aliasSql}
        GROUP BY COALESCE(m.municipality_code, ${dashboardLabel('m.municipality', 'Não identificado')})
        ORDER BY complaints DESC`,
-    ).bind(tenantId, since, ...scope.values).all<{
+    ).bind(tenantId, capturedFloor, since, ...scope.values).all<{
       label: string;
       location_key: string;
       ibge_code: string | null;
@@ -101,21 +104,21 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
       pressure_rank: number;
     }>(),
     env.DB.prepare(
-    `SELECT
-       SUM(CASE WHEN status NOT IN ('resolved', 'dismissed') AND severity IN ('P1', 'P2') THEN 1 ELSE 0 END) AS critical_open,
-       AVG(CASE WHEN first_response_at IS NOT NULL THEN
-         (julianday(first_response_at) - julianday(created_at)) * 86400 END) AS avg_response_seconds,
-       AVG(CASE WHEN first_response_at IS NOT NULL AND sla_due_at IS NOT NULL THEN
-         CASE WHEN datetime(first_response_at) <= datetime(sla_due_at) THEN 1.0 ELSE 0.0 END END) * 100 AS sla_percentage
-     FROM cases WHERE tenant_id = ? AND status <> 'dismissed' AND merged_into IS NULL AND datetime(created_at) >= datetime(?)${scope.caseSql}`,
-  )
-    .bind(tenantId, since, ...caseValues)
-    .first<{ critical_open: number; avg_response_seconds: number | null; sla_percentage: number | null }>(),
+      `SELECT
+         SUM(CASE WHEN status NOT IN ('resolved', 'dismissed') AND severity IN ('P1', 'P2') THEN 1 ELSE 0 END) AS critical_open,
+         AVG(CASE WHEN first_response_at IS NOT NULL THEN
+           (julianday(first_response_at) - julianday(created_at)) * 86400 END) AS avg_response_seconds,
+         AVG(CASE WHEN first_response_at IS NOT NULL AND sla_due_at IS NOT NULL THEN
+           CASE WHEN datetime(first_response_at) <= datetime(sla_due_at) THEN 1.0 ELSE 0.0 END END) * 100 AS sla_percentage
+       FROM cases WHERE tenant_id = ? AND status <> 'dismissed' AND merged_into IS NULL AND datetime(created_at) >= datetime(?)${scope.caseSql}`,
+    )
+      .bind(tenantId, since, ...caseValues)
+      .first<{ critical_open: number; avg_response_seconds: number | null; sla_percentage: number | null }>(),
     groupedPressureStats(env, tenantId),
     env.DB.prepare(`SELECT DISTINCT channel, ${dashboardLabel('territory', 'Não identificado')} AS territory,
       ${dashboardLabel('category', 'Não classificado')} AS category FROM mentions
-      WHERE tenant_id = ? AND status <> 'dismissed' AND datetime(captured_at) >= datetime(?)`)
-      .bind(tenantId, since).all<{channel:string;territory:string;category:string}>(),
+      WHERE tenant_id = ? AND status <> 'dismissed' AND captured_at >= ? AND datetime(captured_at) >= datetime(?)`)
+      .bind(tenantId, capturedFloor, since).all<{channel:string;territory:string;category:string}>(),
     env.DB.prepare(`SELECT COUNT(*) AS total,
       SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active,
       SUM(CASE WHEN last_error IS NOT NULL AND last_error <> '' THEN 1 ELSE 0 END) AS errors,

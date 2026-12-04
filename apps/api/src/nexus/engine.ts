@@ -81,24 +81,24 @@ export function correlate(tenantId: string, signals: readonly Signal[], options:
       const b = rows[j], hours=(b.t-a.t)/HOUR;
       if(hours>maxHours) break;
       comparedPairs++;
-    const sameCity=validCode(a.s.municipalityCode)&&a.s.municipalityCode===b.s.municipalityCode;
-    const sameCategory=!!a.s.categoryCode?.trim()&&a.s.categoryCode===b.s.categoryCode;
-    const sameUrl = !!a.url && a.url === b.url;
-    if (!sameUrl && (!sameCity || !sameCategory)) continue;
-    const sim=similarity(a.words,b.words);
-    let kind: Edge["kind"]|null=null; let reasons:string[]=[];
-    // URL alone does not prove that the material is identical (e.g. live blogs).
-    if(sameUrl&&sim>=0.9&&a.words.size>=8&&b.words.size>=8){
-      kind="same_document"; reasons=["canonical_url_match","lexical_similarity_high"];
-    } else if(sameCity&&sameCategory&&a.words.size>=12&&b.words.size>=12&&sim>=0.85){
-      kind="possible_republication"; reasons=["same_municipality","same_category","lexical_similarity_high"];
-    } else if(sameCity&&sameCategory&&a.words.size>=6&&b.words.size>=6&&sim>=0.35){
-      kind="possible_related"; reasons=["same_municipality","same_category","lexical_similarity"];
-    }
-    if(kind){
-      if(edges.length<maxEdges) edges.push({from:a.s.id,to:b.s.id,kind,similarity:Math.round(sim*1000)/1000,hours:Math.round(hours*100)/100,reasons:[...reasons,"within_time_window"]});
-      else omittedEdges++;
-    }
+      const sameCity=validCode(a.s.municipalityCode)&&a.s.municipalityCode===b.s.municipalityCode;
+      const sameCategory=!!a.s.categoryCode?.trim()&&a.s.categoryCode===b.s.categoryCode;
+      const sameUrl = !!a.url && a.url === b.url;
+      if (!sameUrl && (!sameCity || !sameCategory)) continue;
+      const sim=similarity(a.words,b.words);
+      let kind: Edge["kind"]|null=null; let reasons:string[]=[];
+      // URL alone does not prove that the material is identical (e.g. live blogs).
+      if(sameUrl&&sim>=0.9&&a.words.size>=8&&b.words.size>=8){
+        kind="same_document"; reasons=["canonical_url_match","lexical_similarity_high"];
+      } else if(sameCity&&sameCategory&&a.words.size>=12&&b.words.size>=12&&sim>=0.85){
+        kind="possible_republication"; reasons=["same_municipality","same_category","lexical_similarity_high"];
+      } else if(sameCity&&sameCategory&&a.words.size>=6&&b.words.size>=6&&sim>=0.35){
+        kind="possible_related"; reasons=["same_municipality","same_category","lexical_similarity"];
+      }
+      if(kind){
+        if(edges.length<maxEdges) edges.push({from:a.s.id,to:b.s.id,kind,similarity:Math.round(sim*1000)/1000,hours:Math.round(hours*100)/100,reasons:[...reasons,"within_time_window"]});
+        else omittedEdges++;
+      }
     }
   }
   return {version:VERSION,edges,invalidTimeIds,omittedEdges,comparedPairs,processed:rows.length,complete:omittedEdges===0&&invalidTimeIds.length===0};

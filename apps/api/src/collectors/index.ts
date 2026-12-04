@@ -1,4 +1,5 @@
 import { beginManagedInstagram, isManagedInstagram } from "../managed-instagram";
+import { HttpError } from "../http";
 import { collectRadar } from "../radar/collector";
 import { loadInstagramScrapflyCredentials, loadSourceCredentials } from "../credentials";
 import type { CollectionResult, CollectionSource, Env, MonitoringTerm } from "../types";
@@ -171,6 +172,9 @@ export async function collectSource(
        updated_at = CURRENT_TIMESTAMP WHERE id = ? AND tenant_id = ?`,
     ).bind(Array.isArray(result.metadata?.warnings) && result.metadata.warnings.length ? result.metadata.warnings.join(' ').slice(0, 1000) : null, sourceId, tenantId),
   ]);
+  if (managedInstagram && !result.metadata?.extracted && !result.metadata?.known) {
+    throw new HttpError(502,"Nenhuma legenda disponível para aplicar os termos.", "instagram_caption_unavailable");
+  }
   if (radar) {
     const attempt = Number(result.metadata?.radarAttemptMs);
     await env.DB.prepare(`UPDATE radar_source_policy SET last_success_ms=?,failures=0,blocked_until_ms=NULL

@@ -186,7 +186,8 @@ async function collectInstagramLocked(env: Env, source: CollectionSource, terms:
     attempted++;
     let post: ReturnType<typeof extractInstagramPost>;
     try {
-      post = entry.item_json ? JSON.parse(entry.item_json) : extractInstagramPost(await scrape(url), url);
+      const fetchUrl = direct === url ? target.toString() : url;
+      post = entry.item_json ? JSON.parse(entry.item_json) : extractInstagramPost(await scrape(fetchUrl), url);
       if (!post) throw new Error('Legenda indisponível.');
     } catch (error) {
       if (error instanceof ProviderQuotaError) {

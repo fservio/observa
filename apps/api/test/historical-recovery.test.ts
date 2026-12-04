@@ -193,11 +193,28 @@ it("exposes a verified Piauí city and an AI category suggestion during human re
       relevant:true,kind:"news",summary:"Resumo de outra organização",evidence:[reference],
     }));
 
+    add("regional-tariff", 6, "https://example.test/regional-tariff");
+    add("unsupported-state", 7, "https://example.test/unsupported-state");
+    const setRegionalArticle = sqlite.prepare("UPDATE mentions SET title=?,content=?,classification_status='completed' WHERE id=?");
+    const regionalEvidence = "A medida vale nos municípios atendidos pela concessionária.";
+    setRegionalArticle.run("Tarifa terá redução no Piauí", regionalEvidence, "regional-tariff");
+    setRegionalArticle.run("Tarifa terá redução", regionalEvidence, "unsupported-state");
+    const regionalAnalysis = JSON.stringify({relevant:true,kind:"news",territory:"Piauí",
+      summary:"A redução abrange a área atendida.",evidence:[regionalEvidence]});
+    storeResult.run("regional", "a", "regional-tariff", regionalAnalysis);
+    storeResult.run("unsupported", "a", "unsupported-state", regionalAnalysis);
     const intelligence = await listMentions(env, "a", "20", "intelligence");
-    expect(intelligence.map((item) => item.id).sort()).toEqual(["amarante-ma", "amarante-pi"]);
+    expect(intelligence.map((item) => item.id).sort()).toEqual(["amarante-ma", "amarante-pi", "regional-tariff", "unsupported-state"]);
     expect(intelligence).toContainEqual(expect.objectContaining({
       id:"amarante-pi",content:null,canonical_url:"https://example.test/noticia-1",
-      classification_analysis:{summary:"Coleta de amostras para analise",evidence:[reviewEvidence]},
+      classification_analysis:{summary:"Coleta de amostras para analise",evidence:[reviewEvidence],state:null},
+    }));
+    expect(intelligence).toContainEqual(expect.objectContaining({
+      id:"regional-tariff",municipality:null,territory:null,
+      classification_analysis:expect.objectContaining({state:"Piauí"}),
+    }));
+    expect(intelligence).toContainEqual(expect.objectContaining({
+      id:"unsupported-state",classification_analysis:expect.objectContaining({state:null}),
     }));
     const triage = await listMentions(env, "a", "20", "triage");
     expect(triage.map((item) => item.id).sort()).toEqual(["unsubstantiated", "without-analysis"]);

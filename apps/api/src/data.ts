@@ -1,7 +1,7 @@
 import { dashboardFilters, dashboardLabel, type DashboardFilters } from "./dashboard-filters";
 import type { Env } from "./types";
 import { groupedPressureStats } from "./classification-service";
-import { calculatePressure } from "./classification-policy";
+import { calculatePressure, normalizeComparable } from "./classification-policy";
 
 function safeDays(value: string | null): number {
   const parsed = Number(value ?? "30");
@@ -238,6 +238,7 @@ export async function listMentions(env: Env, tenantId: string, limitValue: strin
                      AND json_type(analysis, '$.summary') = 'text'
                      AND length(trim(json_extract(analysis, '$.summary'))) BETWEEN 1 AND 480
                 THEN trim(json_extract(analysis, '$.summary')) END AS briefing,
+              json_extract(analysis, '$.territory') AS reported_territory,
               (SELECT json_group_array(quote) FROM (
                 SELECT DISTINCT trim(e.value, ' "“”' || char(9) || char(10) || char(13)) AS quote
                 FROM json_each(candidates.analysis, '$.evidence') e
@@ -262,14 +263,18 @@ export async function listMentions(env: Env, tenantId: string, limitValue: strin
       source_text: string;
       briefing: string | null;
       source_quotes: string;
+      reported_territory: unknown;
       [column: string]: unknown;
     }>();
   const groups = await groupedPressureStats(env, tenantId);
   const pressures = new Map(groups.map((group) => [JSON.stringify([group.categoryCode, group.locationKey]), calculatePressure(group)]));
-  return result.results.map(({briefing, source_quotes, analysis, source_text, ...mention}) => {
+  return result.results.map(({briefing, source_quotes, analysis, source_text, reported_territory, ...mention}) => {
     const pressure = pressures.get(JSON.stringify([mention.category_code, mention.municipality_key]));
+    const state = typeof reported_territory === 'string'
+      && /^(piaui|pi|estado do piaui)$/u.test(normalizeComparable(reported_territory))
+      && /\bpiaui\b/u.test(normalizeComparable(source_text.slice(0, 4_000))) ? 'Piauí' : null;
     return { ...mention, classification_analysis: briefing && source_quotes !== '[]' ? {
-      summary: briefing, evidence: JSON.parse(source_quotes) as string[],
+      summary: briefing, evidence: JSON.parse(source_quotes) as string[], state,
     } : null, pressure_level: pressure?.level ?? "normal", pressure_score: pressure?.score ?? 0,
       velocity_6h: pressure?.velocity6h ?? 0, baseline_ratio: pressure?.baselineRatio ?? 0 };
   });

@@ -159,7 +159,7 @@ export interface Mention {
   classification_error?: string;
   classification_review_reason?: string | null;
   classification_suggested_category?: string | null;
-  classification_analysis?: { summary: string; evidence: string[] } | null;
+  classification_analysis?: { summary: string; evidence: string[]; state?: string | null } | null;
   case_id?: string;
   pressure_level?: PressureLevel;
   pressure_score?: number;

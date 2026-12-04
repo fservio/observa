@@ -71,7 +71,7 @@ export function MonitoringPage({ user }: { user: User }) {
     setView(next);
   }
   const filtered = useMemo(() => mentions.filter((mention) => {
-    const matchesSearch = `${mention.title} ${mention.classification_analysis?.summary ?? ""} ${mention.municipality ?? ""} ${mention.category ?? ""}`.toLowerCase().includes(search.toLowerCase());
+    const matchesSearch = `${mention.title} ${mention.classification_analysis?.summary ?? ""} ${mention.municipality ?? ""} ${mention.territory ?? mention.classification_analysis?.state ?? ""} ${mention.category ?? ""}`.toLowerCase().includes(search.toLowerCase());
     return matchesSearch && (severity === "all" || mention.severity === severity);
   }), [mentions, search, severity]);
 
@@ -197,7 +197,7 @@ export function MonitoringPage({ user }: { user: User }) {
               <span className="mention-body">
                 <span className="mention-meta"><span className={`severity severity-${(mentionSeverity ?? "pending").toLowerCase()}`}>{mentionSeverity ?? "—"}</span><span>{mentionSeverity ? severityLabel[mentionSeverity] : "Pendente"}</span><i>•</i><span>{mention.source_name}</span>{mention.pressure_level && mention.pressure_level !== "normal" && <span className={`pressure-status pressure-${mention.pressure_level}`}>{mention.pressure_level === "watch" ? "Observação" : mention.pressure_level === "alert" ? "Alerta" : "Crise potencial"}</span>}</span>
                 <strong>{mention.classification_analysis?.summary ?? mention.title}</strong>
-                <span className="mention-foot"><MapPin />{mention.municipality ?? "Local não identificado"}<i>•</i>{mention.published_at ? new Date(mention.published_at).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "Data não informada"}<i>•</i>{mention.classification_review_reason ? "Em revisão" : mention.classification_analysis ? "Analisada" : mention.classification_status === "completed" ? "Síntese indisponível" : "Aguardando classificação"}</span>
+                <span className="mention-foot"><MapPin />{mention.municipality ?? mention.territory ?? mention.classification_analysis?.state ?? "Local não identificado"}<i>•</i>{mention.published_at ? new Date(mention.published_at).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "Data não informada"}<i>•</i>{mention.classification_review_reason ? "Em revisão" : mention.classification_analysis ? "Analisada" : mention.classification_status === "completed" ? "Síntese indisponível" : "Aguardando classificação"}</span>
               </span>
               <ChevronRight className="mention-arrow" />
             </button>;
@@ -218,7 +218,7 @@ export function MonitoringPage({ user }: { user: User }) {
               </details>}
               <div className="detail-facts"><div><span>Categoria</span><strong>{selected.category ?? (selected.classification_suggested_category
                 ? `${selected.classification_suggested_category} · sugestão da IA`
-                : selected.classification_review_reason ? "Em revisão" : "Não classificada")}</strong></div><div><span>Município</span><strong>{selected.municipality ?? "Não identificado"}</strong></div><div><span>Território</span><strong>{selected.territory ?? "Não identificado"}</strong></div><div><span>Confiança da IA</span><strong>{selected.confidence == null ? "—" : `${Math.round(selected.confidence * 100)}%`}</strong></div><div><span>Volume do caso</span><strong>{selected.case_mention_count ?? "—"} menções</strong></div><div><span>Autores/fontes</span><strong>{selected.unique_author_count ?? "—"} / {selected.source_count ?? "—"}</strong></div><div><span>Velocidade em 6h</span><strong>{selected.velocity_6h?.toLocaleString("pt-BR") ?? "0"}/hora</strong></div><div><span>Norma aplicada</span><strong>{selected.classification_policy_version ?? "Pendente"}</strong></div></div>
+                : selected.classification_review_reason ? "Em revisão" : "Não classificada")}</strong></div><div><span>Município</span><strong>{selected.municipality ?? "Não identificado"}</strong></div><div><span>Território</span><strong>{selected.territory ?? selected.classification_analysis?.state ?? "Não identificado"}</strong></div><div><span>Confiança da IA</span><strong>{selected.confidence == null ? "—" : `${Math.round(selected.confidence * 100)}%`}</strong></div><div><span>Volume do caso</span><strong>{selected.case_mention_count ?? "—"} menções</strong></div><div><span>Autores/fontes</span><strong>{selected.unique_author_count ?? "—"} / {selected.source_count ?? "—"}</strong></div><div><span>Velocidade em 6h</span><strong>{selected.velocity_6h?.toLocaleString("pt-BR") ?? "0"}/hora</strong></div><div><span>Norma aplicada</span><strong>{selected.classification_policy_version ?? "Pendente"}</strong></div></div>
               {selected.classification_status === "completed" && !selected.classification_analysis &&
                 <div className="classification-action"><p>A classificação existe, mas a síntese com evidência está indisponível.</p></div>}
               {selected.classification_status !== "completed" && selected.classification_review_reason &&

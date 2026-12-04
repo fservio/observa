@@ -1,3 +1,5 @@
+import { available as institutionalAvailable } from "./institutional/repository";
+import { institutionalRoute } from "./institutional/route";
 import { available as responseAvailable } from "./response/repository";
 import { responseRoute } from "./response/route";
 import { archiveForecast,available as forecastAvailable } from "./forecast/repository";
@@ -556,6 +558,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (atlas) return atlas;
   const semantic = await semanticRoute(request,env,user,path);
   if (semantic) return semantic;
+  const institution=await institutionalRoute(request,env,user,path);
+  if(institution) return institution;
   const response=await responseRoute(request,env,user,path);
   if(response) return response;
   const forecast=await forecastRoute(request,env,user,path);
@@ -682,7 +686,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     );
   }
   if (request.method === "GET" && path === "/api/auth/me") {
-    return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user), aiCoreAvailable: pilotAvailable(env, user), radarAvailable:radarAvailable(env,user), memoryAvailable:memoryAvailable(env), atlasAvailable:atlasAvailable(env), semanticAvailable:semanticAvailable(env), copilotAvailable:copilotFlags(env).available, editorAvailable:editorAvailable(env),voiceAvailable:voiceAvailable(env),radioAvailable:radioAvailable(env)&&ADMIN_ROLES.includes(user.role),forecastAvailable:forecastAvailable(env),responseAvailable:responseAvailable(env) } }, 200, corsHeaders(request, env));
+    return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user), aiCoreAvailable: pilotAvailable(env, user), radarAvailable:radarAvailable(env,user), memoryAvailable:memoryAvailable(env), atlasAvailable:atlasAvailable(env), semanticAvailable:semanticAvailable(env), copilotAvailable:copilotFlags(env).available, editorAvailable:editorAvailable(env),voiceAvailable:voiceAvailable(env),radioAvailable:radioAvailable(env)&&ADMIN_ROLES.includes(user.role),forecastAvailable:forecastAvailable(env),responseAvailable:responseAvailable(env),institutionalAvailable:institutionalAvailable(env) } }, 200, corsHeaders(request, env));
   }
   if (request.method === "GET" && path === "/api/reports") {
     return json(await generateReport(env,user.tenantId,url.searchParams.get('days'),url.searchParams.get('kind')),200,{...corsHeaders(request,env),'Cache-Control':'no-store'});

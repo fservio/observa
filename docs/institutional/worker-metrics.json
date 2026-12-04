@@ -1,0 +1,22 @@
+{
+  "environment": "Wrangler/workerd local + D1; synthetic fixtures",
+  "reads": 15,
+  "p50Ms": 56.37,
+  "p95Ms": 78.94,
+  "externalCalls": 0,
+  "externalCostUsd": 0,
+  "meetingMs": 122.9,
+  "proposalVersionedMs": 215.96,
+  "commitmentAssignedMs": 362.12,
+  "cycleMs": 488.98,
+  "parallelCompletionStatuses": [
+    201,
+    409
+  ],
+  "crossTenantDenied": true,
+  "verifiedRecordReferences": 4,
+  "totalRecordReferences": 4,
+  "automaticNormConversions": 0,
+  "collectionRuns": 0,
+  "collectionCompleteness": null
+}

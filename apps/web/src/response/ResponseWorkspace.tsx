@@ -35,7 +35,7 @@ const error=(e:unknown)=>e instanceof ApiError?e.message:"Não foi possível con
 const url=(room:string)=>endpoint+"/"+encodeURIComponent(room);
 
 export function ResponseWorkspace({userId}:{userId:string}){
-  const [list,setList]=useState<Index|null>(null),[selection,setSelection]=useState(""),[detail,setDetail]=useState<Detail|null>(null);
+  const [list,setList]=useState<Index|null>(null),[selection,setSelection]=useState(()=>new URLSearchParams(window.location.hash.split("?")[1]).get("incidente")??""),[detail,setDetail]=useState<Detail|null>(null);
   const [note,setNote]=useState(""),[failure,setFailure]=useState(""),[busy,setBusy]=useState(false);
   const pending=useRef(new Map<string,string>());
   const controller=useRef(new AbortController());

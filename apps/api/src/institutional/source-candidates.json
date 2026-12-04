@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Diário Oficial do Piauí",
+    "url": "https://www.diario.pi.gov.br/doe/",
+    "status": "candidate",
+    "enabled": false
+  },
+  {
+    "name": "SAPL ALEPI",
+    "url": "https://sapl.al.pi.leg.br/",
+    "status": "candidate",
+    "enabled": false
+  },
+  {
+    "name": "Câmara de Teresina",
+    "url": "https://www.teresina.pi.leg.br/",
+    "status": "candidate",
+    "enabled": false
+  },
+  {
+    "name": "PGE Piauí",
+    "url": "https://www.pge.pi.gov.br/legislacao/",
+    "status": "candidate",
+    "enabled": false
+  }
+]

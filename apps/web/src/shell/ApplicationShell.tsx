@@ -7,7 +7,7 @@ import { SentinelBell } from "../sentinel/SentinelProvider";
 import "./shell.css";
 
 const ICONS = {
-  response: Siren, forecast: ChartNoAxesCombined, radio: RadioTower, voice: AudioLines, editor: FilePenLine, copilot: Bot, atlas: Map, radar: Radar, aiCore: Sparkles, nexus: Network, dashboard: BarChart3, monitoring: MessageSquareWarning, cases: ClipboardList,
+  institutional: ClipboardList, response: Siren, forecast: ChartNoAxesCombined, radio: RadioTower, voice: AudioLines, editor: FilePenLine, copilot: Bot, atlas: Map, radar: Radar, aiCore: Sparkles, nexus: Network, dashboard: BarChart3, monitoring: MessageSquareWarning, cases: ClipboardList,
   incidents: Bell, operations: Activity, sources: RadioTower, terms: ListFilter,
   knowledge: BookOpenText, reports: FileChartColumn, settings: Settings2,
 };

@@ -47,6 +47,7 @@ import {
 } from "./auth";
 import { getCollectionUsageSummary, getDashboardSummary, listMentions, listMonitoringTerms, listSources } from "./data";
 import { encryptCredentials, saveSharedScrapfly, sharedScrapflySettings } from "./credentials";
+import { managedInstagramAllowed, scheduleManagedInstagram } from "./managed-instagram";
 import { createCollectionRun, dispatchJobs, recoverClassificationJobs, executeJob, listJobs, retryJob } from "./jobs";
 import { listCases, caseDetail, caseAssignees, updateCase } from "./cases";
 import { reviewCase, mergeCases, splitCase } from "./case-review";
@@ -838,12 +839,12 @@ async function route(request: Request, env: Env): Promise<Response> {
 }
 
 async function scheduleCollections(env: Env, collect = true): Promise<void> {
-  if (env.COLLECTION_ENABLED !== "true" && !radarExecutionAllowed(env)) return;
+  if (env.COLLECTION_ENABLED !== "true" && !radarExecutionAllowed(env) && !managedInstagramAllowed(env)) return;
   const tenants = await env.DB.prepare("SELECT id FROM tenants WHERE status = 'active'").all<{ id: string }>();
   for (const tenant of tenants.results) {
     await recoverClassificationJobs(env, tenant.id);
     if (collect && env.COLLECTION_ENABLED === "true") await createCollectionRun(env, tenant.id, null, "scheduled");
-    else { await scheduleRadarTenant(env,tenant.id); await dispatchJobs(env, tenant.id); }
+    else { await scheduleRadarTenant(env,tenant.id); await scheduleManagedInstagram(env,tenant.id); await dispatchJobs(env, tenant.id); }
   }
 }
 

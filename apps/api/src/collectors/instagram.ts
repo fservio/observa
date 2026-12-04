@@ -62,7 +62,7 @@ export function extractInstagramPost(html: string, url: string) {
   return quoted ? { content: quoted[1]!.trim().slice(0, 30000), authorHandle: undefined, publishedAt: undefined } : null;
 }
 
-export async function collectInstagram(env: Env, source: CollectionSource, terms: MonitoringTerm[], credentials: Record<string, string>, runId: string, search?: {days:number; municipalities:string[]}): Promise<CollectionResult> {
+export async function collectInstagram(env: Env, source: CollectionSource, terms: MonitoringTerm[], credentials: Record<string, string>, runId: string, search?: {days:number; municipalities:string[]}, managed?: {beforeSend: () => Promise<void>}): Promise<CollectionResult> {
   const applicable = terms.filter(t => {
     if (t.status === 'paused') return false;
     try { const channels = JSON.parse(t.channels_json); return Array.isArray(channels) && (channels.includes('all') || channels.includes('instagram')); } catch { return false; }
@@ -74,11 +74,11 @@ export async function collectInstagram(env: Env, source: CollectionSource, terms
     WHERE instagram_collection_locks.tenant_id = excluded.tenant_id AND datetime(instagram_collection_locks.expires_at) < CURRENT_TIMESTAMP RETURNING token`)
     .bind(source.id, source.tenant_id, token).first();
   if (!locked) throw new Error('Já existe uma coleta em andamento para este perfil.');
-  try { return await collectInstagramLocked(env, source, applicable, credentials, runId, search); }
+  try { return await collectInstagramLocked(env, source, applicable, credentials, runId, search, managed); }
   finally { await env.DB.prepare('DELETE FROM instagram_collection_locks WHERE source_id = ? AND tenant_id = ? AND token = ?').bind(source.id, source.tenant_id, token).run(); }
 }
 
-async function collectInstagramLocked(env: Env, source: CollectionSource, terms: MonitoringTerm[], credentials: Record<string, string>, runId: string, search?: {days:number;municipalities:string[]}): Promise<CollectionResult> {
+async function collectInstagramLocked(env: Env, source: CollectionSource, terms: MonitoringTerm[], credentials: Record<string, string>, runId: string, search?: {days:number;municipalities:string[]}, managed?: {beforeSend: () => Promise<void>}): Promise<CollectionResult> {
   if (!credentials.apiKey) throw new Error('Chave Scrapfly não configurada.');
   let target: URL;
   try { target = new URL(source.base_url ?? ''); } catch { throw new Error('URL Instagram inválida.'); }
@@ -96,9 +96,13 @@ async function collectInstagramLocked(env: Env, source: CollectionSource, terms:
   async function scrape(url: string) {
     const endpoint = new URL('https://api.scrapfly.io/scrape');
     for (const [k, v] of Object.entries({ key: credentials.apiKey, url, asp: 'true', render_js: 'true', country: 'br', correlation_id: runId })) endpoint.searchParams.set(k, v);
+    if (managed) {
+      if (requests === 0) await managed.beforeSend();
+      endpoint.searchParams.set('cost_budget','55');
+    }
     let cost: number | null = null; let outcome = 'error'; let httpStatus: number | null = null; let errorCode: string | null = null; const start = Date.now(); requests++;
     try {
-      const response = await fetch(endpoint, { signal: AbortSignal.timeout(45000) });
+      const response = await fetch(endpoint, { signal: AbortSignal.timeout(45000), redirect: managed ? "error" : "follow" });
       httpStatus = response.status;
       const header = response.headers.get('X-Scrapfly-Api-Cost');
       if (header?.trim() && Number.isFinite(Number(header)) && Number(header) >= 0) cost = Number(header);
@@ -161,6 +165,7 @@ async function collectInstagramLocked(env: Env, source: CollectionSource, terms:
     const url = entry.canonical_url;
     if (discoveryError instanceof ProviderQuotaError && !entry.item_json) break;
     if (attempted >= 5) break;
+    if (managed && !entry.item_json && requests >= 2) continue;
     if (!entry.item_json && (credits >= 200 || unknownCosts)) continue;
     if (search && !entry.item_json && ((prior?.n??0)+requests>=5 || (prior?.credits??0)+credits>=200 || prior?.unknown)) continue;
     const existing = await env.DB.prepare('SELECT id FROM mentions WHERE tenant_id = ? AND (canonical_url = ? OR (channel = \'instagram\' AND external_id = ?))').bind(source.tenant_id, url, url.split('/')[4]).first();

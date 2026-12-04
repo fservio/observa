@@ -1,3 +1,4 @@
+import { beginManagedInstagram, isManagedInstagram } from "../managed-instagram";
 import { collectRadar } from "../radar/collector";
 import { loadInstagramScrapflyCredentials, loadSourceCredentials } from "../credentials";
 import type { CollectionResult, CollectionSource, Env, MonitoringTerm } from "../types";
@@ -124,7 +125,12 @@ export async function collectSource(
   const source = await loadSource(env, tenantId, sourceId);
   const terms = await loadTerms(env, tenantId);
   const radar = job?.id.startsWith("radar:") === true;
-  const result = radar ? await collectRadar(env,source,terms,job!.id) : await collect(env, source, terms, runId);
+  const managedInstagram = isManagedInstagram(job?.id);
+  if (managedInstagram && (source.type !== "instagram" || source.provider !== "scrapfly")) throw new Error("Fonte Instagram inválida.");
+  const result = radar ? await collectRadar(env,source,terms,job!.id) : managedInstagram
+    ? await collectInstagram(env, source, terms, await loadInstagramScrapflyCredentials(env,tenantId,sourceId), runId,
+        undefined, { beforeSend: () => beginManagedInstagram(env,tenantId,sourceId,job!.id) })
+    : await collect(env, source, terms, runId);
   if (job) {
     const owner = await env.DB.prepare("SELECT id FROM work_jobs WHERE id = ? AND lease_token = ? AND state = 'processing'").bind(job.id, job.token).first();
     if (!owner) throw new Error("Trabalho assumido por outro processamento.");

@@ -1,0 +1,78 @@
+{
+  "commit": null,
+  "open_p0_p1": null,
+  "budget": {
+    "total_before_cents": null,
+    "total_next_cents": null,
+    "infra_before_cents": null,
+    "infra_next_cents": null,
+    "pilot_infra_cents": null,
+    "horizon": null,
+    "reconciliation_ref": null
+  },
+  "tenants": {
+    "ADT": {
+      "territories": [
+        "Teresina urbana"
+      ],
+      "scope_ref": null,
+      "digital_sources": null,
+      "radio_stations": null,
+      "radio_minutes": null,
+      "radio_scope": null,
+      "radio_decision": null,
+      "checks": {
+        "scope": null,
+        "roles": null,
+        "access_tests": null,
+        "data_authorization": null,
+        "retention": null,
+        "sources": null,
+        "training": null,
+        "support": null,
+        "stop_drill": null,
+        "baseline_plan": null,
+        "signed_pilot": null,
+        "rc2": null,
+        "start_order": null,
+        "pilot_acceptance": null,
+        "ga": null,
+        "recurring_contract": null,
+        "capacity": null,
+        "financial_review": null
+      }
+    },
+    "ADP": {
+      "territories": [
+        "Picos",
+        "Parnaíba"
+      ],
+      "scope_ref": null,
+      "digital_sources": null,
+      "radio_stations": null,
+      "radio_minutes": null,
+      "radio_scope": null,
+      "radio_decision": null,
+      "checks": {
+        "scope": null,
+        "roles": null,
+        "access_tests": null,
+        "data_authorization": null,
+        "retention": null,
+        "sources": null,
+        "training": null,
+        "support": null,
+        "stop_drill": null,
+        "baseline_plan": null,
+        "signed_pilot": null,
+        "rc2": null,
+        "start_order": null,
+        "pilot_acceptance": null,
+        "ga": null,
+        "recurring_contract": null,
+        "capacity": null,
+        "financial_review": null
+      }
+    }
+  }
+}

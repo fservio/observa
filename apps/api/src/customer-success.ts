@@ -1,3 +1,4 @@
+import {onboardingRoute} from "./onboarding/route";
 import {corsHeaders,HttpError,json} from "./http";
 import {productionInternal} from "./production";
 import {enforceRequestRate} from "./shield/worker";
@@ -7,8 +8,9 @@ const roles=["platform_admin","tenant_admin","director"];
 export const customerSuccessAvailable=(env:Env,user:AuthUser)=>productionInternal(env)&&roles.includes(user.role);
 
 export async function customerSuccessRoute(request:Request,env:Env,user:AuthUser,path:string) {
-  if(path!=="/api/customer-success/overview")return null;
+  if(path!=="/api/customer-success/overview"&&!/^\/api\/customer-success\/onboarding(?:\/|$)/u.test(path))return null;
   if(!customerSuccessAvailable(env,user))throw new HttpError(404,"Acompanhamento indisponível.");
+  if(path!=="/api/customer-success/overview")return onboardingRoute(request,env,user,path);
   if(request.method!=="GET")throw new HttpError(405,"O painel é de leitura.");
   await enforceRequestRate(request,env,"customer_success",40,[user.tenantId,user.id]);
   const end=new Date();

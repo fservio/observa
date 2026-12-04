@@ -1,0 +1,104 @@
+{
+  "sources": [
+    {
+      "name": "Águas de Teresina",
+      "url": "https://www.aguasdeteresina.com.br/",
+      "kind": "website",
+      "review": "Página pública consultada. Frequência e permissão de captação pendentes."
+    },
+    {
+      "name": "Águas do Piauí",
+      "url": "https://www.aguasdopiaui.com.br/",
+      "kind": "website",
+      "review": "Página pública consultada. Frequência e permissão de captação pendentes."
+    },
+    {
+      "name": "Governo do Piauí",
+      "url": "https://www.pi.gov.br/",
+      "kind": "website",
+      "review": "Portal oficial consultado. Frequência, licença e interface de coleta pendentes."
+    },
+    {
+      "name": "Diário Oficial do Piauí",
+      "url": "https://www.diario.pi.gov.br/",
+      "kind": "website",
+      "review": "Referenciado pelo Governo do Piauí. Acesso direto e condições ainda pendentes."
+    },
+    {
+      "name": "Assembleia Legislativa do Piauí",
+      "url": "https://www.al.pi.leg.br/",
+      "kind": "website",
+      "review": "Acesso direto e condições de coleta ainda pendentes."
+    },
+    {
+      "name": "Somos Notícia",
+      "url": "https://somosnoticia.com.br/feed/",
+      "kind": "rss",
+      "review": "Endpoint candidato. Feed utilizável, frequência e autorização ainda pendentes."
+    },
+    {
+      "name": "Riachaonet",
+      "url": "https://riachaonet.com.br/feed/",
+      "kind": "rss",
+      "review": "Endpoint candidato. Feed utilizável, frequência e autorização ainda pendentes."
+    },
+    {
+      "name": "Conecta Piauí",
+      "url": "https://conectapiaui.com.br/",
+      "kind": "website",
+      "review": "Portal candidato. Disponibilidade e condições de coleta ainda pendentes."
+    }
+  ],
+  "terms": [
+    "Águas de Teresina",
+    "Águas do Piauí",
+    "AEGEA Piauí",
+    "saneamento básico no Piauí",
+    "abastecimento de água no Piauí",
+    "desabastecimento de água no Piauí",
+    "rede de esgoto no Piauí",
+    "interrupção de abastecimento no Piauí",
+    "cobrança de água no Piauí",
+    "qualidade da água no Piauí",
+    "estação de tratamento de água no Piauí",
+    "estação de tratamento de esgoto no Piauí",
+    "obras de saneamento no Piauí",
+    "concessão de saneamento no Piauí",
+    "vazamento de água no Piauí",
+    "esgoto a céu aberto no Piauí",
+    "baixa pressão de água no Piauí",
+    "água turva no Piauí",
+    "racionamento de água no Piauí",
+    "tarifa de água no Piauí",
+    "falta de água em Teresina",
+    "sem água em Teresina",
+    "abastecimento de água em Teresina",
+    "interrupção de água em Teresina",
+    "baixa pressão de água em Teresina",
+    "vazamento de água em Teresina",
+    "esgoto a céu aberto em Teresina",
+    "água turva em Teresina",
+    "obra de saneamento em Teresina",
+    "estação de tratamento em Teresina",
+    "falta de água em Picos",
+    "sem água em Picos",
+    "abastecimento de água em Picos",
+    "interrupção de água em Picos",
+    "baixa pressão de água em Picos",
+    "vazamento de água em Picos",
+    "esgoto a céu aberto em Picos",
+    "água turva em Picos",
+    "obra de saneamento em Picos",
+    "estação de tratamento em Picos",
+    "falta de água em Parnaíba",
+    "sem água em Parnaíba",
+    "abastecimento de água em Parnaíba",
+    "interrupção de água em Parnaíba",
+    "baixa pressão de água em Parnaíba",
+    "vazamento de água em Parnaíba",
+    "esgoto a céu aberto em Parnaíba",
+    "água turva em Parnaíba",
+    "obra de saneamento em Parnaíba",
+    "estação de tratamento em Parnaíba"
+  ]
+}

@@ -1,3 +1,4 @@
+import {OnboardingChecklist} from "./OnboardingChecklist";
 import {useEffect,useState} from "react";
 import {ApiError,request} from "../api";
 import {ErrorState,LoadingState,MetricCard,PageHeader} from "../design-system";
@@ -42,6 +43,7 @@ export function CustomerSuccessPage(){
           <MetricCard label="Casos em acompanhamento" value={counts.openCases}/>
         </div>
       </section>
+      <OnboardingChecklist/>
     </>}
   </div>;
 }

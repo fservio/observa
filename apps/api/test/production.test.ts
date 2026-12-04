@@ -93,3 +93,50 @@ it("rejects unpaid admissions without reconciliation and preserves the shared ca
     expect(()=>sqlite.exec("DELETE FROM finops_obligations")).toThrow("finops_immutable");
   }finally{sqlite.close();}
 });
+
+it("stores onboarding evidence per tenant, checks revisions, and requires an independent reviewer",async()=>{
+  const {env,sqlite}=testDatabase();
+  Object.assign(env,flags);
+  try{
+    sqlite.exec("INSERT INTO users(id,tenant_id,name,email,password_hash,role,can_approve) VALUES "+
+      "('author','a','Autor','author@example.invalid','unused','tenant_admin',1),"+
+      "('reviewer','a','Revisor','reviewer@example.invalid','unused','director',1),"+
+      "('outside','b','Outro','outside@example.invalid','unused','tenant_admin',1)");
+    const author=await createSession(env,"author"),reviewer=await createSession(env,"reviewer"),outside=await createSession(env,"outside");
+    const base="/api/customer-success/onboarding";
+    const query=(session:string,suffix="",body?:object)=>app.fetch(new Request(origin+base+suffix,{
+      method:body?"POST":"GET",headers:{"CF-Connecting-IP":"127.0.0.1",Origin:origin,Cookie:"observa_session="+session,
+        "Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,
+    }),env);
+    const write={action:"submit",revision:0,reference:"QA-G12-TRAINING"};
+    const attempts=await Promise.all([query(author,"/training",write),query(author,"/training",write)]);
+    expect(attempts.map(row=>row.status).sort()).toEqual([201,409]);
+    expect((await query(author,"/training",{action:"accept",revision:1})).status).toBe(409);
+    expect((await query(outside,"/training",{action:"accept",revision:1})).status).toBe(409);
+    expect((await query(reviewer,"/training",{action:"accept",revision:1})).status).toBe(201);
+    expect(await (await query(outside)).json()).toMatchObject({records:[],releaseAuthorized:false});
+    expect(await (await query(author)).json()).toMatchObject({records:[{revision:2,state:"accepted"}],releaseAuthorized:false});
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE entity_type='onboarding'").get()).toMatchObject({n:2});
+    expect(()=>sqlite.exec("DELETE FROM onboarding_evidence")).toThrow("onboarding_append_only");
+  }finally{sqlite.close();}
+});
+
+it("atomically links metered producer reservations and retains uncertain exposure until reconciliation",()=>{
+  const {sqlite}=testDatabase(),now=Date.now();
+  try{
+    sqlite.exec("UPDATE users SET role='platform_admin' WHERE id='user-a'");
+    sqlite.prepare("INSERT INTO finops_meter_policy VALUES ('a','openai',600,'approved-fx',?)").run(now+30000);
+    const submit=sqlite.prepare("INSERT INTO ai_core_runs(tenant_id,request_id,actor_id,day,reserved_micro_usd,charged_micro_usd,model,task,price_version,policy_version,state) "+
+      "VALUES('a',?,'user-a',date('now'),1000000,1000000,'model','briefing','quote','policy','reserved')");
+    expect(()=>submit.run("blocked")).toThrow("finops_budget_unavailable");
+    expect(sqlite.prepare("SELECT count(*) AS n FROM ai_core_runs").get()).toMatchObject({n:0});
+    sqlite.prepare("INSERT INTO finops_program VALUES('observa',?,?,240000,240000,'reconciliation','approval')").run(now-500,now+30000);
+    sqlite.prepare("INSERT INTO finops_allocations VALUES('a',10000,?,'approval')").run(now+30000);
+    submit.run("quoted");
+    sqlite.exec("UPDATE ai_core_runs SET state='settled',charged_micro_usd=0 WHERE request_id='quoted'");
+    expect(sqlite.prepare("SELECT cents,state FROM finops_obligations").get()).toMatchObject({cents:600,state:"uncertain"});
+    sqlite.exec("UPDATE finops_meter_policy SET cents_per_usd=700");
+    sqlite.exec("UPDATE ai_core_runs SET state='reconciled',charged_micro_usd=500000,provider_reference='invoice-identifier' WHERE request_id='quoted'");
+    expect(sqlite.prepare("SELECT cents,state FROM finops_obligations").get()).toMatchObject({cents:300,state:"realized"});
+  }finally{sqlite.close();}
+});

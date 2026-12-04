@@ -4,6 +4,7 @@
   "account_id": "76f7ba3c1a37c9fc5a630148f0cb0843",
   "main": "src/index.ts",
   "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["global_fetch_strictly_public"],
   "workers_dev": true,
   "observability": {
     "enabled": true

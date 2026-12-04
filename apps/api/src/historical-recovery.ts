@@ -45,7 +45,10 @@ function publicArticle(row: RecordRow) {
       return row.provider === "scrapfly" && /^(www\.)?instagram\.com$/u.test(url.hostname) &&
         /^\/(?:p|reels?|tv)\/[\w-]+\/?$/u.test(url.pathname);
     }
-    if (row.source_mode === "radar") {
+    if (row.source_mode === "radar" && row.provider === "openai" && row.channel === "web") {
+      return url.pathname.length > 8;
+    }
+    if (row.source_mode === "radar" && row.provider === "rss") {
       const source = new URL(row.base_url ?? "");
       return row.provider === "rss" && url.hostname === source.hostname && url.pathname.length > 8;
     }
@@ -94,9 +97,10 @@ export async function enqueueHistoricalRecovery(env: Env, tenant?: string, now =
   const radar=radarExecutionAllowed(env);
   if(radar) await env.DB.prepare(`WITH incoming AS (
     SELECT m.tenant_id,m.id,m.content_hash,row_number() OVER(PARTITION BY m.tenant_id ORDER BY m.captured_at,m.id) AS n
-    FROM mentions m JOIN radar_source_policy p ON p.tenant_id=m.tenant_id AND p.source_id=m.source_id AND p.enabled=1
-    JOIN sources s ON s.tenant_id=p.tenant_id AND s.id=p.source_id AND s.provider='rss' AND s.deleted_at IS NULL
-    WHERE m.classification_status='pending' AND m.status<>'dismissed' AND (? IS NULL OR m.tenant_id=?)
+    FROM mentions m JOIN sources s ON s.tenant_id=m.tenant_id AND s.id=m.source_id AND s.deleted_at IS NULL
+    WHERE (EXISTS(SELECT 1 FROM radar_source_policy p WHERE p.tenant_id=m.tenant_id AND p.source_id=m.source_id AND p.enabled=1 AND s.provider='rss')
+      OR EXISTS(SELECT 1 FROM managed_capture_evidence c WHERE c.tenant_id=m.tenant_id AND c.mention_id=m.id AND c.source_id=m.source_id))
+    AND m.classification_status='pending' AND m.status<>'dismissed' AND (? IS NULL OR m.tenant_id=?)
       AND NOT EXISTS(SELECT 1 FROM historical_recovery_items i WHERE i.tenant_id=m.tenant_id AND i.mention_id=m.id)
     ORDER BY m.captured_at,m.id LIMIT 50)
     INSERT INTO historical_recovery_items(tenant_id,mention_id,position,content_hash,source_mode)
@@ -155,7 +159,8 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
       AND ((i.source_mode='historical' AND m.classification_status='failed'
           AND (p.phase='running' OR (p.phase='pilot' AND i.position<=10)))
         OR (i.source_mode='radar' AND ?=1 AND m.classification_status='pending'
-          AND EXISTS(SELECT 1 FROM radar_source_policy r WHERE r.tenant_id=m.tenant_id AND r.source_id=m.source_id AND r.enabled=1)))
+          AND (EXISTS(SELECT 1 FROM radar_source_policy r WHERE r.tenant_id=m.tenant_id AND r.source_id=m.source_id AND r.enabled=1)
+            OR EXISTS(SELECT 1 FROM managed_capture_evidence c WHERE c.tenant_id=m.tenant_id AND c.mention_id=m.id AND c.source_id=m.source_id))))
       AND i.attempts<3 AND m.status<>'dismissed' AND m.human_reviewed_by IS NULL`)
     .bind(tenant,mention,token,started,Number(radarExecutionAllowed(env))).first<RecordRow>();
   if (!row) return;
@@ -204,7 +209,8 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
         AND ((i.source_mode='historical' AND m.classification_status='failed'
           AND (p.phase='running' OR (p.phase='pilot' AND i.position<=10)))
           OR (i.source_mode='radar' AND ?10=1 AND m.classification_status='pending'
-            AND EXISTS(SELECT 1 FROM radar_source_policy r WHERE r.tenant_id=m.tenant_id AND r.source_id=m.source_id AND r.enabled=1)))
+            AND (EXISTS(SELECT 1 FROM radar_source_policy r WHERE r.tenant_id=m.tenant_id AND r.source_id=m.source_id AND r.enabled=1)
+            OR EXISTS(SELECT 1 FROM managed_capture_evidence c WHERE c.tenant_id=m.tenant_id AND c.mention_id=m.id AND c.source_id=m.source_id))))
         AND (i.source_mode='radar' OR e.cents+(?2*q.cents_per_usd+999999)/1000000<=?9)
         AND (b.used_cents+(?2*q.cents_per_usd+999999)/1000000)*100<=b.cap_cents*90
       ON CONFLICT(tenant_id,service,request_id) DO NOTHING`).bind(requestId,reserveMicros,row.source_mode==="radar"?"obs027b-radar-classification":priceVersion,

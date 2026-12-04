@@ -64,6 +64,5 @@ export async function closeManagedInstagram(env: Env, tenantId: string, jobId: s
   await env.DB.prepare(`UPDATE managed_instagram_program SET mode='paused' WHERE tenant_id=?1
     AND EXISTS(SELECT 1 FROM collection_usage u WHERE u.tenant_id=?1 AND u.run_id=?2 AND u.request_count>0 AND (
       json_extract(u.metadata_json,'$.httpStatus') IN (401,402,403,429)
-      OR json_extract(u.metadata_json,'$.costKnown')=0
     ))`).bind(tenantId,jobId).run();
 }

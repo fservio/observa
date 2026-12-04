@@ -1,3 +1,4 @@
+import { assertManagedWeb, isManagedWeb } from "../managed-web";
 import { beginManagedInstagram, isManagedInstagram } from "../managed-instagram";
 import { HttpError } from "../http";
 import { collectRadar } from "../radar/collector";
@@ -103,6 +104,8 @@ async function persistItems(
         `INSERT OR IGNORE INTO work_jobs (id, tenant_id, kind, mention_id, trigger_type)
          SELECT 'classify:' || id, tenant_id, 'classify_mention', id, 'scheduled' FROM mentions WHERE id = ? AND tenant_id = ?`,
       ).bind(mentionId, source.tenant_id)];
+    if (job && (isManagedWeb(job.id) || isManagedInstagram(job.id))) statements.push(env.DB.prepare(`INSERT OR IGNORE INTO managed_capture_evidence(mention_id,tenant_id,source_id,job_id)
+      SELECT id,tenant_id,source_id,? FROM mentions WHERE id=? AND tenant_id=?`).bind(job.id,mentionId,source.tenant_id));
     if (job) statements.push(env.DB.prepare(
       `UPDATE work_jobs SET created = created + (SELECT COUNT(*) FROM mentions WHERE id = ?), updated_at = CURRENT_TIMESTAMP
        WHERE id = ? AND lease_token = ? AND state = 'processing'`,
@@ -128,9 +131,16 @@ export async function collectSource(
   const radar = job?.id.startsWith("radar:") === true;
   const managedInstagram = isManagedInstagram(job?.id);
   if (managedInstagram && (source.type !== "instagram" || source.provider !== "scrapfly")) throw new Error("Fonte Instagram inválida.");
+  const managedWeb = isManagedWeb(job?.id);
+  if (managedWeb) {
+    await assertManagedWeb(env,tenantId);
+    if (!["direct","openai"].includes(source.provider)) throw new Error("Fonte web inválida.");
+  }
   const result = radar ? await collectRadar(env,source,terms,job!.id) : managedInstagram
     ? await collectInstagram(env, source, terms, await loadInstagramScrapflyCredentials(env,tenantId,sourceId), runId,
         undefined, { beforeSend: () => beginManagedInstagram(env,tenantId,sourceId,job!.id) })
+    : managedWeb ? source.provider === "openai" ? await collectOpenAISearch(env,source,terms,runId,true)
+      : await collectDirectWeb(env,source,terms,runId,true)
     : await collect(env, source, terms, runId);
   if (job) {
     const owner = await env.DB.prepare("SELECT id FROM work_jobs WHERE id = ? AND lease_token = ? AND state = 'processing'").bind(job.id, job.token).first();
@@ -181,5 +191,5 @@ export async function collectSource(
       WHERE tenant_id=? AND source_id=? AND last_attempt_ms=?`).bind(attempt,tenantId,sourceId,attempt).run();
   }
   if (job) await env.DB.prepare(`UPDATE work_jobs SET found = ${['direct','openai'].includes(source.provider)?'found + ':''}?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND lease_token = ?`).bind(result.items.length, job.id, job.token).run();
-  return { found: result.items.length, created: persisted.created, createdIds: persisted.createdIds, pending:['direct','openai'].includes(source.provider)?Number(result.metadata?.pending??0):0 };
+  return { found: result.items.length, created: persisted.created, createdIds: persisted.createdIds, pending:(!managedWeb&&['direct','openai'].includes(source.provider))?Number(result.metadata?.pending??0):0 };
 }

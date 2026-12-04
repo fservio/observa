@@ -1,3 +1,4 @@
+import { robotsAllows } from "../radar/private-rss";
 import { parseDocument, DomUtils } from 'htmlparser2';
 import type { CollectionResult, CollectionSource, Env, MonitoringTerm } from '../types';
 import { matchMonitoringTerms, parseConfig, sha256, decodeXml, normalizeText } from './common';
@@ -63,7 +64,7 @@ export function recentSitemapLinks(xml:string,base:string,since:number):string[]
   return entries.map(e=>{const nodes=DomUtils.findAll(()=>true,e.children);const loc=nodes.find(n=>n.name==='loc');const mod=nodes.find(n=>n.name==='lastmod');return {url:loc?portalUrl(DomUtils.textContent(loc),base):null,date:mod?Date.parse(DomUtils.textContent(mod)):NaN};})
     .filter(e=>e.url&&(!Number.isFinite(e.date)||e.date>=since)).sort((a,b)=>(Number.isFinite(b.date)?b.date:0)-(Number.isFinite(a.date)?a.date:0)).slice(0,100).map(e=>e.url!);
 }
-export async function collectDirectWeb(env:Env,source:CollectionSource,allTerms:MonitoringTerm[],runId:string):Promise<CollectionResult>{
+export async function collectDirectWeb(env:Env,source:CollectionSource,allTerms:MonitoringTerm[],runId:string,managed=false):Promise<CollectionResult>{
   const config=parseConfig(source.config_json);
   const searchMode=source.provider==='openai'&&config.mode==='openai_articles';
   const validated=searchMode?'https://www.pi.gov.br/':source.base_url?publicResultUrl(source.base_url):null;
@@ -84,6 +85,33 @@ export async function collectDirectWeb(env:Env,source:CollectionSource,allTerms:
   const piauiApi=config.publicApi==='piaui_noticias'&&family(base)==='piauinoticias.com';
   const candidates=new Map<string,Candidate>();
   const add=(c:Candidate)=>{if(c.url!==base&&!candidates.has(c.url))candidates.set(c.url,c);};
+  const robots = new Map<string, string | null>();
+  async function checkRobots(url: URL) {
+    if (url.protocol !== "https:") throw new Error("Coleta gerenciada exige HTTPS.");
+    if (!robots.has(url.origin)) {
+      const response = await fetch(new URL("/robots.txt",url.origin), {
+        redirect:"manual",signal:AbortSignal.timeout(5000),headers:{"User-Agent":"ObservaRadar/1.0"},
+      });
+      let policy: string | null = null;
+      if (response.status === 404 || response.status === 410) policy = "";
+      else if (response.ok && response.body) {
+        const reader = response.body.getReader(), decoder = new TextDecoder();
+        let value = "", length = 0;
+        try {
+          while (true) {
+            const chunk = await reader.read();
+            if (chunk.done) { policy = value + decoder.decode(); break; }
+            length += chunk.value.length;
+            if (length > 32000) break;
+            value += decoder.decode(chunk.value,{stream:true});
+          }
+        } finally { await reader.cancel(); }
+      } else { await response.body?.cancel(); }
+      robots.set(url.origin,policy);
+    }
+    const policy = robots.get(url.origin);
+    if (policy == null || !robotsAllows(policy,url.pathname+url.search)) throw new Error("Leitura sem autorização pelo robots.txt.");
+  }
   async function read(value:string):Promise<string>{
     let current=searchMode?publicResultUrl(value):portalUrl(value,base);if(!current)throw new Error('Link público inválido ou fora do domínio do portal.');
     const originalFamily=family(current);
@@ -91,8 +119,9 @@ export async function collectDirectWeb(env:Env,source:CollectionSource,allTerms:
       if(requests>=16)throw new Error('Limite de 16 requisições atingido.');requests++;
       const start=Date.now();let status=0;
       try{
-        const init:RequestInit={redirect:'manual',signal:AbortSignal.timeout(20000),headers:{'User-Agent':'ObservaMonitor/1.0','Accept':'text/html,application/xml,application/json;q=0.9'}};
-        const response=config.mode==='reader_publico'&&family(base)==='cidadesnanet.com'
+        const init:RequestInit={redirect:'manual',signal:AbortSignal.timeout(20000),headers:{'User-Agent':managed?'ObservaRadar/1.0':'ObservaMonitor/1.0','Accept':'text/html,application/xml,application/json;q=0.9'}};
+        if (managed) await checkRobots(new URL(current));
+        const response=!managed&&config.mode==='reader_publico'&&family(base)==='cidadesnanet.com'
           ? await fetch('https://r.jina.ai/'+current,{...init,headers:{'X-Return-Format':'html','X-Timeout':'15','X-Cache-Tolerance':'300'}})
           : await fetch(current,init);status=response.status;
         if(status>=300&&status<400){current=portalUrl(response.headers.get('location')??'',current);await response.body?.cancel();if(!current||family(current)!==originalFamily)throw new Error('Redirecionamento para outro domínio; verificar endereço cadastrado.');continue;}

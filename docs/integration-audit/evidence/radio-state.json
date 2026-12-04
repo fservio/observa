@@ -1,0 +1,22 @@
+{
+  "audit_commit": "63074e803f6c478debe809b60efa818abc3186a0",
+  "intake_count": 1,
+  "outbox_states": [
+    [
+      "sent",
+      1
+    ]
+  ],
+  "revoked_sources": 1,
+  "recording_states": [
+    [
+      "purged",
+      1
+    ]
+  ],
+  "discard_count": 1,
+  "external_ledger_count": 0,
+  "commit": "63074e803f6c478debe809b60efa818abc3186a0",
+  "playback_after_revocation_http": 404,
+  "local_cleanup_invoked": true
+}

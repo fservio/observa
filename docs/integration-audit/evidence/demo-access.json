@@ -1,0 +1,59 @@
+{
+  "audit_commit": "63074e803f6c478debe809b60efa818abc3186a0",
+  "results": [
+    {
+      "role": "platform_admin",
+      "tenant": "a",
+      "access": "passed",
+      "crossTenantCaseAndMention": "denied",
+      "exports": "isolated",
+      "offScopeRoutes": 23,
+      "logoutRevoked": true
+    },
+    {
+      "role": "tenant_admin",
+      "tenant": "a",
+      "access": "passed",
+      "crossTenantCaseAndMention": "denied",
+      "exports": "isolated",
+      "offScopeRoutes": 23,
+      "logoutRevoked": true
+    },
+    {
+      "role": "technician",
+      "tenant": "a",
+      "access": "passed",
+      "crossTenantCaseAndMention": "denied",
+      "exports": "isolated",
+      "offScopeRoutes": 23,
+      "logoutRevoked": true
+    },
+    {
+      "role": "director",
+      "tenant": "a",
+      "access": "passed",
+      "crossTenantCaseAndMention": "denied",
+      "exports": "isolated",
+      "offScopeRoutes": 23,
+      "logoutRevoked": true
+    },
+    {
+      "role": "operator",
+      "tenant": "a",
+      "access": "passed",
+      "crossTenantCaseAndMention": "denied",
+      "exports": "isolated",
+      "offScopeRoutes": 23,
+      "logoutRevoked": true
+    },
+    {
+      "role": "other",
+      "tenant": "b",
+      "access": "passed",
+      "crossTenantCaseAndMention": "denied",
+      "exports": "isolated",
+      "offScopeRoutes": 23,
+      "logoutRevoked": true
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "audit_commit": "63074e803f6c478debe809b60efa818abc3186a0",
+  "node": "v24.12.0",
+  "lock_sha256": "6ef0a91e272ebe2ad22463bd0ba660c11f232926f13c07b04dc95600e2a73c4c",
+  "manifest_021_sha256": "e7af9c9c25b8d203aea42adecb4f7e41282aff6fa4530220cd052bed8c1ba0d0",
+  "npm_ci": {
+    "exit": 0,
+    "registryAuditKnownFindings": 0
+  },
+  "npm_checks": [
+    {
+      "exit": 0,
+      "seconds": 3.181,
+      "check": "typecheck",
+      "scope": "root",
+      "summary": [
+        "> observa@0.1.0 typecheck",
+        "> @observa/api@0.1.0 typecheck",
+        "> @observa/web@0.1.0 typecheck"
+      ]
+    },
+    {
+      "exit": 0,
+      "seconds": 12.005,
+      "check": "test",
+      "scope": "root",
+      "summary": [
+        "> observa@0.1.0 test",
+        "> @observa/api@0.1.0 test",
+        "Test Files  42 passed (42)",
+        "Tests  149 passed (149)",
+        "> @observa/web@0.1.0 test",
+        "Test Files  8 passed (8)",
+        "Tests  93 passed (93)"
+      ]
+    },
+    {
+      "exit": 0,
+      "seconds": 6.853,
+      "check": "build",
+      "scope": "root",
+      "summary": [
+        "> observa@0.1.0 build",
+        "> @observa/api@0.1.0 build",
+        "Total Upload: 826.75 KiB / gzip: 214.92 KiB",
+        "> @observa/web@0.1.0 build"
+      ]
+    },
+    {
+      "exit": 0,
+      "seconds": 0.871,
+      "check": "typecheck",
+      "scope": "api",
+      "summary": [
+        "> @observa/api@0.1.0 typecheck"
+      ]
+    },
+    {
+      "exit": 0,
+      "seconds": 6.372,
+      "check": "test",
+      "scope": "api",
+      "summary": [
+        "> @observa/api@0.1.0 test",
+        "Test Files  42 passed (42)",
+        "Tests  149 passed (149)"
+      ]
+    },
+    {
+      "exit": 0,
+      "seconds": 2.59,
+      "check": "build",
+      "scope": "api",
+      "summary": [
+        "> @observa/api@0.1.0 build",
+        "Total Upload: 826.75 KiB / gzip: 214.92 KiB"
+      ]
+    },
+    {
+      "exit": 0,
+      "seconds": 0.986,
+      "check": "typecheck",
+      "scope": "web",
+      "summary": [
+        "> @observa/web@0.1.0 typecheck"
+      ]
+    },
+    {
+      "exit": 0,
+      "seconds": 1.699,
+      "check": "test",
+      "scope": "web",
+      "summary": [
+        "> @observa/web@0.1.0 test",
+        "Test Files  8 passed (8)",
+        "Tests  93 passed (93)"
+      ]
+    },
+    {
+      "exit": 0,
+      "seconds": 2.028,
+      "check": "build",
+      "scope": "web",
+      "summary": [
+        "> @observa/web@0.1.0 build"
+      ]
+    }
+  ],
+  "workspace_tests": {
+    "api": 149,
+    "web": 93,
+    "total_unique": 242
+  },
+  "vitest_skipped_reported": 0,
+  "static_skip_only_todo_matches": 0,
+  "lint_script_present": false,
+  "obs009_unittest": {
+    "passed": 12,
+    "exit": 0
+  },
+  "obs021_unittest": {
+    "passed": 16,
+    "blocked": 1,
+    "exit": 1,
+    "reason": "Windows 1314 creating the symlink fixture"
+  },
+  "linux_radio_unittest": {
+    "exit": 1,
+    "blocked_reason": "Windows lacks fcntl and Docker Linux Engine was unavailable"
+  },
+  "git_history_key_pattern_spotcheck_hits": 0,
+  "known_environment_limitations": [
+    "manual screen reader not executed",
+    "remote Cloudflare distribution not tested"
+  ]
+}

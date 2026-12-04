@@ -1,0 +1,27 @@
+{
+  "audit_commit": "63074e803f6c478debe809b60efa818abc3186a0",
+  "environment": "Worker/D1 local com dados sintéticos, flags de prévia e nenhum transporte externo configurado",
+  "radarNexusSentinel": {
+    "alerts": 2,
+    "elapsedMs": 147.58
+  },
+  "memoryCopilot": {
+    "evidenceOnly": true,
+    "insufficientWithoutEvidence": true,
+    "elapsedMs": 246.01
+  },
+  "editor": {
+    "independentApproval": true,
+    "elapsedMs": 379.35
+  },
+  "responseInstitutional": {
+    "reusedApprovedDraft": true,
+    "meetingLinkedToRoom": true,
+    "commitmentTracked": true,
+    "isolatedFromOtherTenant": true,
+    "independentClose": true,
+    "elapsedMs": 835.82
+  },
+  "providerCalls": 0,
+  "externalSpendUsd": 0
+}

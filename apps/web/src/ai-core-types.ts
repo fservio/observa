@@ -20,6 +20,7 @@ export interface SourceEvidence {
   validUntil: string | null;
   title?: string;
   locator?: string;
+  url?: string;
 }
 export interface CoreResult {
   model: string;

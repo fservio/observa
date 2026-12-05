@@ -108,7 +108,7 @@ export function AICorePage({ user }: { user: User }) {
   }
   const value = result?.value;
   return <div className="ai-core-page">
-    <PageHeader title="AI Core" description="Prepare briefings e rascunhos internos a partir de uma menção vinculada a uma fonte operacional vigente." />
+    <PageHeader title="AI Core" description="Prepare briefings e rascunhos internos a partir das evidências da menção selecionada." />
     {config?.canManage && <PilotAdmin config={config} busy={busy || saving} onSave={save} />}
     {config && !config.settings.enabled && <EmptyState title="Piloto desativado para esta organização" description="O administrador da plataforma pode configurar modelos e orçamento para habilitar a análise." />}
     {config?.settings.enabled && <form className="panel ai-core-panel settings-fields" onSubmit={generate}>
@@ -119,10 +119,10 @@ export function AICorePage({ user }: { user: User }) {
         <option value="">Selecione uma menção recente</option>
         {mentions.map(mention => <option key={mention.id} value={mention.id}>{mention.title || mention.id} · {mention.municipality || "Município não identificado"}</option>)}
       </select></label>
-      <label>Tema da análise<input value={query} maxLength={250} required disabled={busy} onChange={event => setQuery(event.target.value)} /></label>
+      <label>Tema da análise<input placeholder="Ex.: falta de água em Parnaíba" value={query} maxLength={250} required disabled={busy} onChange={event => setQuery(event.target.value)} /></label>
       {config.memoryEgress && <label className="ai-core-toggle"><input type="checkbox" checked={includeMemory} disabled={busy} onChange={event => setIncludeMemory(event.target.checked)} /> Consultar documentos institucionais autorizados para envio</label>}
       {config.semanticEgress && includeMemory && <label className="ai-core-toggle"><input type="checkbox" checked={useSemantic} disabled={busy} onChange={event => setUseSemantic(event.target.checked)} /> Usar recuperação híbrida com consulta minimizada ao provedor</label>}
-      <p className="workflow-help">O Observa usa o tema para localizar evidências. O modelo recebe somente os trechos autorizados.</p>
+      <p className="workflow-help">O tema ajuda a localizar evidências adicionais. O Observa pode analisar o relato público coletado e indicar se há confirmação operacional disponível.</p>
       <button className="primary-button" disabled={busy || saving || !mentionId || !query.trim()}>Gerar análise</button>
     </form>}
     {(!config && !failure || busy) && <LoadingState label={busy ? "Gerando análise com evidências…" : "Carregando configurações…"} />}
@@ -143,7 +143,7 @@ export function AICorePage({ user }: { user: User }) {
         </li>)}</ul></details>
         {sourcePending && <p role="status">Verificando a versão da fonte…</p>}
         {sourceFailure && <p role="alert" className="form-error">{sourceFailure}</p>}
-        {source && <div className="ai-core-claim"><h3>Fonte vigente · versão {source.version}</h3>{source.title && <p>{source.title} · {source.locator}</p>}<p>{source.text}</p></div>}
+        {source && <div className="ai-core-claim"><h3>{source.kind === "public_report" ? "Publicação monitorada" : "Fonte vigente"}</h3>{source.title && <p>{source.title}{source.locator && ` · ${source.locator}`}</p>}<p>{source.text}</p>{source.url && <a href={source.url} target="_blank" rel="noopener noreferrer">Abrir publicação original</a>}</div>}
       </section>
       <List heading="Lacunas informacionais" items={value.answer.gaps} />
       <List heading="Recomendações para revisão" items={value.answer.nextSteps} />

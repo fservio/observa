@@ -13,13 +13,13 @@ import { generationConfig, MODELS, pilotAvailable, readPilotSettings, savePilotS
 import { CoreError, runCore, type Task, type Evidence, type Context as EvidenceContext } from "./core";
 import { D1Ledger, listPilotUsage, reconcileRun } from "./ledger";
 import { OpenAIProvider } from "./openai-provider";
-import { evidenceForMention, minimizePublicMessage, OperationalRetrieval } from "./source";
+import { analysisEvidenceForMention, minimizePublicMessage, OperationalRetrieval } from "./source";
 
 const objectKey = /^[A-Za-z0-9_-]{1,128}$/u;
 const noncePattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/iu;
 const errors: Record<string, [number, string]> = {
   invalid_request: [400, "Informe uma menção e um tema para análise."],
-  no_authorized_evidence: [422, "Nenhuma evidência vigente e autorizada corresponde ao tema. Revise o vínculo da menção."],
+  no_authorized_evidence: [422, "Esta menção não tem trechos públicos verificados nem evidência operacional autorizada correspondente ao tema. Escolha outra menção ou ajuste o tema."],
   budget_or_duplicate: [409, "A execução já foi solicitada ou o orçamento disponível é insuficiente."],
   provider_timeout: [504, "A resposta da OpenAI excedeu o tempo limite. O valor ficou reservado para conciliação."],
   provider_refusal: [422, "O modelo recusou esta tarefa."],
@@ -79,7 +79,7 @@ export async function aiCoreRoute(request: Request, env: Env, user: AuthUser, pa
   const citation = path.match(/^\/api\/ai-core\/evidence\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})$/u);
   if (citation && method === "GET") {
     const version = new URL(request.url).searchParams.get("version");
-    const rows = await evidenceForMention(env, user, citation[1]);
+    const rows = await analysisEvidenceForMention(env, user, citation[1]);
     const entry = rows.find(row => row.id === citation[2] && row.version === version);
     if (!entry) throw new HttpError(404, "Fonte indisponível ou versão desatualizada.", "ai_core_evidence_unavailable");
     const { tenantId: _, ...evidence } = entry;
@@ -115,7 +115,7 @@ export async function aiCoreRoute(request: Request, env: Env, user: AuthUser, pa
       throw new HttpError(409,"A sessão mudou durante a análise.","ai_core_stale_snapshot");
     if (input.useSemantic===true && !(await semanticPolicy(env,active)).queryAllowed)
       throw new HttpError(409,"A autorização de busca híbrida mudou.","semantic_egress_denied");
-    const current = await evidenceForMention(env,active,mentionId!);
+    const current = await analysisEvidenceForMention(env,active,mentionId!);
     for (const source of sources) {
       const allowed = source.kind === "institutional_reference"
         ? memoryEgress(env) && await mentionAvailable(env,active,mentionId!) &&
@@ -154,7 +154,7 @@ export async function aiCoreRoute(request: Request, env: Env, user: AuthUser, pa
     } : operational, id: () => requestId,
     beforeGenerate: include || env.APP_ENV==="production" ? validateSnapshot : undefined,
     // The generation prompt receives a fixed question, including after optional embedding retrieval.
-    providerQuestion: task === "briefing" ? "Elabore um briefing interno com esta fonte." : "Elabore um rascunho sujeito a revisão com esta fonte.",
+    providerQuestion: task === "briefing" ? "Elabore um briefing interno com as fontes. Identifique o que foi relatado, onde e quando, e o que tem confirmação operacional disponível. Indique as lacunas." : "Elabore um rascunho sujeito a revisão com esta fonte.",
   };
   try {
     const result = await runCore(options, { tenantId: user.tenantId, actorId: user.id }, task, query.trim());

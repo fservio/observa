@@ -101,6 +101,49 @@ describe("AI Core pilot", () => {
     } finally { sqlite.close(); }
   });
 
+
+  it("analyses the selected public report without an incident and validates its citation", async () => {
+    const db = testDatabase();
+    const { env, sqlite } = db;
+    try {
+      seed(db);
+      sqlite.exec(`DELETE FROM mention_incident_links WHERE mention_id='mention-a';
+        INSERT INTO sources (id,tenant_id,type,provider,name,base_url) VALUES ('news','a','news_portal','direct','Portal','https://portal.example.test/');
+        UPDATE mentions SET source_id='news',channel='web',title='Falta de água em Parnaíba',canonical_url='https://portal.example.test/noticia',
+          content='Moradores relataram falta de água por vários dias. Nome Privado',classification_status='completed',
+          classification_kind='complaint',relevance_score=.95,
+          classification_evidence_json=json_array('Moradores relataram falta de água por vários dias.','Trecho forjado que não aparece na fonte.')
+          WHERE id='mention-a';
+        INSERT INTO historical_recovery_items(tenant_id,mention_id,position,content_hash,state,outcome,source_mode)
+          VALUES('a','mention-a',1,'hash-a','completed','classified','radar');`);
+      const token = await createSession(env,"user-a");
+      const tenantB = await createSession(env,"user-b");
+      const transport = vi.fn(async (_url: string, options: RequestInit) => {
+        const envelope = JSON.parse(JSON.parse(String(options.body)).input);
+        const [evidence] = envelope.evidence;
+        expect(envelope.evidence).toEqual([{
+          id:"report-mention-a",version:expect.stringMatching(/^[a-f0-9]{64}$/u),kind:"public_report",
+          text:"Moradores relataram falta de água por vários dias.",
+        }]);
+        expect(JSON.stringify(envelope)).not.toMatch(/EXT_PRIVATE_marker|Nome Privado|Trecho forjado|portal\.example\.test/u);
+        return response({claims:[{kind:"reported",text:"Moradores relataram falta de água.",
+          refs:[{id:evidence.id,version:evidence.version,quote:evidence.text}]}],nextSteps:[],gaps:["Sem registro operacional vinculado."],draft:""});
+      });
+      vi.stubGlobal("fetch",transport);
+      const result = await dispatch(env,token,root+"/generate","POST",input());
+      expect(result.status,await result.clone().text()).toBe(200);
+      const data = await result.json() as {sources: Array<{id:string;version:string;kind:string}>};
+      expect(data.sources).toEqual([{id:"report-mention-a",version:expect.any(String),kind:"public_report"}]);
+      const path = root+"/evidence/mention-a/"+data.sources[0].id+"?version="+data.sources[0].version;
+      expect(await (await dispatch(env,token,path)).json()).toMatchObject({kind:"public_report",url:"https://portal.example.test/noticia"});
+      expect((await dispatch(env,tenantB,path)).status).toBe(403);
+      sqlite.exec("UPDATE mentions SET content_hash='other' WHERE id='mention-a'");
+      expect((await dispatch(env,token,path)).status).toBe(404);
+      expect((await dispatch(env,token,root+"/generate","POST",input())).status).toBe(422);
+      expect(transport).toHaveBeenCalledOnce();
+    } finally { sqlite.close(); }
+  });
+
   it("separates known rejected usage, uncertain charges and traceable one-time reconciliation", async () => {
     const db = testDatabase(); const { env, sqlite } = db;
     try {

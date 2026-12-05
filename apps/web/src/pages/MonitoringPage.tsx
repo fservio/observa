@@ -21,6 +21,15 @@ import type { Mention, MonitoringView, Severity, User } from "../types";
 
 const severityLabel: Record<Severity, string> = { P1: "Crítico", P2: "Alto", P3: "Médio", P4: "Baixo" };
 
+function classificationLabel(mention:Mention) {
+  if (mention.processing_stage==="ineligible") return "Fora dos critérios de classificação";
+  if (mention.classification_review_reason==="territory_unconfirmed") return "Território sem confirmação";
+  if (mention.classification_analysis) return "Analisada";
+  if (mention.classification_review_reason) return "Evidência insuficiente";
+  if (mention.processing_stage==="failed" || mention.classification_status==="failed") return "Falha na classificação";
+  return mention.classification_status==="completed"?"Síntese indisponível":"Aguardando classificação";
+}
+
 function ChannelIcon({ channel }: { channel: string }) {
   return channel.toLowerCase().includes("instagram") ? <AtSign /> : <Newspaper />;
 }
@@ -197,7 +206,7 @@ export function MonitoringPage({ user }: { user: User }) {
               <span className="mention-body">
                 <span className="mention-meta"><span className={`severity severity-${(mentionSeverity ?? "pending").toLowerCase()}`}>{mentionSeverity ?? "—"}</span><span>{mentionSeverity ? severityLabel[mentionSeverity] : "Pendente"}</span><i>•</i><span>{mention.source_name}</span>{mention.pressure_level && mention.pressure_level !== "normal" && <span className={`pressure-status pressure-${mention.pressure_level}`}>{mention.pressure_level === "watch" ? "Observação" : mention.pressure_level === "alert" ? "Alerta" : "Crise potencial"}</span>}</span>
                 <strong>{mention.classification_analysis?.summary ?? mention.title}</strong>
-                <span className="mention-foot"><MapPin />{mention.municipality ?? mention.development_territory ?? mention.territory ?? mention.classification_analysis?.state ?? "Local não identificado"}<i>•</i>{mention.published_at ? new Date(mention.published_at).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "Data não informada"}<i>•</i>{mention.classification_review_reason && !mention.classification_analysis ? "Evidência insuficiente" : mention.classification_analysis ? "Analisada" : mention.classification_status === "completed" ? "Síntese indisponível" : "Aguardando classificação"}</span>
+                <span className="mention-foot"><MapPin />{mention.municipality ?? mention.development_territory ?? mention.territory ?? mention.classification_analysis?.state ?? "Local não identificado"}<i>•</i>{mention.published_at ? new Date(mention.published_at).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "Data não informada"}<i>•</i>{classificationLabel(mention)}</span>
               </span>
               <ChevronRight className="mention-arrow" />
             </button>;
@@ -218,11 +227,14 @@ export function MonitoringPage({ user }: { user: User }) {
               </details>}
               <div className="detail-facts"><div><span>Categoria</span><strong>{selected.category ?? (selected.classification_suggested_category
                 ? `${selected.classification_suggested_category} · sugestão da IA`
-                : selected.classification_review_reason ? "Evidência insuficiente" : "Não classificada")}</strong></div><div><span>Município</span><strong>{selected.municipality ?? "Não identificado"}</strong></div><div><span>{selected.development_territory ? "Território de desenvolvimento" : "Território"}</span><strong>{selected.development_territory ?? selected.territory ?? selected.classification_analysis?.state ?? "Não identificado"}</strong></div><div><span>Confiança da IA</span><strong>{selected.confidence == null ? "—" : `${Math.round(selected.confidence * 100)}%`}</strong></div><div><span>Volume do caso</span><strong>{selected.case_mention_count ?? "—"} menções</strong></div><div><span>Autores/fontes</span><strong>{selected.unique_author_count ?? "—"} / {selected.source_count ?? "—"}</strong></div><div><span>Velocidade em 6h</span><strong>{selected.velocity_6h?.toLocaleString("pt-BR") ?? "0"}/hora</strong></div><div><span>Norma aplicada</span><strong>{selected.classification_policy_version ?? "Pendente"}</strong></div></div>
+                : selected.classification_review_reason ? classificationLabel(selected) : "Não classificada")}</strong></div><div><span>Município</span><strong>{selected.municipality ?? "Não identificado"}</strong></div><div><span>{selected.development_territory ? "Território de desenvolvimento" : "Território"}</span><strong>{selected.development_territory ?? selected.territory ?? selected.classification_analysis?.state ?? "Não identificado"}</strong></div><div><span>Confiança da IA</span><strong>{selected.confidence == null ? "—" : `${Math.round(selected.confidence * 100)}%`}</strong></div><div><span>Volume do caso</span><strong>{selected.case_mention_count ?? "—"} menções</strong></div><div><span>Autores/fontes</span><strong>{selected.unique_author_count ?? "—"} / {selected.source_count ?? "—"}</strong></div><div><span>Velocidade em 6h</span><strong>{selected.velocity_6h?.toLocaleString("pt-BR") ?? "0"}/hora</strong></div><div><span>Norma aplicada</span><strong>{selected.classification_policy_version ?? "Sem norma aplicada"}</strong></div></div>
               {selected.classification_status === "completed" && !selected.classification_analysis &&
                 <div className="classification-action"><p>A classificação existe, mas a síntese com evidência está indisponível.</p></div>}
               {selected.classification_status !== "completed" && selected.classification_review_reason &&
-                <div className="classification-action"><p>{selected.classification_suggested_category
+                <div className="classification-action"><p>{selected.processing_stage==="ineligible"
+                  ? "A publicação foi avaliada e ficou fora dos critérios de origem pública, conteúdo verificável ou termos ativos."
+                  : selected.classification_review_reason==="territory_unconfirmed" ? "A fonte não permite confirmar a localização da ocorrência no Piauí."
+                  : selected.classification_suggested_category
                   ? "Análise registrada pela IA. A classificação automática ainda está pendente."
                   : "A fonte coletada ainda não oferece evidência suficiente para classificar esta menção."}</p></div>}
               {selected.classification_status !== "completed" && !selected.classification_review_reason && <div className="classification-action"><p>{selected.classification_status === "failed" ? selected.classification_error : "Esta menção ainda não entrou na classificação normalizada."}</p><button className="secondary-button" onClick={classifySelected} disabled={classifying || !canGenerate}>{classifying ? <><LoaderCircle className="spin" />Classificando…</> : <><Sparkles />Classificar agora</>}</button></div>}

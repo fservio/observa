@@ -181,6 +181,8 @@ export async function executeJob(env: Env, message: CollectionMessage) {
       ? "Cota de créditos do provedor atingida. Confirme seu saldo ou limite antes de reprocessar."
       : error instanceof HttpError && error.code === "instagram_caption_unavailable"
       ? "O Instagram não entregou uma legenda que pudesse ser filtrada."
+      : error instanceof HttpError && error.code === "instagram_no_public_links"
+      ? "O perfil público não retornou links de publicações."
       : "Falha no processamento. Consulte os eventos de execução.";
     await env.DB.batch([
       env.DB.prepare(`INSERT INTO work_job_attempts (id, job_id, tenant_id, attempt, outcome, error)

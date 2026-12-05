@@ -149,3 +149,9 @@ it('drains saved links across cycles and never rereads unchanged filtered captio
     expect(fetcher).not.toHaveBeenCalled();
   } finally { sqlite.close(); }
 });
+
+it('normalizes author-prefixed permalinks and skips links explicitly owned by another profile',()=>{
+  const html='<a href="/thiagopiracuruca/reel/DdKaCf5hRdB/?igsh=abc"></a><a href="/other/p/OTHER/"></a>';
+  expect(discoverInstagramPosts(html,'thiagopiracuruca')).toEqual(['https://www.instagram.com/p/DdKaCf5hRdB/']);
+  expect(instagramUrl('https://example.test/profile/reels/ID/')).toBeNull();
+});

@@ -1,3 +1,4 @@
+import { efficiencySnapshot } from "../src/efficiency";
 import { expect, it, vi } from 'vitest';
 import { testDatabase } from './database';
 import { getDashboardSummary } from '../src/data';
@@ -82,4 +83,21 @@ it('shows current municipal pressure without linking a case and separates statew
       expect.objectContaining({label:'Não identificado',mentions:1,hasPressureSignal:false,geographicScope:'unresolved'}),
     ]));
   } finally {sqlite.close();}
+});
+
+it('keeps excluded, dismissed and territorial decisions out of the active processing queue',async()=>{
+  const {env,sqlite}=testDatabase();
+  try {
+    sqlite.exec(`INSERT INTO mentions(id,tenant_id,content,content_hash,channel,municipality_code,status) VALUES
+      ('excluded','a','texto','x','web','2202703','new'),('unlocated','a','texto','y','web','2202703','new'),
+      ('discard','a','texto','z','web',NULL,'dismissed'),('waiting','a','texto','w','web','2207702','new');
+      INSERT INTO historical_recovery_items(tenant_id,mention_id,position,content_hash,state,outcome,source_mode) VALUES
+      ('a','excluded',1,'x','ineligible','public_origin_or_terms','radar'),
+      ('a','unlocated',2,'y','review','territory_unconfirmed','radar');`);
+    const data=await getDashboardSummary(env,'a','7');
+    expect(data.quality.pendingClassifications).toBe(1);
+    expect(data.municipalities.find(city=>city.ibgeCode==='2202703')?.pendingClassifications).toBe(0);
+    const window=(await efficiencySnapshot(env,'a',Date.now()+1000)).windows[0]!;
+    expect(window.mentions).toMatchObject({total:4,pending:1,ineligible:1,evidence:1,territory:1,dismissed:1,failed:0});
+  } finally{sqlite.close();}
 });

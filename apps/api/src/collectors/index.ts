@@ -138,7 +138,7 @@ export async function collectSource(
   }
   const result = radar ? await collectRadar(env,source,terms,job!.id) : managedInstagram
     ? await collectInstagram(env, source, terms, await loadInstagramScrapflyCredentials(env,tenantId,sourceId), runId,
-        undefined, { beforeSend: () => beginManagedInstagram(env,tenantId,sourceId,job!.id) })
+        undefined, { recovery: job!.id.startsWith("instagram-managed:recovery:"), beforeSend: () => beginManagedInstagram(env,tenantId,sourceId,job!.id) })
     : managedWeb ? source.provider === "openai" ? await collectOpenAISearch(env,source,terms,runId,true)
       : await collectDirectWeb(env,source,terms,runId,true)
     : await collect(env, source, terms, runId);

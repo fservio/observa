@@ -12,7 +12,7 @@ function percentile(timing:Timing){
 type Efficiency = {
   score: number | null;
   history: {total:number;completed:number;failed:number} | null;
-  windows: {days:number;runtime?:Runtime;mentions:{total:number;completed:number}|null;runs:{observed:number;completed:number}|null}[];
+  windows: {days:number;runtime?:Runtime;mentions:{total:number;completed:number;pending?:number;ineligible?:number;evidence?:number;territory?:number;dismissed?:number;failed?:number}|null;runs:{observed:number;completed:number}|null}[];
   inventory:{captionsCached?:number;captionsReady?:number;captionsToRead?:number;catalogSources:number;activeSources:number;sentinelCheckpoint:string|null;quoteDay:string|null};
 };
 
@@ -54,6 +54,16 @@ export function OperationsPage({ user }: { user: User }) {
       .catch(() => { if (!controller.signal.aborted) setRecovery(null); });
     return () => controller.abort();
   },[canViewRecovery,revision]);
+  async function retryInstagram() {
+    setBusy(true);setNotice("");
+    try {
+      const {queued}=await request<{queued:number}>("/api/operations/instagram-recovery",{method:"POST",body:"{}"});
+      setNotice(queued ? queued+" perfis agendados para nova leitura. Acompanhe o resultado no histórico de coletas." :
+        "Nenhum perfil elegível para uma nova tentativa com o saldo e as permissões atuais.");
+      setRevision(value=>value+1);
+    } catch(error){setNotice(error instanceof Error?error.message:"Falha ao agendar a leitura.");}
+    finally{setBusy(false);}
+  }
   async function dispatchRecovery() {
     setBusy(true); setNotice('');
     try {
@@ -81,12 +91,14 @@ export function OperationsPage({ user }: { user: User }) {
       {efficiencyError ? <p>Indicadores indisponíveis. Atualize para consultar novamente.</p> : !efficiency ? <p>Carregando indicadores…</p> : <>
         <p>{efficiency.score == null ? "OEI sem medição representativa." : `OEI: ${efficiency.score}%.`}</p>
         <p>{efficiency.inventory.activeSources} fontes ativas de {efficiency.inventory.catalogSources} cadastradas.</p>
+        {canViewRecovery && <button className="secondary-button" disabled={busy} onClick={retryInstagram}>Retentar perfis do Instagram com erro</button>}
         {efficiency.inventory.captionsCached!=null && <p>Instagram · {efficiency.inventory.captionsCached} legendas em cache aguardando filtro · {efficiency.inventory.captionsReady} com termos aguardando registro · {efficiency.inventory.captionsToRead} links aguardando leitura na origem.</p>}
         {!!efficiency.history?.total && <p>Histórico importado: {efficiency.history.completed} classificações concluídas de {efficiency.history.total}; {efficiency.history.failed} com falha.</p>}
         {efficiency.windows.map(window => <section key={window.days} aria-label={`Indicadores de ${window.days} dias`}>
           <h3>Últimos {window.days} dias</h3>
           <p>{window.runs?.completed ?? 0} de {window.runs?.observed ?? 0} coletas agendadas registradas concluídas.
             {" "}{window.mentions?.completed ?? 0} de {window.mentions?.total ?? 0} menções capturadas com classificação concluída.</p>
+          {window.mentions?.pending!=null && <p>{window.mentions.pending} aguardando processamento · {window.mentions.ineligible} fora dos critérios · {window.mentions.evidence} com evidência insuficiente ({window.mentions.territory} sem confirmação territorial) · {window.mentions.dismissed} descartadas · {window.mentions.failed} com falha.</p>}
           {window.runtime && <>
             <p>Agendador desde o início da medição · {window.runtime.completed} ciclos concluídos de {window.runtime.planned} previstos · {window.runtime.observed} observados.</p>
             <p>Horas completas · leituras autenticadas da API · p95 {percentile(window.runtime.api)} · {window.runtime.api.samples} amostras · {window.runtime.serverErrors} respostas 5xx.</p>

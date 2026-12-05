@@ -5,10 +5,19 @@ export const isManagedInstagram = (id?: string) => id?.startsWith("instagram-man
 export const managedInstagramAllowed = (env: Env) => env.APP_ENV === "production" && meteredEnvironment(env);
 const reserveMicros = 50_000;
 
-export async function scheduleManagedInstagram(env: Env, tenantId: string) {
-  if (!managedInstagramAllowed(env)) return;
+export async function scheduleManagedInstagram(env: Env, tenantId: string, recovery=false) {
+  if (!managedInstagramAllowed(env)) return {queued:0};
   const day = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
-  const prefix = "instagram-managed:" + day + ":";
+  const prefix = (recovery?"instagram-managed:recovery:":"instagram-managed:") + day + ":";
+  const retryable = ` AND s.status='error' AND p.mode='running'
+    AND EXISTS (SELECT 1 FROM work_jobs prev JOIN collection_usage u ON u.tenant_id=prev.tenant_id
+      AND u.run_id=prev.run_id AND u.source_id=prev.source_id AND u.provider='scrapfly'
+      WHERE prev.tenant_id=s.tenant_id AND prev.source_id=s.id AND prev.state='failed'
+      AND prev.id LIKE 'instagram-managed:%' AND prev.created_at>=datetime('now','-7 days')
+      AND json_extract(u.metadata_json,'$.httpStatus')=200 AND json_extract(u.metadata_json,'$.outcome')='success')
+    AND NOT EXISTS (SELECT 1 FROM work_jobs w WHERE w.tenant_id=s.tenant_id AND w.source_id=s.id AND
+      (w.state IN ('pending','processing','dispatched') OR (w.id LIKE 'instagram-managed:recovery:%' AND w.created_at>=datetime('now','-7 days'))))`;
+  let queued=0;
   const rows = await env.DB.prepare(`SELECT s.id FROM sources s
     JOIN managed_instagram_program p ON p.tenant_id=s.tenant_id
     JOIN shared_scrapfly_credentials k ON k.tenant_id=s.tenant_id
@@ -19,10 +28,10 @@ export async function scheduleManagedInstagram(env: Env, tenantId: string) {
         WHERE previous.tenant_id=s.tenant_id AND previous.source_id=s.id AND previous.id LIKE 'instagram-managed:%'))
       AND NOT EXISTS(SELECT 1 FROM finops_meter_entries m WHERE m.tenant_id=s.tenant_id
         AND m.service='external_api' AND m.request_id=?2||s.id)
-    ORDER BY s.last_collected_at,s.id LIMIT 2`).bind(tenantId,prefix).all<{id:string}>();
+    ${recovery?retryable:""} ORDER BY s.last_collected_at,s.id LIMIT ${recovery?25:2}`).bind(tenantId,prefix).all<{id:string}>();
   for (const source of rows.results) {
     const id = prefix + source.id;
-    await env.DB.batch([
+    const results=await env.DB.batch([
       env.DB.prepare(`INSERT INTO finops_meter_entries(tenant_id,service,request_id,reserved_micro_usd,cents_per_usd,rate_reference,price_version)
         SELECT p.tenant_id,'external_api',?1,?2,q.cents_per_usd,'PTAX:'||q.quote_day,'managed-instagram-2-requests'
         FROM managed_instagram_program p JOIN tenants t ON t.id=p.tenant_id AND t.status='active'
@@ -32,14 +41,16 @@ export async function scheduleManagedInstagram(env: Env, tenantId: string) {
         CROSS JOIN finops_monthly_balance b CROSS JOIN finops_active_ptax q
         WHERE p.tenant_id=?4 AND (p.mode='running' OR (p.mode='pilot' AND p.pilot_source_id=s.id))
           AND (b.used_cents+(?2*q.cents_per_usd+999999)/1000000)*100<=b.cap_cents*90
-        ON CONFLICT(tenant_id,service,request_id) DO NOTHING`).bind(id,reserveMicros,source.id,tenantId),
+        ${recovery?retryable:""} ON CONFLICT(tenant_id,service,request_id) DO NOTHING`).bind(id,reserveMicros,source.id,tenantId),
       env.DB.prepare(`INSERT OR IGNORE INTO collection_runs (id,tenant_id,trigger_type,status,source_count)
         SELECT ?1,?2,'scheduled','queued',1 WHERE changes()=1`).bind(id,tenantId),
       env.DB.prepare(`INSERT OR IGNORE INTO work_jobs(id,tenant_id,kind,run_id,source_id,trigger_type)
         SELECT id,tenant_id,'collect_source',id,?3,'scheduled' FROM collection_runs
         WHERE id=?1 AND tenant_id=?2 AND changes()=1`).bind(id,tenantId,source.id),
     ]);
+    queued+=Number(results[2]?.meta.changes??0);
   }
+  return {queued};
 }
 
 export async function reserveDiscoveredInstagramRead(env: Env, tenantId: string, sourceId: string, jobId: string) {

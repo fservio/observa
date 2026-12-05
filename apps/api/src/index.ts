@@ -660,6 +660,13 @@ async function route(request: Request, env: Env, measured?: (tenant:string)=>voi
     await enforceRequestRate(request,env,"efficiency_read",20,[user.tenantId,user.id]);
     return json(await efficiencySnapshot(env,user.tenantId),200,corsHeaders(request,env));
   }
+  if (path === '/api/operations/instagram-recovery' && request.method === 'POST') {
+    requireRole(user,["platform_admin","tenant_admin"]);
+    await enforceRequestRate(request,env,"instagram_recovery",3,[user.tenantId,user.id]);
+    const result=await scheduleManagedInstagram(env,user.tenantId,true);
+    await audit(env,user,user.tenantId,"instagram.recovery_scheduled","tenant",user.tenantId,{queued:result.queued});
+    return json(result,200,corsHeaders(request,env));
+  }
   if (path === '/api/operations/historical-recovery') {
     requireRole(user, ["platform_admin","tenant_admin"]);
     await enforceRequestRate(request,env,"historical_recovery",12,[user.tenantId,user.id]);

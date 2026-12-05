@@ -1,3 +1,4 @@
+import { processingStage, recoveryJoin } from "./mention-processing";
 import { officialDevelopmentTerritory } from "./atlas/catalog";
 import { dashboardFilters, dashboardLabel, type DashboardFilters } from "./dashboard-filters";
 import type { Env } from "./types";
@@ -28,9 +29,9 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
          COUNT(*) AS mentions,
          SUM(CASE WHEN relevance_score >= 0.6 AND classification_kind = 'complaint' THEN 1 ELSE 0 END) AS relevant_mentions,
          SUM(CASE WHEN severity IN ('P1', 'P2') THEN 1 ELSE 0 END) AS high_risk_mentions,
-         SUM(CASE WHEN classification_status <> 'completed' THEN 1 ELSE 0 END) AS pending_classifications,
+         SUM(CASE WHEN ${processingStage} IN ('pending','failed') THEN 1 ELSE 0 END) AS pending_classifications,
          MAX(captured_at) AS last_captured_at
-       FROM mentions WHERE tenant_id = ? AND status <> 'dismissed' AND captured_at >= ? AND datetime(captured_at) >= datetime(?)${scope.sql}`,
+       FROM mentions m ${recoveryJoin} WHERE m.tenant_id = ? AND status <> 'dismissed' AND captured_at >= ? AND datetime(captured_at) >= datetime(?)${scope.sql}`,
     )
       .bind(tenantId, capturedFloor, since, ...scope.values)
       .first<{ mentions: number; relevant_mentions: number; high_risk_mentions: number; pending_classifications: number; last_captured_at: string | null }>(),
@@ -84,10 +85,10 @@ export async function getDashboardSummary(env: Env, tenantId: string, daysValue:
               COUNT(*) AS mentions,
               SUM(CASE WHEN m.relevance_score >= 0.6 AND m.classification_kind = 'complaint' THEN 1 ELSE 0 END) AS complaints,
               SUM(CASE WHEN m.severity IN ('P1', 'P2') THEN 1 ELSE 0 END) AS high_risk,
-              SUM(CASE WHEN m.classification_status <> 'completed' THEN 1 ELSE 0 END) AS pending_classifications,
+              SUM(CASE WHEN ${processingStage} IN ('pending','failed') THEN 1 ELSE 0 END) AS pending_classifications,
               mu.active_connections
        FROM mentions m
-       LEFT JOIN municipalities mu ON mu.ibge_code = m.municipality_code
+       ${recoveryJoin} LEFT JOIN municipalities mu ON mu.ibge_code = m.municipality_code
        WHERE m.tenant_id = ? AND m.status <> 'dismissed' AND m.captured_at >= ? AND julianday(m.captured_at) >= julianday(?) AND julianday(m.captured_at) < julianday(?)${scope.aliasSql}
        GROUP BY mu.ibge_code, label, geographic_scope
        ORDER BY complaints DESC`,
@@ -206,7 +207,8 @@ export async function listMentions(env: Env, tenantId: string, limitValue: strin
               m.classification_status, m.classification_policy_version,
               CASE WHEN ?2 IS NULL THEN m.classification_evidence_json END AS classification_evidence_json,
               m.risk_flags_json, m.classification_error,
-              CASE WHEN m.classification_status <> 'completed' AND recovery.state = 'review'
+              ${processingStage} AS processing_stage,
+              CASE WHEN m.classification_status <> 'completed' AND recovery.state IN ('review','ineligible')
                 THEN recovery.outcome END AS classification_review_reason,
               CASE WHEN m.classification_status <> 'completed' AND recovery.state = 'review'
                 AND recovery.outcome = 'human_review_required'
@@ -218,8 +220,7 @@ export async function listMentions(env: Env, tenantId: string, limitValue: strin
               COALESCE(m.title, '') || char(10) || m.content AS source_text
        FROM mentions m
        LEFT JOIN sources s ON s.id = m.source_id AND s.tenant_id = m.tenant_id
-       LEFT JOIN historical_recovery_items recovery ON recovery.tenant_id = m.tenant_id
-         AND recovery.mention_id = m.id AND recovery.content_hash = m.content_hash
+       ${recoveryJoin}
        LEFT JOIN runs standard ON standard.input_reference = m.id AND standard.task = 'classify_mention'
          AND standard.sequence = 1 AND m.classification_status = 'completed'
        LEFT JOIN runs metered ON metered.input_reference = m.id
@@ -287,13 +288,27 @@ export async function listMentions(env: Env, tenantId: string, limitValue: strin
 
 export async function listSources(env: Env, tenantId: string) {
   const result = await env.DB.prepare(
-    `SELECT id, type, provider, name, base_url, municipality, territory, scope, priority,
+    `WITH ig_usage AS (
+       SELECT source_id, sum(coalesce(json_extract(metadata_json,'$.extracted'),0)) AS reads7
+       FROM collection_usage WHERE tenant_id=?1 AND provider='scrapfly' AND request_count=0
+       AND created_at>=datetime('now','-7 days') GROUP BY source_id
+     ), ig_mentions AS (
+       SELECT source_id,count(*) AS mentions7,count(*) FILTER(WHERE classification_status='completed') AS classified7
+       FROM mentions WHERE tenant_id=?1 AND channel='instagram' AND status<>'dismissed'
+       AND julianday(captured_at)>=julianday('now','-7 days') GROUP BY source_id
+     )
+     SELECT id, type, provider, name, base_url, municipality, territory, scope, priority,
+              CASE WHEN type='instagram' THEN (SELECT count(*) FROM instagram_backlog b
+                WHERE b.tenant_id=sources.tenant_id AND b.source_id=sources.id) END AS ig_links,
+              coalesce(u.reads7,0) AS ig_reads7,coalesce(im.mentions7,0) AS ig_mentions7,
+              coalesce(im.classified7,0) AS ig_classified7,
               schedule, status, last_collected_at, last_error, created_at, json_extract(config_json, '$.mode') AS collector_mode,
               CASE WHEN json_extract(config_json, '$.catalog.origin')='owner-piaui-instagram-csv'
                 THEN json_extract(config_json, '$.catalog.evidence') END AS catalog_evidence,
               ((SELECT COUNT(*) FROM instagram_backlog b WHERE b.tenant_id = sources.tenant_id AND b.source_id = sources.id AND b.state IN ('pending','ready')) + (SELECT COUNT(*) FROM web_backlog b WHERE b.tenant_id = sources.tenant_id AND b.source_id = sources.id AND b.state IN ('pending','ready'))) AS pending_posts,
               ((SELECT COUNT(*) FROM instagram_backlog b WHERE b.tenant_id = sources.tenant_id AND b.source_id = sources.id AND b.state = 'failed') + (SELECT COUNT(*) FROM web_backlog b WHERE b.tenant_id = sources.tenant_id AND b.source_id = sources.id AND b.state = 'failed')) AS failed_posts
-     FROM sources WHERE tenant_id = ? AND deleted_at IS NULL ORDER BY priority, name`,
+     FROM sources LEFT JOIN ig_usage u ON u.source_id=sources.id LEFT JOIN ig_mentions im ON im.source_id=sources.id
+     WHERE tenant_id = ?1 AND deleted_at IS NULL ORDER BY priority, name`,
   )
     .bind(tenantId)
     .all();

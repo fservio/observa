@@ -1,3 +1,4 @@
+import { processingStage, recoveryJoin } from "./mention-processing";
 import {runtimeWindow} from "./runtime-observations";
 import type { Env } from "./types";
 
@@ -18,10 +19,15 @@ export async function efficiencySnapshot(env: Env, tenant: string, now = Date.no
       .first<{total:number;completed:number;failed:number;failedWithoutCause:number}>(),
     Promise.all([7,30].map(async days => {
       const [mentions,jobs,runs,runtime] = await Promise.all([
-        env.DB.prepare(`SELECT count(*) AS total,count(*) FILTER(WHERE classification_status='completed') AS completed
-          FROM mentions WHERE tenant_id=? AND captured_at>=? AND datetime(captured_at)>=datetime(?)
-          AND datetime(captured_at)<datetime(?)`).bind(tenant,cutoff(days).slice(0,10),cutoff(days),cutoff(0))
-          .first<{total:number;completed:number}>(),
+        env.DB.prepare(`SELECT count(*) AS total, count(*) FILTER(WHERE stage='completed') AS completed,
+          count(*) FILTER(WHERE stage='pending') AS pending, count(*) FILTER(WHERE stage='failed') AS failed,
+          count(*) FILTER(WHERE stage='ineligible') AS ineligible, count(*) FILTER(WHERE stage='evidence') AS evidence,
+          count(*) FILTER(WHERE stage='evidence' AND reason='territory_unconfirmed') AS territory,
+          count(*) FILTER(WHERE stage='dismissed') AS dismissed
+          FROM (SELECT ${processingStage} AS stage,recovery.outcome AS reason FROM mentions m ${recoveryJoin}
+            WHERE m.tenant_id=? AND m.captured_at>=? AND datetime(m.captured_at)>=datetime(?)
+            AND datetime(m.captured_at)<datetime(?))`).bind(tenant,cutoff(days).slice(0,10),cutoff(days),cutoff(0))
+          .first<{total:number;completed:number;pending:number;failed:number;ineligible:number;evidence:number;territory:number;dismissed:number}>(),
         env.DB.prepare(`SELECT count(*) AS observed,count(*) FILTER(WHERE state='completed') AS completed
           FROM work_jobs WHERE tenant_id=? AND trigger_type='scheduled'
           AND datetime(created_at)>=datetime(?) AND datetime(created_at)<datetime(?)`).bind(tenant,cutoff(days),cutoff(0))

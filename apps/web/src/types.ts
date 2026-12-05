@@ -160,6 +160,7 @@ export interface Mention {
   classification_evidence_json?: string;
   risk_flags_json?: string;
   classification_error?: string;
+  processing_stage?: "completed"|"dismissed"|"ineligible"|"evidence"|"failed"|"pending";
   classification_review_reason?: string | null;
   classification_suggested_category?: string | null;
   classification_analysis?: { summary: string; evidence: string[]; state?: string | null } | null;
@@ -189,6 +190,7 @@ export interface MunicipalityReference {
 }
 
 export interface Source {
+  ig_links?:number|null; ig_reads7?:number; ig_mentions7?:number; ig_classified7?:number;
   pending_posts?: number;
   failed_posts?: number;
   collector_mode?: string;

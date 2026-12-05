@@ -1,3 +1,4 @@
+import { HttpError } from "../http";
 import type { CollectionResult, CollectionSource, Env, MonitoringTerm } from '../types';
 import { decodeXml, matchMonitoringTerms, sha256 } from './common';
 import { ProviderQuotaError } from './errors';
@@ -8,7 +9,7 @@ export function instagramUrl(value: string): string | null {
   try {
     const u = new URL(value, 'https://www.instagram.com');
     if (u.protocol !== 'https:' || !['www.instagram.com', 'instagram.com'].includes(u.hostname) || u.port || u.username || u.password) return null;
-    const m = u.pathname.match(/^\/(?:p|reels?|tv)\/([A-Za-z0-9_-]+)\/?$/u);
+    const m = u.pathname.match(/^\/(?:[\w.]{1,30}\/)?(?:p|reels?|tv)\/([A-Za-z0-9_-]+)\/?$/u);
     return m ? `https://www.instagram.com/p/${m[1]}/` : null;
   } catch { return null; }
 }
@@ -24,25 +25,29 @@ function nodes(html: string): Data[] {
   }
   return found;
 }
-export function discoverInstagramPosts(html: string): string[] {
+export function discoverInstagramPosts(html: string, profile?: string, data = nodes(html)): string[] {
   const urls = new Set<string>();
   for (const match of html.matchAll(/href\s*=\s*["']([^"']+)["']/giu)) {
-    const url = instagramUrl(decodeXml(match[1]!)); if (url) urls.add(url);
+    const link = decodeXml(match[1]!);
+    const url = instagramUrl(link);
+    if (!url) continue;
+    const owner = new URL(link,'https://www.instagram.com').pathname.match(/^\/([\w.]+)\/(?:p|reels?|tv)\//u)?.[1];
+    if (!profile || !owner || owner.toLowerCase()===profile) urls.add(url);
   }
-  for (const node of nodes(html)) {
+  for (const node of data) {
     // Current profile payloads use code/caption/user, older ones use shortcode.
     // A code alone can be a locale or navigation state, not a publication.
     const code = node.shortcode ?? node.code;
     if (typeof code !== 'string' || !/^[A-Za-z0-9_-]+$/u.test(code) || !('edge_media_to_caption' in node || 'caption' in node || 'taken_at_timestamp' in node || 'taken_at' in node)) continue;
     const url = instagramUrl(`/p/${code}/`); if (url) urls.add(url);
   }
-  return [...urls];
+  return [...urls].slice(0,80);
 }
-export function extractInstagramPost(html: string, url: string) {
+export function extractInstagramPost(html: string, url: string, data = nodes(html)) {
   const canonicalUrl = instagramUrl(url);
   if (!canonicalUrl) return null;
   const code = canonicalUrl.split('/')[4];
-  for (const node of nodes(html)) {
+  for (const node of data) {
     if ((node.shortcode ?? node.code) !== code) continue;
     const caption = node.edge_media_to_caption?.edges?.[0]?.node?.text ?? node.caption?.text;
     if (typeof caption !== 'string' || !caption.trim()) continue;
@@ -95,7 +100,7 @@ export async function triageCachedCaptions(env: Env, tenant: string) {
   await env.DB.batch(writes);
 }
 
-export async function collectInstagram(env: Env, source: CollectionSource, terms: MonitoringTerm[], credentials: Record<string, string>, runId: string, search?: {days:number; municipalities:string[]}, managed?: {beforeSend: () => Promise<void>}): Promise<CollectionResult> {
+export async function collectInstagram(env: Env, source: CollectionSource, terms: MonitoringTerm[], credentials: Record<string, string>, runId: string, search?: {days:number; municipalities:string[]}, managed?: {beforeSend: () => Promise<void>; recovery?:boolean}): Promise<CollectionResult> {
   const applicable = terms.filter(t => {
     if (t.status === 'paused') return false;
     try { const channels = JSON.parse(t.channels_json); return Array.isArray(channels) && (channels.includes('all') || channels.includes('instagram')); } catch { return false; }
@@ -111,7 +116,7 @@ export async function collectInstagram(env: Env, source: CollectionSource, terms
   finally { await env.DB.prepare('DELETE FROM instagram_collection_locks WHERE source_id = ? AND tenant_id = ? AND token = ?').bind(source.id, source.tenant_id, token).run(); }
 }
 
-async function collectInstagramLocked(env: Env, source: CollectionSource, terms: MonitoringTerm[], credentials: Record<string, string>, runId: string, search?: {days:number;municipalities:string[]}, managed?: {beforeSend: () => Promise<void>}): Promise<CollectionResult> {
+async function collectInstagramLocked(env: Env, source: CollectionSource, terms: MonitoringTerm[], credentials: Record<string, string>, runId: string, search?: {days:number;municipalities:string[]}, managed?: {beforeSend: () => Promise<void>; recovery?:boolean}): Promise<CollectionResult> {
   if (!credentials.apiKey) throw new Error('Chave Scrapfly não configurada.');
   let target: URL;
   try { target = new URL(source.base_url ?? ''); } catch { throw new Error('URL Instagram inválida.'); }
@@ -171,14 +176,20 @@ async function collectInstagramLocked(env: Env, source: CollectionSource, terms:
   }
   const direct = instagramUrl(target.toString());
   let urls: string[] = []; let discoveryError: Error | null = null;
+  const profile=!direct && !search ? target.pathname.split('/')[1]?.toLowerCase() : undefined;
+  const queued=managed?.recovery && profile ? await env.DB.prepare(
+    "SELECT 1 FROM instagram_backlog WHERE tenant_id=? AND source_id=? AND state IN ('pending','ready') LIMIT 1"
+  ).bind(source.tenant_id,source.id).first() : null;
   try {
-    if (search) urls = [];
+    if (search || queued) urls = [];
     else if (direct) urls = [direct];
     else {
-      const html = await scrape(target.toString());
-      urls = discoverInstagramPosts(html);
+      const publicPage = managed?.recovery && profile ? new URL("/"+profile+"/embed/",target).href : target.href;
+      const html = await scrape(publicPage);
+      const data = nodes(html);
+      urls = discoverInstagramPosts(html,profile,data);
       for (const url of urls) {
-        const post = extractInstagramPost(html, url);
+        const post = extractInstagramPost(html, url, data);
         const handle = target.pathname.split('/')[1]?.toLowerCase();
         // Never use biographies or recommendations from another profile.
         if (post?.authorHandle?.toLowerCase() === handle) embedded.set(url, post);
@@ -186,11 +197,16 @@ async function collectInstagramLocked(env: Env, source: CollectionSource, terms:
     }
   }
   catch (error) { discoveryError = error instanceof Error ? error : new Error('Falha ao descobrir publicações.'); }
-  for (const url of urls) await env.DB.prepare(`INSERT OR IGNORE INTO instagram_backlog(tenant_id,source_id,external_id,canonical_url) VALUES (?,?,?,?)`)
-    .bind(source.tenant_id, source.id, url.split('/')[4], url).run();
-  for (const [url, post] of embedded) await env.DB.prepare(`UPDATE instagram_backlog SET item_json = ?, updated_at = CURRENT_TIMESTAMP
-    WHERE tenant_id = ? AND source_id = ? AND canonical_url = ? AND state = 'pending' AND item_json IS NULL`)
-    .bind(JSON.stringify(post),source.tenant_id,source.id,url).run();
+  if (urls.length) {
+    const posts=urls.map(url=>({id:url.split('/')[4],url}));
+    await env.DB.prepare(`INSERT OR IGNORE INTO instagram_backlog(tenant_id,source_id,external_id,canonical_url)
+      SELECT ?1,?2,json_extract(value,'$.id'),json_extract(value,'$.url') FROM json_each(?3)`)
+      .bind(source.tenant_id,source.id,JSON.stringify(posts)).run();
+    const cached=[...embedded].map(([url,post])=>env.DB.prepare(`UPDATE instagram_backlog SET item_json=?,updated_at=CURRENT_TIMESTAMP
+      WHERE tenant_id=? AND source_id=? AND canonical_url=? AND state='pending' AND item_json IS NULL`)
+      .bind(JSON.stringify(post),source.tenant_id,source.id,url));
+    if(cached.length) await env.DB.batch(cached);
+  }
   // A changed term set can reconsider excluded captions; unchanged terms never re-download them.
   await env.DB.prepare(`UPDATE instagram_backlog SET state = 'pending', attempts = 0, updated_at = CURRENT_TIMESTAMP
     WHERE tenant_id = ? AND source_id = ? AND state = 'filtered' AND term_fingerprint <> ?`).bind(source.tenant_id, source.id, fingerprint).run();
@@ -198,8 +214,9 @@ async function collectInstagramLocked(env: Env, source: CollectionSource, terms:
     WHERE tenant_id = ? AND source_id = ? AND state IN ('pending','ready')
     ${direct ? 'AND canonical_url = ?' : ''} ORDER BY (state='ready') DESC,(item_json IS NOT NULL) DESC,id LIMIT 100`)
     .bind(source.tenant_id, source.id, ...(direct ? [direct] : [])).all<{external_id:string;canonical_url:string;item_json:string|null;state:string}>();
-  if (!search && !urls.length && !backlog.results.length) throw discoveryError ?? new Error('Nenhuma publicação individual extraída do perfil. Isso não comprova ausência de reclamações; o perfil pode estar bloqueado ou o formato não ser reconhecido.');
-  if (!search && !urls.length) warnings.push('Descoberta do perfil indisponível; processando links já guardados.');
+  if (!search && !urls.length && !backlog.results.length) throw discoveryError ??
+    new HttpError(502,'Nenhuma publicação individual extraída do perfil público.','instagram_no_public_links');
+  if (!search && !queued && !urls.length) warnings.push('Descoberta do perfil indisponível; processando links já guardados.');
   if (discoveryError && !(discoveryError instanceof ProviderQuotaError)) warnings.push(discoveryError.message);
   if (discoveryError instanceof ProviderQuotaError) warnings.push(discoveryError.message);
   let attempted = 0;
@@ -233,6 +250,11 @@ async function collectInstagramLocked(env: Env, source: CollectionSource, terms:
       await env.DB.prepare(`UPDATE instagram_backlog SET attempts = attempts + 1, state = CASE WHEN attempts + 1 >= 3 THEN 'failed' ELSE 'pending' END,
         last_error = ?, updated_at = CURRENT_TIMESTAMP WHERE tenant_id = ? AND source_id = ? AND external_id = ?`)
         .bind(reason,source.tenant_id,source.id,entry.external_id).run();
+      continue;
+    }
+    if (profile && post.authorHandle && post.authorHandle.toLowerCase() !== profile) {
+      await env.DB.prepare("UPDATE instagram_backlog SET state='filtered', item_json=NULL,term_fingerprint=?,last_error='Autoria de outro perfil.',updated_at=CURRENT_TIMESTAMP WHERE tenant_id=? AND source_id=? AND external_id=?")
+        .bind(fingerprint,source.tenant_id,source.id,entry.external_id).run();
       continue;
     }
     extracted++;

@@ -9,7 +9,7 @@ export const RESERVE_SQL = `INSERT INTO ai_core_runs
   WHERE settings.tenant_id = ? AND settings.enabled = 1 AND ? IN (settings.routine_model, settings.strategic_model)
   AND ? <= MIN(?, settings.daily_micro_usd) - COALESCE(
     (SELECT SUM(charged_micro_usd) FROM ai_usage_charges WHERE tenant_id = settings.tenant_id AND day = ?), 0)
-  ON CONFLICT(tenant_id, request_id) DO NOTHING`;
+  ON CONFLICT(tenant_id, request_id) DO NOTHING RETURNING request_id`;
 
 export class D1Ledger implements Ledger {
   private readonly started = Date.now();
@@ -17,17 +17,17 @@ export class D1Ledger implements Ledger {
 
   async reserve(tenantId: string, day: string, requestId: string, amount: number, cap: number, model: string, task: Task) {
     const result = await this.db.prepare(RESERVE_SQL).bind(tenantId, day, requestId, this.actor, amount, amount, model,
-      task, PRICE_VERSION, POLICY_VERSION, tenantId, model, amount, cap, day).run();
-    if (!result.success || typeof result.meta.changes !== "number") throw new CoreError("ledger_error");
-    return result.meta.changes === 1;
+      task, PRICE_VERSION, POLICY_VERSION, tenantId, model, amount, cap, day).first<{ request_id: string }>();
+    return result?.request_id === requestId;
   }
 
   async settle(tenantId: string, requestId: string, amount: number, usage: Usage, providerId?: string, reason?: string) {
     const result = await this.db.prepare(`UPDATE ai_core_runs SET charged_micro_usd = ?, input_tokens = ?,
       output_tokens = ?, provider_id = ?, reason = ?, latency_ms = ?, state = 'settled', finalized_at = CURRENT_TIMESTAMP
-      WHERE tenant_id = ? AND request_id = ? AND state = 'reserved'`)
-      .bind(amount, usage.input, usage.output, providerId ?? null, reason ?? null, Date.now() - this.started, tenantId, requestId).run();
-    if (!result.success || result.meta.changes !== 1) throw new CoreError("ledger_settle_error");
+      WHERE tenant_id = ? AND request_id = ? AND state = 'reserved' RETURNING request_id`)
+      .bind(amount, usage.input, usage.output, providerId ?? null, reason ?? null, Date.now() - this.started, tenantId, requestId)
+      .first<{ request_id: string }>();
+    if (result?.request_id !== requestId) throw new CoreError("ledger_settle_error");
   }
 
   async unknown(tenantId: string, requestId: string, code: string) {

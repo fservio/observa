@@ -1,3 +1,4 @@
+import {productionInternal} from "../production";
 import {claimMeteredDispatch} from "../finops/dispatch";
 import { reserveCost, runVoice, type AudioGrant } from "./engine";
 import { sha256 } from "./wav";
@@ -81,7 +82,7 @@ export async function runVoiceJob(env:Env,job:VoiceJob, transport:typeof fetch=f
           ON CONFLICT DO NOTHING`).bind(id,model,priceVersion,amount,amount,job.tenantId,job.recordingId,job.startSample,clip.hash,amount);
         const update=query(env,job,`UPDATE voice_segments SET state='processing' WHERE ${segment} AND state='queued' AND changes()=1`);
         const [result,marked]=await env.DB.batch([statement,update]);
-        if(result.meta.changes!==1) return false;
+        if(!result.success || result.meta.changes<1) return false;
         reservation=id;
         if(marked.meta.changes!==1) throw Error("reservation_mismatch");
         return true;
@@ -107,7 +108,7 @@ export async function runVoiceJob(env:Env,job:VoiceJob, transport:typeof fetch=f
         const settle=env.DB.prepare(`UPDATE ai_audio_runs SET state='estimated',finalized_ms=${nowSql}
           WHERE tenant_id=? AND request_id=? AND state='reserved' AND changes()=1`).bind(job.tenantId,result.key);
         const [transcript,segmentResult,ledger]=await env.DB.batch([write,mark,settle]);
-        return [transcript,segmentResult,ledger].every(row=>row.meta.changes===1);
+        return [transcript,segmentResult,ledger].every(row=>row.success && row.meta.changes>0);
       },
     },key,{recordingId:job.recordingId,revision:clip.originalHash,startSample:job.startSample},
     {enabled:true,egressEnabled:true,rateMicroUsdPerMinute:price,model});
@@ -131,7 +132,11 @@ export async function runVoiceJob(env:Env,job:VoiceJob, transport:typeof fetch=f
 }
 
 export async function maintainVoice(env:Env) {
-  if(env.APP_ENV!=="staging"||!env.VOICE_AUDIO) return;
+  if((env.APP_ENV!=="staging"&&!productionInternal(env))||!env.VOICE_AUDIO) return;
+  const work=await env.DB.prepare(`SELECT 1 WHERE
+    EXISTS(SELECT 1 FROM voice_recordings WHERE state IN ('ready','uploading','purging')) OR
+    EXISTS(SELECT 1 FROM ai_audio_runs WHERE state='reserved')`).first();
+  if(!work) return;
   await env.DB.batch([
     env.DB.prepare(`UPDATE ai_audio_runs SET state='unknown',finalized_ms=${nowSql}
       WHERE state='reserved' AND created_ms<=${nowSql}-180000`),

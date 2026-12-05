@@ -36,7 +36,7 @@
     "PILOT_PREVIEW_ENABLED": "false",
     "INSTITUTIONAL_ENABLED": "true",
     "INSTITUTIONAL_RELEASE_APPROVED": "true",
-    "INSTITUTIONAL_WRITE_ENABLED": "false",
+    "INSTITUTIONAL_WRITE_ENABLED": "true",
     "INSTITUTIONAL_COLLECTION_ENABLED": "false",
     "INSTITUTIONAL_AI_EGRESS_ENABLED": "false",
     "RESPONSE_ENABLED": "true",
@@ -50,10 +50,10 @@
     "RADIO_INGEST_ENABLED": "false",
     "RADIO_PREVIEW_ENABLED": "false",
     "RADIO_RELEASE_APPROVED": "false",
-    "VOICE_ENABLED": "false",
+    "VOICE_ENABLED": "true",
     "VOICE_PREVIEW_ENABLED": "false",
-    "VOICE_RELEASE_APPROVED": "false",
-    "VOICE_AI_EGRESS_ENABLED": "false",
+    "VOICE_RELEASE_APPROVED": "true",
+    "VOICE_AI_EGRESS_ENABLED": "true",
     "VOICE_MODEL": "gpt-transcribe",
     "EDITOR_ENABLED": "true",
     "EDITOR_PREVIEW_ENABLED": "false",
@@ -69,7 +69,7 @@
     "SEMANTIC_PREVIEW_ENABLED": "false",
     "MEMORY_ENABLED": "true",
     "MEMORY_RELEASE_APPROVED": "true",
-    "MEMORY_AI_EGRESS_ENABLED": "false",
+    "MEMORY_AI_EGRESS_ENABLED": "true",
     "MEMORY_PREVIEW_ENABLED": "false",
     "RADAR_ENABLED": "true",
     "RADAR_LIVE_RSS_ENABLED": "true",
@@ -87,14 +87,17 @@
       "migrations_dir": "migrations"
     }
   ],
+  "r2_buckets": [{"binding":"VOICE_AUDIO","bucket_name":"observa-voice-private"}],
   "queues": {
     "producers": [
+      {"binding":"VOICE_QUEUE","queue":"observa-voice"},
       {
         "binding": "COLLECTION_QUEUE",
         "queue": "observa-collection"
       }
     ],
     "consumers": [
+      {"queue":"observa-voice","max_batch_size":1,"max_concurrency":1,"max_retries":3,"dead_letter_queue":"observa-voice-dlq"},
       {
         "queue": "observa-collection",
         "max_batch_size": 1,

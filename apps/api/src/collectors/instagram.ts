@@ -62,6 +62,39 @@ export function extractInstagramPost(html: string, url: string) {
   return quoted ? { content: quoted[1]!.trim().slice(0, 30000), authorHandle: undefined, publishedAt: undefined } : null;
 }
 
+export async function instagramTermFingerprint(terms: MonitoringTerm[]) {
+  return sha256(JSON.stringify(terms.map(t => [t.term, t.action]).sort((a,b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))));
+}
+
+// Triage already downloaded profile captions without opening a connection or reserving provider credits.
+// Matches stay ready for the normal, tenant-scoped capture transaction and its provenance record.
+export async function triageCachedCaptions(env: Env, tenant: string) {
+  const eligible = `s.tenant_id=b.tenant_id AND s.id=b.source_id AND s.deleted_at IS NULL
+    AND s.type='instagram' AND s.provider='scrapfly' AND s.status IN ('active','error')
+    AND (p.mode='running' OR (p.mode='pilot' AND p.pilot_source_id=s.id))
+    AND NOT EXISTS(SELECT 1 FROM instagram_collection_locks l WHERE l.source_id=s.id AND datetime(l.expires_at)>CURRENT_TIMESTAMP)`;
+  const active = "FROM sources s JOIN managed_instagram_program p ON p.tenant_id=s.tenant_id WHERE "+eligible;
+  const rows = await env.DB.prepare(`SELECT b.id,b.item_json FROM instagram_backlog b WHERE b.tenant_id=?
+    AND b.state='pending' AND b.item_json IS NOT NULL AND EXISTS(SELECT 1 ${active}) ORDER BY b.id LIMIT 40`)
+    .bind(tenant).all<{id:number;item_json:string}>();
+  if (!rows.results.length) return;
+  const {results:terms} = await env.DB.prepare(`SELECT * FROM monitoring_terms t WHERE t.tenant_id=? AND t.status='active'
+    AND EXISTS(SELECT 1 FROM json_each(CASE WHEN json_valid(t.channels_json) THEN t.channels_json ELSE '[]' END)
+      WHERE value IN ('all','instagram'))`).bind(tenant).all<MonitoringTerm>();
+  if (!terms.some(t=>t.action==='include' && t.term.trim())) return;
+  const fingerprint = await instagramTermFingerprint(terms);
+  const writes = rows.results.map(row => {
+    let caption:unknown;
+    try { caption=JSON.parse(row.item_json)?.content; } catch { /* Record unusable cache for a fresh source read. */ }
+    const valid=typeof caption==='string' && caption.trim().length>0;
+    const state=valid ? (matchMonitoringTerms(caption as string,'instagram',terms)?.length ? 'ready' : 'filtered') : 'pending';
+    return env.DB.prepare(`UPDATE instagram_backlog AS b SET state=?,item_json=CASE WHEN ?='ready' THEN item_json END,
+      term_fingerprint=?,updated_at=CURRENT_TIMESTAMP WHERE b.id=? AND b.tenant_id=? AND b.state='pending'
+      AND b.item_json=? AND EXISTS(SELECT 1 ${active})`).bind(state,state,fingerprint,row.id,tenant,row.item_json);
+  });
+  await env.DB.batch(writes);
+}
+
 export async function collectInstagram(env: Env, source: CollectionSource, terms: MonitoringTerm[], credentials: Record<string, string>, runId: string, search?: {days:number; municipalities:string[]}, managed?: {beforeSend: () => Promise<void>}): Promise<CollectionResult> {
   const applicable = terms.filter(t => {
     if (t.status === 'paused') return false;
@@ -92,7 +125,7 @@ async function collectInstagramLocked(env: Env, source: CollectionSource, terms:
     COALESCE(SUM(CASE WHEN json_extract(metadata_json,'$.costKnown')=0 THEN 1 ELSE 0 END),0) unknown
     FROM collection_usage WHERE tenant_id=? AND source_id=? AND run_id=? AND provider='scrapfly' AND request_count>0`)
     .bind(source.tenant_id,source.id,runId).first<{n:number;credits:number;unknown:number}>() : null;
-  const fingerprint = await sha256(JSON.stringify(terms.map(t => [t.term, t.action]).sort((a,b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))));
+  const fingerprint = await instagramTermFingerprint(terms);
   const correlationId = managed ? (await sha256(runId)).slice(0, 24) : runId;
   async function scrape(url: string) {
     const endpoint = new URL('https://api.scrapfly.io/scrape');
@@ -163,7 +196,7 @@ async function collectInstagramLocked(env: Env, source: CollectionSource, terms:
     WHERE tenant_id = ? AND source_id = ? AND state = 'filtered' AND term_fingerprint <> ?`).bind(source.tenant_id, source.id, fingerprint).run();
   const backlog = await env.DB.prepare(`SELECT external_id, canonical_url, item_json, state FROM instagram_backlog
     WHERE tenant_id = ? AND source_id = ? AND state IN ('pending','ready')
-    ${direct ? 'AND canonical_url = ?' : ''} ORDER BY id LIMIT 100`)
+    ${direct ? 'AND canonical_url = ?' : ''} ORDER BY (state='ready') DESC,(item_json IS NOT NULL) DESC,id LIMIT 100`)
     .bind(source.tenant_id, source.id, ...(direct ? [direct] : [])).all<{external_id:string;canonical_url:string;item_json:string|null;state:string}>();
   if (!search && !urls.length && !backlog.results.length) throw discoveryError ?? new Error('Nenhuma publicação individual extraída do perfil. Isso não comprova ausência de reclamações; o perfil pode estar bloqueado ou o formato não ser reconhecido.');
   if (!search && !urls.length) warnings.push('Descoberta do perfil indisponível; processando links já guardados.');

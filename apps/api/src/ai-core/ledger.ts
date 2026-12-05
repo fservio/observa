@@ -63,9 +63,9 @@ export async function reconcileRun(db: D1Database, tenant: string, actor: string
     WHERE tenant_id = ? AND request_id = ? AND
       (state = 'unknown' OR (state = 'reserved' AND created_at <= datetime('now', '-2 minutes')))
       AND NOT EXISTS(SELECT 1 FROM semantic_runs e WHERE e.tenant_id=ai_core_runs.tenant_id AND e.provider_reference=?)
-      AND NOT EXISTS(SELECT 1 FROM ai_audio_runs a WHERE a.tenant_id=ai_core_runs.tenant_id AND a.provider_reference=?)`)
-    .bind(amount, actor, reference, tenant, requestId, reference, reference).run();
-  if (!result.success || result.meta.changes !== 1) {
+      AND NOT EXISTS(SELECT 1 FROM ai_audio_runs a WHERE a.tenant_id=ai_core_runs.tenant_id AND a.provider_reference=?) RETURNING request_id`)
+    .bind(amount, actor, reference, tenant, requestId, reference, reference).first<{request_id:string}>();
+  if (result?.request_id !== requestId) {
     throw new HttpError(409, "Execução indisponível para conciliação ou referência já utilizada.", "reconcile_conflict");
   }
   return { reconciled: true };

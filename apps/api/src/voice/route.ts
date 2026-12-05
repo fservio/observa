@@ -11,7 +11,7 @@ import { enqueueVoice, type VoiceJob } from "./worker";
 const manager="a.role IN ('platform_admin','tenant_admin')";
 const reviewer="a.can_approve=1 AND a.role IN ('platform_admin','tenant_admin','director','technician')";
 function auditResult(result:D1Result) {
-  if(result.meta.changes!==1) throw busy();
+  if(!result.success || result.meta.changes<1) throw busy();
 }
 function code(value:unknown) {
   if(typeof value!=="string"||!/^22\d{5}$/u.test(value)) throw bad("Informe um código IBGE de município do Piauí.");
@@ -84,9 +84,10 @@ async function ingest(request:Request,env:Env,who:Session,sourceId:string) {
       created_ms,expires_ms,state)
     SELECT a.tenant_id,?,s.id,?,?,?,?,?,?,${nowSql},MIN(s.expires_ms,${nowSql}+s.retention_days*86400000),'uploading'
     FROM actor a JOIN voice_sources s ON s.tenant_id=a.tenant_id WHERE s.id=? AND ${authorized}
+    AND ?+(SELECT COALESCE(SUM(bytes),0) FROM voice_recordings WHERE tenant_id=a.tenant_id AND state<>'purged')<=1073741824
     AND (SELECT COUNT(*) FROM voice_recordings p WHERE p.tenant_id=a.tenant_id AND p.state='uploading'
       AND p.created_ms>${nowSql}-600000)<2 ON CONFLICT DO NOTHING`,
-    id,key,hash,samples,audio.byteLength,originRef,air===null?null:new Date(air).toISOString(),sourceId).run();
+    id,key,hash,samples,audio.byteLength,originRef,air===null?null:new Date(air).toISOString(),sourceId,audio.byteLength).run();
   if(write.meta.changes!==1) {
     const prior=await withActor(env,who,`SELECT r.id FROM actor a JOIN voice_sources s ON s.tenant_id=a.tenant_id
       JOIN voice_recordings r ON r.tenant_id=s.tenant_id AND r.source_id=s.id

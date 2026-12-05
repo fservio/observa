@@ -1,3 +1,5 @@
+import { productionInternal } from "../production";
+import { meteredEnvironment } from "../finops/dispatch";
 import { HttpError } from "../http";
 import type { AuthUser, Env } from "../types";
 import { inspectWav, MAX_BYTES, RATE, sha256 } from "./wav";
@@ -9,8 +11,8 @@ export const priceVersion="openai-gpt-transcribe-usd-2026-12-03";
 export const preview=(env:Env)=>env.APP_ENV==="staging"&&env.VOICE_PREVIEW_ENABLED==="true"&&
   /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/u.test(env.WEB_ORIGIN);
 export const available=(env:Env)=>Boolean(env.VOICE_AUDIO&&env.VOICE_QUEUE)&&
-  (preview(env)||(env.APP_ENV==="staging"&&env.VOICE_ENABLED==="true"&&env.VOICE_RELEASE_APPROVED==="true"));
-export const external=(env:Env)=>available(env)&&!preview(env)&&env.VOICE_AI_EGRESS_ENABLED==="true"&&
+  (preview(env)||((env.APP_ENV==="staging"||productionInternal(env))&&env.VOICE_PREVIEW_ENABLED!=="true"&&env.VOICE_ENABLED==="true"&&env.VOICE_RELEASE_APPROVED==="true"));
+export const external=(env:Env)=>available(env)&&meteredEnvironment(env)&&!preview(env)&&env.VOICE_AI_EGRESS_ENABLED==="true"&&
   env.AI_CORE_ENABLED==="true"&&env.VOICE_MODEL===model;
 export const managers=["platform_admin","tenant_admin"];
 export const reviewers=["platform_admin","tenant_admin","director","technician"];

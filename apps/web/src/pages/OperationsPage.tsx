@@ -2,11 +2,18 @@ import { useEffect, useRef, useState } from "react";
 import { RefreshCw, RotateCcw } from "lucide-react";
 import { api, request } from "../api";
 import type { JobHistory, User, WorkJob } from "../types";
+type Timing={samples:number;within:number;upperMs:number|null;overRange:boolean};
+type Runtime={planned:number;observed:number;completed:number;api:Timing;lcp:Timing;serverErrors:number};
+function percentile(timing:Timing){
+  if(!timing.samples)return "sem amostra";
+  if(timing.overRange)return "acima de 30 s";
+  return "até "+timing.upperMs+" ms";
+}
 type Efficiency = {
   score: number | null;
   history: {total:number;completed:number;failed:number} | null;
-  windows: {days:number;mentions:{total:number;completed:number}|null;runs:{observed:number;completed:number}|null}[];
-  inventory:{catalogSources:number;activeSources:number;sentinelCheckpoint:string|null;quoteDay:string|null};
+  windows: {days:number;runtime?:Runtime;mentions:{total:number;completed:number}|null;runs:{observed:number;completed:number}|null}[];
+  inventory:{captionsCached?:number;captionsReady?:number;captionsToRead?:number;catalogSources:number;activeSources:number;sentinelCheckpoint:string|null;quoteDay:string|null};
 };
 
 type Recovery = {phase:string|null; enabled:boolean; counts:{state:string;outcome:string|null;total:number}[];exposure:number;recoveryCap:number};
@@ -74,8 +81,18 @@ export function OperationsPage({ user }: { user: User }) {
       {efficiencyError ? <p>Indicadores indisponíveis. Atualize para consultar novamente.</p> : !efficiency ? <p>Carregando indicadores…</p> : <>
         <p>{efficiency.score == null ? "OEI sem medição representativa." : `OEI: ${efficiency.score}%.`}</p>
         <p>{efficiency.inventory.activeSources} fontes ativas de {efficiency.inventory.catalogSources} cadastradas.</p>
+        {efficiency.inventory.captionsCached!=null && <p>Instagram · {efficiency.inventory.captionsCached} legendas em cache aguardando filtro · {efficiency.inventory.captionsReady} com termos aguardando registro · {efficiency.inventory.captionsToRead} links aguardando leitura na origem.</p>}
         {!!efficiency.history?.total && <p>Histórico importado: {efficiency.history.completed} classificações concluídas de {efficiency.history.total}; {efficiency.history.failed} com falha.</p>}
-        {efficiency.windows.map(window => <p key={window.days}>Últimos {window.days} dias · {window.runs?.observed ?? 0} coletas agendadas registradas · {window.mentions?.completed ?? 0} classificações concluídas de {window.mentions?.total ?? 0} menções capturadas no período.</p>)}
+        {efficiency.windows.map(window => <section key={window.days} aria-label={`Indicadores de ${window.days} dias`}>
+          <h3>Últimos {window.days} dias</h3>
+          <p>{window.runs?.completed ?? 0} de {window.runs?.observed ?? 0} coletas agendadas registradas concluídas.
+            {" "}{window.mentions?.completed ?? 0} de {window.mentions?.total ?? 0} menções capturadas com classificação concluída.</p>
+          {window.runtime && <>
+            <p>Agendador desde o início da medição · {window.runtime.completed} ciclos concluídos de {window.runtime.planned} previstos · {window.runtime.observed} observados.</p>
+            <p>Horas completas · leituras autenticadas da API · p95 {percentile(window.runtime.api)} · {window.runtime.api.samples} amostras · {window.runtime.serverErrors} respostas 5xx.</p>
+            <p>Carregamento principal da página (LCP) · p75 {percentile(window.runtime.lcp)} · {window.runtime.lcp.samples} navegações medidas.</p>
+          </>}
+        </section>)}
       </>}
     </section>}
     {recovery?.phase && <section className="panel case-editor" aria-label="Recuperação histórica">
@@ -87,7 +104,7 @@ export function OperationsPage({ user }: { user: User }) {
     <div className="operation-counts">{Object.entries(states).map(([state, label]) => <article className="panel" key={state}><strong>{counts.find((item) => item.state === state)?.count ?? 0}</strong><span>{label}</span></article>)}</div>
     <section className="panel"><div className="table-wrap"><table className="data-table"><thead><tr><th>Fonte / menção</th><th>Etapa</th><th>Situação</th><th>Tentativas totais</th><th>Encontradas / novas</th><th>Ações</th></tr></thead><tbody>{items.map((job) => <tr key={job.id}><td><strong>{job.source_name ?? job.mention_title ?? 'Menção coletada'}</strong>{job.last_error && <p className="job-error">{job.last_error}</p>}</td><td>{job.kind === 'collect_source' ? 'Coleta' : 'Classificação'}</td><td>{states[job.state]}</td><td>{job.total_attempts}</td><td>{job.kind === 'collect_source' ? `${job.found} / ${job.created}` : '—'}</td><td><button className="text-button" onClick={() => openHistory(job)}>Histórico</button>{job.state === 'failed' && !job.metered && <button className="text-button" disabled={!canOperate || busy} onClick={() => action(job.id)}>Reprocessar</button>}</td></tr>)}</tbody></table></div>
       {!items.length && <p className="workflow-empty">{loading ? 'Carregando trabalhos…' : 'Nenhum trabalho nesta página.'}</p>}<div className="workflow-pagination"><button className="secondary-button" disabled={offset === 0 || loading} onClick={() => setOffset((value) => Math.max(0, value - 50))}>Anterior</button><span>Página {offset / 50 + 1}</span><button className="secondary-button" disabled={items.length < 50 || loading} onClick={() => setOffset((value) => value + 50)}>Próxima</button></div>
-    </section><p className="workflow-help">Até três tentativas por ciclo de processamento. A recuperação automática ocorre a cada cinco minutos, sem mudar os três horários de coleta. Reprocessar uma coleta pode consumir créditos do provedor.</p>
+    </section><p className="workflow-help">Até três tentativas por ciclo de processamento. O agendador verifica as fontes habilitadas a cada cinco minutos. Reprocessar uma coleta pode consumir créditos do provedor.</p>
     {historyTitle && <section className="panel case-editor"><h2>{historyTitle}</h2>{history?.length === 0 && <p>Nenhuma tentativa iniciada. O trabalho pode estar aguardando fila ou configuração da IA.</p>}<ol className="case-timeline">{history?.map((item, index) => <li key={index}><strong>Tentativa {item.attempt} · {item.outcome === 'started' ? 'Iniciada' : item.outcome === 'completed' ? 'Concluída' : 'Falhou'}</strong><p>{item.error ?? 'Evento registrado'} · {item.created_at} UTC</p></li>)}</ol></section>}
   </div>;
 }

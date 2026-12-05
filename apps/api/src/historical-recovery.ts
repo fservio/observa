@@ -143,7 +143,7 @@ function typeOfFailure(error: unknown) {
   if (error instanceof OpenAIHttpError) return {outcome:error.category,status:error.providerStatus,retry:error.retryable,delay:error.retryAfterMs};
   const retry = error instanceof TypeError || (error instanceof Error && ["AbortError","TimeoutError"].includes(error.name));
   return {outcome:retry?"network_unknown":error instanceof HttpError && error.code==="finops_dispatch_denied"
-    ? "dispatch_denied" : "invalid_output",status:null,retry,delay:null};
+    ? "dispatch_denied" : "invalid_output",status:null,retry:false,delay:null};
 }
 
 export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryMessage) {

@@ -11,7 +11,7 @@ const local=(env:Env)=>env.APP_ENV==="staging"&&
   /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/u.test(env.WEB_ORIGIN);
 export const available=(env:Env)=>env.INSTITUTIONAL_ENABLED==="true"&&
   (local(env)||(productionInternal(env)&&env.INSTITUTIONAL_RELEASE_APPROVED==="true"));
-export const writable=(env:Env)=>local(env)&&available(env)&&env.INSTITUTIONAL_WRITE_ENABLED==="true";
+export const writable=(env:Env)=>available(env)&&env.INSTITUTIONAL_WRITE_ENABLED==="true";
 const admins="('tenant_admin','platform_admin')";
 const workers="('tenant_admin','platform_admin','operator','technician')";
 const now="CAST(unixepoch('subsec')*1000 AS INTEGER)";

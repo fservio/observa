@@ -3,7 +3,7 @@ import {semanticPrices} from "./semantic/config";
 import {model as transcriptionModel} from "./voice/access";
 import {customerSuccessAvailable,customerSuccessRoute} from "./customer-success";
 import {finopsAvailable,finopsRoute,requireLegacyEgressAdmission} from "./finops/route";
-import { pilotPreview,pilotRoute,restrictPilotPreview } from "./pilot/route";
+import { pilotReporting,pilotRoute,restrictPilotPreview } from "./pilot/route";
 import { executiveDemoEvidence, restrictExecutiveDemo } from "./executive-demo";
 import { available as institutionalAvailable } from "./institutional/repository";
 import { institutionalRoute } from "./institutional/route";
@@ -66,6 +66,8 @@ import { listMunicipalities } from "./geography";
 import { corsHeaders, handleError, HttpError, json, readJson } from "./http";
 import { classifyComplaint, testOpenAI, inspectOpenAIModels } from "./openai";
 import { refreshPtax } from "./finops/ptax";
+import { collectionCycle, observe, pruneObservations } from "./runtime-observations";
+import { triageCachedCaptions } from "./collectors/instagram";
 import { efficiencySnapshot } from "./efficiency";
 import { enqueueHistoricalRecovery, processHistoricalRecovery, recoveryOverview } from "./historical-recovery";
 import type { HistoricalRecoveryMessage } from "./types";
@@ -555,7 +557,7 @@ async function runDraft(request: Request, env: Env, user: AuthUser): Promise<Res
   return json({ ...result.data, aiRunId: runId, draftId, status: "draft" }, 200, corsHeaders(request, env));
 }
 
-async function route(request: Request, env: Env): Promise<Response> {
+async function route(request: Request, env: Env, measured?: (tenant:string)=>void): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/$/u, "") || "/";
   // Assets and /bi are served by the asset binding before this handler.
@@ -576,6 +578,15 @@ async function route(request: Request, env: Env): Promise<Response> {
   const expectedContext = request.headers.get("X-Observa-Context");
   if (expectedContext !== null && expectedContext !== encodeURIComponent(JSON.stringify([user.tenantId, user.id]))) {
     throw new HttpError(403, "A sessão mudou. Reabra o Observa para continuar.", "session_context_changed");
+  }
+  if (request.method==="GET") measured?.(user.tenantId);
+  if (path==="/api/operations/navigation" && request.method==="POST") {
+    await enforceRequestRate(request,env,"navigation_sample",12,[user.tenantId,user.id]);
+    const data=await readJson<{lcpMs?:number}>(request);
+    if (!Number.isSafeInteger(data?.lcpMs)||data.lcpMs! < 0||data.lcpMs! > 3600000)
+      throw new HttpError(400,"Tempo de navegação inválido.");
+    await observe(env,user.tenantId,"lcp",data.lcpMs!);
+    return new Response(null,{status:204,headers:corsHeaders(request,env)});
   }
   if (path === "/api/executive-demo/evidence" && request.method === "GET") {
     if (!executiveDemo) throw new HttpError(404, "Jornada executiva indisponível.");
@@ -767,7 +778,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
   if (request.method === "GET" && path === "/api/auth/me") {
     if(executiveDemo) return json({user:{...user,canApprove:false,executiveDemo:true}},200,corsHeaders(request,env));
-    return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user), aiCoreAvailable: pilotAvailable(env, user), radarAvailable:radarAvailable(env,user), memoryAvailable:memoryAvailable(env), atlasAvailable:atlasAvailable(env), semanticAvailable:semanticAvailable(env), copilotAvailable:copilotFlags(env).available, editorAvailable:editorAvailable(env),voiceAvailable:voiceAvailable(env),radioAvailable:radioAvailable(env)&&ADMIN_ROLES.includes(user.role),forecastAvailable:forecastAvailable(env),responseAvailable:responseAvailable(env),institutionalAvailable:institutionalAvailable(env),pilotAvailable:pilotPreview(env),finopsAvailable:finopsAvailable(env,user),customerSuccessAvailable:customerSuccessAvailable(env,user) } }, 200, corsHeaders(request, env));
+    return json({ user: { ...user, nexusAvailable: nexusAvailable(env, user), aiCoreAvailable: pilotAvailable(env, user), radarAvailable:radarAvailable(env,user), memoryAvailable:memoryAvailable(env), atlasAvailable:atlasAvailable(env), semanticAvailable:semanticAvailable(env), copilotAvailable:copilotFlags(env).available, editorAvailable:editorAvailable(env),voiceAvailable:voiceAvailable(env),radioAvailable:radioAvailable(env)&&ADMIN_ROLES.includes(user.role),forecastAvailable:forecastAvailable(env),responseAvailable:responseAvailable(env),institutionalAvailable:institutionalAvailable(env),pilotAvailable:pilotReporting(env,user),finopsAvailable:finopsAvailable(env,user),customerSuccessAvailable:customerSuccessAvailable(env,user) } }, 200, corsHeaders(request, env));
   }
   if (request.method === "GET" && path === "/api/reports") {
     const report=await generateReport(env,user.tenantId,url.searchParams.get("days"),url.searchParams.get("kind"));
@@ -856,19 +867,40 @@ async function route(request: Request, env: Env): Promise<Response> {
   throw new HttpError(404, "Rota não encontrada.", "not_found");
 }
 
-async function scheduleCollections(env: Env, collect = true): Promise<void> {
+async function scheduleCollections(env: Env, collect = true, tick?:number): Promise<void> {
   if (env.COLLECTION_ENABLED !== "true" && !radarExecutionAllowed(env) && !managedInstagramAllowed(env) && !managedWebAllowed(env)) return;
   const tenants = await env.DB.prepare("SELECT id FROM tenants WHERE status = 'active'").all<{ id: string }>();
+  let failed=false;
   for (const tenant of tenants.results) {
-    await recoverClassificationJobs(env, tenant.id);
-    if (collect && env.COLLECTION_ENABLED === "true") await createCollectionRun(env, tenant.id, null, "scheduled");
-    else { await scheduleRadarTenant(env,tenant.id); await scheduleManagedInstagram(env,tenant.id); await scheduleManagedWeb(env,tenant.id); await dispatchJobs(env, tenant.id); }
+    try {
+      const legacy=collect && env.COLLECTION_ENABLED==="true";
+      const planners:Record<string,()=>Promise<unknown>>=legacy ? {
+        collection:()=>createCollectionRun(env,tenant.id,null,"scheduled")
+      } : {
+        rss:()=>scheduleRadarTenant(env,tenant.id),
+        instagram:()=>scheduleManagedInstagram(env,tenant.id),
+        web:()=>scheduleManagedWeb(env,tenant.id)
+      };
+      planners.classification=()=>recoverClassificationJobs(env,tenant.id);
+      if(managedInstagramAllowed(env)) planners.cachedCaptions=()=>triageCachedCaptions(env,tenant.id);
+      const ok=await collectionCycle(env,tenant.id,tick,planners,()=>legacy?Promise.resolve():dispatchJobs(env,tenant.id));
+      if(!ok) failed=true;
+    } catch { failed=true; console.error("scheduler.tenant_cycle_failed"); }
   }
+  if(failed) throw new Error("Ciclo de coleta parcialmente indisponível.");
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    return shieldFetch(request, env, route, handleError);
+  async fetch(request: Request, env: Env, ctx?:ExecutionContext): Promise<Response> {
+    const start=performance.now();
+    let tenant:string|undefined;
+    const response=await shieldFetch(request,env,(req,e)=>route(req,e,id=>{tenant=id;}),handleError);
+    // Authenticated GETs are passive internal reads. Binary downloads and reporting telemetry are excluded.
+    if(ctx && tenant && request.method==="GET" && response.headers.get("content-type")?.includes("application/json")){
+      ctx.waitUntil(observe(env,tenant,response.status>=500?"api_read_5xx":"api_read",performance.now()-start)
+        .catch(()=>console.error("runtime.measurement_failed")));
+    }
+    return response;
   },
   async scheduled(_controller: ScheduledController, env: Env, context: ExecutionContext): Promise<void> {
     if (env.ENTERPRISE_DEMO==="true"||env.PILOT_PREVIEW_ENABLED==="true") return;
@@ -879,6 +911,7 @@ export default {
       if (env.APP_ENV === "production" && tick.getUTCHours() === 21 && weekday >= 1 && weekday <= 5) {
         context.waitUntil(refreshPtax(env).catch(() => { console.error("finops.ptax_refresh_failed"); }));
       }
+      context.waitUntil(pruneObservations(env).catch(()=>console.error("runtime.retention_failed")));
       context.waitUntil(cleanupRateWindows(env).catch(() => {
         console.error("shield.cleanup_failed");
         throw new Error("Falha ao limpar contadores expirados.");
@@ -894,7 +927,7 @@ export default {
     if (_controller.cron === "*/5 * * * *") {
       context.waitUntil(enqueueHistoricalRecovery(env).catch(() => console.error("historical_recovery.dispatch_failed")));
     }
-    context.waitUntil(scheduleCollections(env, _controller.cron !== "*/5 * * * *"));
+    context.waitUntil(scheduleCollections(env, _controller.cron !== "*/5 * * * *", _controller.cron === "*/5 * * * *" ? Math.floor(_controller.scheduledTime/300000)*300000 : undefined));
     if (env.SENTINEL_ENABLED === "true" && _controller.cron === SENTINEL_CRON) {
       context.waitUntil(scanSentinel(env));
     }
@@ -902,7 +935,7 @@ export default {
   async queue(batch: MessageBatch<CollectionMessage|VoiceJob|HistoricalRecoveryMessage>, env: Env): Promise<void> {
     if(env.ENTERPRISE_DEMO==="true"||env.PILOT_PREVIEW_ENABLED==="true"){batch.retryAll({delaySeconds:60});return;}
     for (const message of batch.messages) {
-      if (batch.queue === "observa-voice-staging") {
+      if (batch.queue === (env.APP_ENV === "production" ? "observa-voice" : "observa-voice-staging")) {
         if (!voiceJobs(message.body)) { message.ack(); continue; }
         try { await runVoiceJob(env,message.body); message.ack(); }
         catch {

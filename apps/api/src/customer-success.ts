@@ -1,3 +1,6 @@
+import {managedWebAllowed} from "./managed-web";
+import {managedInstagramAllowed} from "./managed-instagram";
+import {radarExecutionAllowed} from "./radar/gateway";
 import {onboardingRoute} from "./onboarding/route";
 import {corsHeaders,HttpError,json} from "./http";
 import {productionInternal} from "./production";
@@ -32,5 +35,13 @@ export async function customerSuccessRoute(request:Request,env:Env,user:AuthUser
       tracked.active AS activeSources,runs.total AS collectionRuns,runs.exceptions AS collectionExceptions,
       runs.lastFinished AS lastCollection,work.open AS openCases FROM logins,tracked,runs,work`)
     .bind(user.tenantId,start.toISOString(),end.toISOString()).first();
-  return json({window:{from:start.toISOString(),to:end.toISOString()},metrics:row,collectionEnabled:env.COLLECTION_ENABLED==="true"},200,corsHeaders(request,env));
+  const operations=await env.DB.prepare(`SELECT
+    EXISTS(SELECT 1 FROM radar_source_policy p WHERE p.tenant_id=?1 AND p.enabled=1) AS rss,
+    EXISTS(SELECT 1 FROM managed_instagram_program p WHERE p.tenant_id=?1 AND p.mode IN ('pilot','running')) AS instagram,
+    EXISTS(SELECT 1 FROM managed_web_program p WHERE p.tenant_id=?1 AND p.enabled=1) AS web`)
+    .bind(user.tenantId).first<{rss:number;instagram:number;web:number}>();
+  const enabled=env.COLLECTION_ENABLED==="true" || !!(operations &&
+    ((operations.rss && radarExecutionAllowed(env)) || (operations.instagram && managedInstagramAllowed(env)) ||
+     (operations.web && managedWebAllowed(env))));
+  return json({window:{from:start.toISOString(),to:end.toISOString()},metrics:row,collectionEnabled:enabled},200,corsHeaders(request,env));
 }

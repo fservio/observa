@@ -35,6 +35,39 @@ let sessionContext: string | null = null;
 
 export function setSessionContext(user: Pick<User, "id" | "tenantId"> | null) {
   sessionContext = user ? encodeURIComponent(JSON.stringify([user.tenantId, user.id])) : null;
+  if (user && !demoMode) startNavigationMeasurement();
+
+}
+
+let navigationObserved=false;
+const initiallyVisible=typeof document!=="undefined" && document.visibilityState==="visible";
+function startNavigationMeasurement() {
+  if(navigationObserved || !initiallyVisible || document.visibilityState!=="visible" ||
+    typeof PerformanceObserver==="undefined" || !PerformanceObserver.supportedEntryTypes?.includes("largest-contentful-paint")) return;
+  navigationObserved=true;
+  const context=sessionContext;
+  let last:number|undefined,finished=false;
+  const collect=(entries:PerformanceEntry[])=>{ for(const entry of entries) last=entry.startTime; };
+  const observer=new PerformanceObserver(list=>collect(list.getEntries()));
+  observer.observe({type:"largest-contentful-paint",buffered:true});
+  function finish(){
+    if(finished) return;
+    finished=true;
+    collect(observer.takeRecords());
+    observer.disconnect();
+    document.removeEventListener("visibilitychange",hidden);
+    window.removeEventListener("pagehide",finish);
+    window.removeEventListener("pointerdown",finish,true);
+    window.removeEventListener("keydown",finish,true);
+    if(last!==undefined && context===sessionContext)
+      void sendAuthenticated("/api/operations/navigation",{method:"POST",keepalive:true,
+        body:JSON.stringify({lcpMs:Math.round(last)})}).catch(()=>{});
+  }
+  function hidden(){ if(document.visibilityState==="hidden") finish(); }
+  document.addEventListener("visibilitychange",hidden);
+  window.addEventListener("pagehide",finish);
+  window.addEventListener("pointerdown",finish,true);
+  window.addEventListener("keydown",finish,true);
 }
 
 async function sendAuthenticated(path: string, init?: RequestInit): Promise<Response> {

@@ -53,6 +53,16 @@ it("releases internal operations in production and keeps egress, object permissi
     expect(await (await request("/api/response/rooms")).json()).toMatchObject({rooms:[],writable:false});
     env.RESPONSE_WRITE_ENABLED="true";
     expect(await (await request("/api/response/rooms")).json()).toMatchObject({rooms:[],writable:true});
+    expect(await (await request("/api/pilot/areas")).json()).toMatchObject({areas:[],synthetic:false});
+    expect((await request("/api/pilot/areas",tech)).status).toBe(404);
+    expect((await request("/api/voice/overview")).status).toBe(404);
+    Object.assign(env,{AI_CORE_ENABLED:"true",VOICE_ENABLED:"true",VOICE_RELEASE_APPROVED:"true",VOICE_AI_EGRESS_ENABLED:"true",
+      VOICE_MODEL:"gpt-transcribe",VOICE_AUDIO:{},VOICE_QUEUE:{},FINOPS_METERED_EGRESS_ENABLED:"true"});
+    expect(await (await request("/api/voice/overview")).json()).toMatchObject({sources:[],recordings:[],egressAvailable:true});
+    expect((await request("/api/radio/overview")).status).toBe(404);
+    expect((await request("/api/voice/sources",cookie,"POST",{publicBroadcast:false})).status).toBe(403);
+    env.FINOPS_METERED_EGRESS_ENABLED="false";
+    expect(await (await request("/api/voice/overview")).json()).toMatchObject({egressAvailable:false});
     const efficiency = await request("/api/operations/efficiency");
     expect(efficiency.status).toBe(200);
     expect(efficiency.headers.get("server-timing")).toMatch(/^worker;dur=[0-9.]+$/u);

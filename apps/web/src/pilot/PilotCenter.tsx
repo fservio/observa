@@ -24,20 +24,21 @@ const failText=(e:unknown)=>e instanceof ApiError?e.message:"Não foi possível 
 
 export function PilotCenter(){
   const [areas,setAreas]=useState<Area[]|null>(null),[active,setActive]=useState(""),[partial,setPartial]=useState(false);
+  const [synthetic,setSynthetic]=useState<boolean|null>(null);
   const [week,setWeek]=useState(1),[retry,setRetry]=useState(0),[error,setError]=useState("");
   useEffect(()=>{
     const controller=new AbortController();
-    void request<{areas:Area[];partial:boolean}>(endpoint+"areas",{signal:controller.signal})
-      .then(({areas,partial})=>{if(!controller.signal.aborted){setAreas(areas);setPartial(partial);setActive(areas[0]?key(areas[0]):"");setError("");}})
+    void request<{areas:Area[];partial:boolean;synthetic:boolean}>(endpoint+"areas",{signal:controller.signal})
+      .then(({areas,partial,synthetic})=>{if(!controller.signal.aborted){setSynthetic(synthetic);setAreas(areas);setPartial(partial);setActive(areas[0]?key(areas[0]):"");setError("");}})
       .catch(e=>{if(!controller.signal.aborted)setError(failText(e));});
     return ()=>controller.abort();
   },[retry]);
   const area=areas?.find(a=>key(a)===active);
   return <div className="pilot-center">
-    <PageHeader eyebrow="Prévia local · dados sintéticos" title="Painel do piloto" description="Acompanhamento proposto para 30 dias. Operação pendente de RC2 e aceite formal." />
+    <PageHeader eyebrow={synthetic===true?"Prévia local · dados sintéticos":"Acompanhamento do piloto"} title="Painel do piloto" description="Acompanhamento proposto para 30 dias. Operação pendente de RC2 e aceite formal." />
     {error&&<ErrorState description={error} onRetry={()=>setRetry(n=>n+1)} />}
     {!areas&&!error&&<LoadingState label="Consultando escopos autorizados…" />}
-    {areas?.length===0&&<EmptyState title="Nenhuma área autorizada" description="O painel exige um plano e uma concessão territorial vigente." />}
+    {areas?.length===0&&<EmptyState title="Nenhuma área autorizada" description="Esta conta precisa de um plano com área autorizada. O início da operação depende de RC2 e do aceite do cliente." />}
     {partial&&<p role="status">Lista parcial de planos e áreas.</p>}
     {!!areas?.length&&<section className="obs-card pilot-card pilot-controls" aria-label="Filtros do piloto">
       <label>Área autorizada<select value={active} onChange={e=>{setActive(e.target.value);setWeek(1);}}>

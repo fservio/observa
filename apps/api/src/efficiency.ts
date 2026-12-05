@@ -1,3 +1,4 @@
+import {runtimeWindow} from "./runtime-observations";
 import type { Env } from "./types";
 
 const day = 86_400_000;
@@ -16,7 +17,7 @@ export async function efficiencySnapshot(env: Env, tenant: string, now = Date.no
       WHERE b.tenant_id=? AND b.entity='mentions'`).bind(tenant)
       .first<{total:number;completed:number;failed:number;failedWithoutCause:number}>(),
     Promise.all([7,30].map(async days => {
-      const [mentions,jobs,runs] = await Promise.all([
+      const [mentions,jobs,runs,runtime] = await Promise.all([
         env.DB.prepare(`SELECT count(*) AS total,count(*) FILTER(WHERE classification_status='completed') AS completed
           FROM mentions WHERE tenant_id=? AND captured_at>=? AND datetime(captured_at)>=datetime(?)
           AND datetime(captured_at)<datetime(?)`).bind(tenant,cutoff(days).slice(0,10),cutoff(days),cutoff(0))
@@ -29,10 +30,14 @@ export async function efficiencySnapshot(env: Env, tenant: string, now = Date.no
           FROM collection_runs WHERE tenant_id=? AND trigger_type='scheduled' AND source_count>0
           AND datetime(created_at)>=datetime(?) AND datetime(created_at)<datetime(?)`).bind(tenant,cutoff(days),cutoff(0))
           .first<{observed:number;completed:number}>(),
+        runtimeWindow(env,tenant,days,now),
       ]);
-      return {days,mentions,jobs,runs};
+      return {days,mentions,jobs,runs,runtime};
     })),
     env.DB.prepare(`SELECT
+      (SELECT count(*) FROM instagram_backlog WHERE tenant_id=?1 AND state='pending' AND item_json IS NOT NULL) AS captionsCached,
+      (SELECT count(*) FROM instagram_backlog WHERE tenant_id=?1 AND state='ready') AS captionsReady,
+      (SELECT count(*) FROM instagram_backlog WHERE tenant_id=?1 AND state='pending' AND item_json IS NULL) AS captionsToRead,
       (SELECT count(*) FROM sources s WHERE s.tenant_id=?1 AND s.deleted_at IS NULL AND s.status='active') AS activeSources,
       (SELECT count(*) FROM sources s WHERE s.tenant_id=?1 AND s.deleted_at IS NULL) AS catalogSources,
       (SELECT max(completed_at) FROM sentinel_scan_state WHERE tenant_id=?1) AS sentinelCheckpoint,

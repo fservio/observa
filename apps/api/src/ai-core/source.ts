@@ -49,7 +49,6 @@ interface PublicReportRow {
   id: string;
   title: string | null;
   canonical_url: string;
-  content: string;
   evidence_json: string;
   source_name: string;
   municipality: string | null;
@@ -57,8 +56,14 @@ interface PublicReportRow {
   kind_label: string;
 }
 
-const reportFields = `m.id, m.title, m.canonical_url, substr(m.content, 1, 2500) AS content,
-    m.classification_evidence_json AS evidence_json, s.name AS source_name, m.municipality,
+const reportFields = `m.id, m.title, m.canonical_url,
+    (SELECT json_group_array(quote) FROM (
+      SELECT DISTINCT trim(e.value, ' "“”' || char(9) || char(10) || char(13)) AS quote
+      FROM json_each(CASE WHEN json_valid(m.classification_evidence_json) THEN m.classification_evidence_json ELSE '[]' END) e
+      WHERE e.type='text' AND length(quote) BETWEEN 12 AND 260
+        AND (instr(lower(m.content), lower(quote)) > 0 OR instr(lower(m.title), lower(quote)) > 0)
+      LIMIT 2
+    )) AS evidence_json, s.name AS source_name, m.municipality,
     COALESCE(m.published_at,m.captured_at) AS observed_at,
     CASE m.classification_kind WHEN 'complaint' THEN 'reclamação reclamações' WHEN 'question' THEN 'dúvida dúvidas'
       WHEN 'praise' THEN 'elogio elogios' ELSE 'notícia notícias' END AS kind_label`;
@@ -77,11 +82,10 @@ async function reportFromRow(row: PublicReportRow, tenantId: string) {
   if (!url || url.protocol !== "https:" || url.username || url.password || url.port || url.search || url.hash) return null;
   const quotes: unknown = JSON.parse(row.evidence_json);
   if (!Array.isArray(quotes)) return null;
-  const source = [row.title ?? "", row.content].join("\n").toLocaleLowerCase("pt-BR");
   const text = [...new Set(quotes.flatMap((value: unknown) => {
     if (typeof value !== "string") return [];
     const quote = value.trim().replace(/^["“”]+|["“”]+$/gu, "").trim();
-    return quote.length >= 12 && quote.length <= 260 && source.includes(quote.toLocaleLowerCase("pt-BR"))
+    return quote.length >= 12 && quote.length <= 260
       ? [minimizePublicMessage(quote).replace(/(?<!\w)@[\w.]{2,30}/gu, "[perfil omitido]")] : [];
   }))].filter(Boolean).slice(0, 2).join("\n");
   if (!text) return null;

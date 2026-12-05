@@ -253,3 +253,36 @@ it("counts critical complaints with supporting quotes and holds invented evidenc
     sqlite.close();
   }
 });
+
+it("classifies late article evidence within the original byte limit and honors exclusions anywhere in the article", async () => {
+  const {env,sqlite,sent,add}=await fixture();
+  try {
+    add("late",1);
+    add("excluded",2,"https://example.test/excluded-story");
+    const context = "A rede e as instalações serão avaliadas após o levantamento. ".repeat(80);
+    const quote = "As famílias em Teresina relatam falta de água desde a última segunda-feira.";
+    const update = sqlite.prepare("UPDATE mentions SET content=? WHERE id=?");
+    update.run(context + quote + " Contato (86) 99999-1234.", "late");
+    update.run(quote + context + " Palpite esportivo.", "excluded");
+    sqlite.exec(`INSERT INTO monitoring_terms(id,tenant_id,term,action,match_type,channels_json,status)
+      VALUES ('exclude','a','palpite esportivo','exclude','phrase','["web"]','active')`);
+    vi.stubGlobal("fetch",vi.fn(async (_url,init) => {
+      const input=JSON.parse(String(init.body)).input as string;
+      expect(input).toContain(quote);
+      expect(input).not.toContain("99999");
+      expect(new TextEncoder().encode(input).byteLength).toBeLessThanOrEqual(2100);
+      return Response.json({output:[{content:[{type:"output_text",text:JSON.stringify({
+        relevant:true,kind:"complaint",category:"Falta de água",severity:"P3",confidence:.94,municipality:"Teresina",
+        territory:null,sentiment:"negative",summary:"Interrupção relatada pelas famílias.",evidence:[quote],riskFlags:[],
+        requiresHumanReview:false,
+      })}]}],usage:{input_tokens:300,output_tokens:100}});
+    }));
+    await enqueueHistoricalRecovery(env);
+    for(const job of sent) await processHistoricalRecovery(env,job);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(sqlite.prepare("SELECT municipality_code,classification_kind FROM mentions WHERE id='late'").get())
+      .toMatchObject({municipality_code:"2211001",classification_kind:"complaint"});
+    expect(sqlite.prepare("SELECT attempts,state FROM historical_recovery_items WHERE mention_id='excluded'").get())
+      .toMatchObject({attempts:0,state:"ineligible"});
+  } finally { vi.unstubAllGlobals(); sqlite.close(); }
+});

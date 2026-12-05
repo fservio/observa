@@ -3,7 +3,7 @@ import { PRICE_VERSION, TEXT_MODEL } from "./ai-core/config";
 import { minimizePublicMessage } from "./ai-core/source";
 import { applyClassificationPolicy, CLASSIFICATION_POLICY_VERSION, normalizeComparable } from "./classification-policy";
 import { createSafetyIdentifier } from "./classification-service";
-import { matchMonitoringTerms } from "./collectors/common";
+import { matchMonitoringTerms, normalizeText } from "./collectors/common";
 import { hasPiauiEvidence } from "./collectors/direct-web";
 import { radarExecutionAllowed } from "./radar/gateway";
 import { claimMeteredDispatch, meteredEnvironment } from "./finops/dispatch";
@@ -58,10 +58,27 @@ function publicArticle(row: RecordRow) {
   } catch { return false; }
 }
 
-function excerpt(row: RecordRow) {
-  const sanitized = minimizePublicMessage([row.title ?? "", row.content.slice(0, 2500)].join("\n"))
-    .replace(/(?<!\w)@[\w.]{2,30}/gu,"[perfil omitido]");
-  return new TextDecoder().decode(new TextEncoder().encode(sanitized).slice(0, 2100));
+function boundedText(text: string, bytes: number) {
+  const buffer = new Uint8Array(bytes);
+  const { written } = new TextEncoder().encodeInto(text, buffer);
+  return new TextDecoder().decode(buffer.subarray(0, written));
+}
+
+function excerpt(row: RecordRow, terms: MonitoringTerm[]) {
+  // Portal bodies come from the article extractor, which excludes navigation and related articles.
+  const source = minimizePublicMessage([row.title ?? "", row.content].join("\n").normalize("NFC"))
+    .replace(/(?<!\w)@[\w.]{2,30}/gu, "[perfil omitido]");
+  const matched = matchMonitoringTerms(source, row.channel, terms);
+  if (!matched?.length) return "";
+  const prefix = boundedText(source, 2100);
+  if (matchMonitoringTerms(prefix, row.channel, terms)?.length) return prefix;
+  const folded = normalizeText(source);
+  const anchor = Math.min(...matched.map(term => folded.indexOf(normalizeText(term))).filter(index => index >= 0));
+  if (!Number.isFinite(anchor)) return "";
+  const lead = boundedText(source, 640);
+  const start = Math.max(lead.length, anchor - 180);
+  const selected = lead + "\n[…]\n" + source.slice(start);
+  return boundedText(selected, 2100);
 }
 
 export function recoveryEnabled(env: Env) {
@@ -164,11 +181,11 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
       AND i.attempts<3 AND m.status<>'dismissed' AND m.human_reviewed_by IS NULL`)
     .bind(tenant,mention,token,started,Number(radarExecutionAllowed(env))).first<RecordRow>();
   if (!row) return;
-  const evidence=excerpt(row);
   const terms=await env.DB.prepare(`SELECT * FROM monitoring_terms WHERE tenant_id=? AND status='active'
     AND (municipality IS NULL OR municipality=?) AND (territory IS NULL OR territory=?)`)
     .bind(tenant,row.municipality,row.territory).all<MonitoringTerm>();
-  if (!publicArticle(row) || evidence.trim().length<100 || !matchMonitoringTerms(evidence,row.channel,terms.results)?.length) {
+  const evidence=publicArticle(row) ? excerpt(row, terms.results) : "";
+  if (evidence.trim().length<100 || !matchMonitoringTerms(evidence,row.channel,terms.results)?.length) {
     await env.DB.prepare(`UPDATE historical_recovery_items SET state='ineligible',outcome='public_origin_or_terms',lease_token=NULL,lease_ms=NULL
       WHERE tenant_id=? AND mention_id=? AND state='dispatched' AND lease_token=?`).bind(tenant,mention,token).run();
     return;
@@ -180,7 +197,7 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
     return;
   }
   const municipalities = await listMunicipalities(env);
-  const lead=evidence.slice(0,850);
+  const lead=evidence;
   const comparableLead=" "+normalizeComparable(lead).replace(/[^a-z0-9 ]/gu," ")+" ";
   const cityNamed=municipalities.some(item=>item.name.length>=5 &&
     comparableLead.includes(" "+normalizeComparable(item.name)+" "));

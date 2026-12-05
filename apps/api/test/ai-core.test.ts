@@ -116,6 +116,7 @@ describe("AI Core pilot", () => {
           WHERE id='mention-a';
         INSERT INTO historical_recovery_items(tenant_id,mention_id,position,content_hash,state,outcome,source_mode)
           VALUES('a','mention-a',1,'hash-a','completed','classified','radar');`);
+      sqlite.prepare("UPDATE mentions SET content = ? || content WHERE id='mention-a'").run("Dados da publicação. ".repeat(220));
       const token = await createSession(env,"user-a");
       const tenantB = await createSession(env,"user-b");
       const lookup=(session:string,query:string)=>dispatch(env,session,"/api/semantic/mentions","POST",{query});

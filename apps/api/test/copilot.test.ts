@@ -85,6 +85,24 @@ function mockResponse(init:RequestInit){
       refs:[{id:source.id,version:source.version,quote:source.text}]}],gaps:[],nextSteps:["Revisar a fonte."],draft:""})}]}]});
 }
 
+it("returns verified monitoring evidence with Memory disabled and no document upload",async()=>{
+  const db=fixture(),{env,sqlite}=db;
+  try {
+    env.MEMORY_ENABLED="false";
+    sqlite.exec(`INSERT INTO sources (id,tenant_id,type,provider,name,base_url)
+      VALUES ('news','a','news_portal','direct','Portal','https://portal.example.test');
+      UPDATE mentions SET source_id='news',title='Relato de Parnaíba',canonical_url='https://portal.example.test/noticia',
+        content='Moradores relatam interrupção no abastecimento.',classification_evidence_json=json_array('Moradores relatam interrupção no abastecimento.'),
+        classification_kind='complaint',relevance_score=.95 WHERE id='m1';
+      INSERT INTO historical_recovery_items(tenant_id,mention_id,position,content_hash,state,outcome,source_mode)
+        VALUES('a','m1',1,'hash1','completed','classified','radar');`);
+    const token=await createSession(env,"user-a"),available=await options(db,token);
+    const result=await payload(await invoke(db,token,"/ask",ask(available.revision,{question:"Parnaíba"})),200);
+    expect(result).toMatchObject({status:"evidence_only",references:[{id:"report-m1",kind:"public_report",
+      excerpt:"Moradores relatam interrupção no abastecimento.",link:"#/ia-core?mencao=m1"}]});
+  } finally { sqlite.close(); }
+});
+
 it("queries authorized Atlas, Sentinel, Nexus and Memory in preview without sending private data",async()=>{
   const db=fixture(),{env,sqlite}=db;
   try{

@@ -43,13 +43,16 @@ export async function copilotAccess(request:Request,env:Env) {
       .bind(user.tenantId,now,now,now,user.id,now).all():Promise.resolve({results:[]}),
     features.released && memoryEgress(env)?semanticPolicy(env,user).then(p=>p.queryAllowed):Promise.resolve(false),
   ]);
+  const reportAccess=["platform_admin","tenant_admin","operator"].includes(user.role);
+  const documentAccess=features.preview?memoryAvailable(env):memoryEgress(env);
   const modes=authored.filter(mode=>(features.preview||rules.results.some(rule=>rule.mode===mode)) &&
-    (mode==="knowledge"?(features.preview?memoryAvailable(env):memoryEgress(env)):atlasAvailable(env)));
+    (mode==="knowledge"?(reportAccess||documentAccess):atlasAvailable(env)));
   const municipalities=grants.length ? (await env.DB.prepare(`SELECT ibge_code AS id,name FROM municipalities
     WHERE ibge_code IN (SELECT value FROM json_each(?)) ORDER BY name,ibge_code`)
     .bind(JSON.stringify(grants.map(row=>row.code))).all<{id:string;name:string}>()).results : [];
   const revision=await requestDigest(["copilot-ui-v1",sessionId,JSON.stringify([user.id,user.tenantId,user.role,modes,features.preview,
     rules.results,grants,library.results,hybrid])]);
   return {user,sessionId,ctx:{actorId:user.id,tenantId:user.tenantId},modes,revision,municipalities,preview:features.preview,
-    hybrid:hybrid && modes.includes("knowledge")};
+    hasDocuments:documentAccess && library.results.length>0,reportAccess,
+    hybrid:hybrid && library.results.length>0 && modes.includes("knowledge")};
 }

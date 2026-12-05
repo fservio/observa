@@ -118,6 +118,14 @@ describe("AI Core pilot", () => {
           VALUES('a','mention-a',1,'hash-a','completed','classified','radar');`);
       const token = await createSession(env,"user-a");
       const tenantB = await createSession(env,"user-b");
+      const lookup=(session:string,query:string)=>dispatch(env,session,"/api/semantic/mentions","POST",{query});
+      expect(await (await lookup(token,"parnaiba")).json()).toMatchObject({items:[{mentionId:"mention-a",
+        text:"Moradores relataram falta de água por vários dias.",source:"Portal",url:"https://portal.example.test/noticia"}]});
+      expect(await (await lookup(token,"reclamacoes")).json()).toMatchObject({items:[{mentionId:"mention-a"}]});
+      expect(await (await lookup(tenantB,"Parnaíba")).json()).toMatchObject({items:[]});
+      expect(await (await lookup(token,"forjado")).json()).toMatchObject({items:[]});
+      expect((await dispatch(env,tenantB,"/api/semantic/mentions/mention-a")).status).toBe(404);
+      expect(await (await dispatch(env,token,"/api/semantic/mentions/mention-a")).json()).toMatchObject({id:"mention-a"});
       const transport = vi.fn(async (_url: string, options: RequestInit) => {
         const envelope = JSON.parse(JSON.parse(String(options.body)).input);
         const [evidence] = envelope.evidence;
@@ -139,6 +147,7 @@ describe("AI Core pilot", () => {
       expect((await dispatch(env,tenantB,path)).status).toBe(403);
       sqlite.exec("UPDATE mentions SET content_hash='other' WHERE id='mention-a'");
       expect((await dispatch(env,token,path)).status).toBe(404);
+      expect(await (await lookup(token,"Parnaíba")).json()).toMatchObject({items:[]});
       expect((await dispatch(env,token,root+"/generate","POST",input())).status).toBe(422);
       expect(transport).toHaveBeenCalledOnce();
     } finally { sqlite.close(); }

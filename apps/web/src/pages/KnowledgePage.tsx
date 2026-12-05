@@ -3,6 +3,7 @@ import { request } from "../api";
 import { EmptyState, LoadingState, PageHeader } from "../design-system";
 import type { DocumentDetail, Excerpt, Library, SearchHit, Version } from "../memory-types";
 import type { User } from "../types";
+import { MonitoringEvidenceSearch } from "./MonitoringEvidenceSearch";
 import { SemanticSearch } from "./SemanticSearch";
 import "./memory.css";
 
@@ -13,10 +14,14 @@ const body = (method: string, value: object): RequestInit => ({ method, body:JSO
 
 export function KnowledgePage({ user }: { user: User }) {
   return <div className="obs-knowledge">
-    <PageHeader eyebrow="Base institucional" title="Conhecimento" />
-    {user.semanticAvailable && <SemanticSearch territorial={!!user.atlasAvailable} />}
-    {user.memoryAvailable ? <Memory user={user} showBasicSearch={!user.semanticAvailable} /> :
-      <EmptyState title="Base documental indisponível" description="O Observa Memory está desabilitado neste ambiente." />}
+    <PageHeader title="Conhecimento" />
+    {["platform_admin","tenant_admin","operator"].includes(user.role) &&
+      <MonitoringEvidenceSearch territorial={!!user.atlasAvailable} canAnalyze={!!user.aiCoreAvailable} />}
+    {(user.memoryAvailable || user.semanticAvailable) && <details className="panel" open={new URLSearchParams(window.location.hash.split("?")[1]).has("documento") || undefined}>
+      <summary>Biblioteca institucional (opcional)</summary>
+      {user.semanticAvailable && <SemanticSearch territorial={!!user.atlasAvailable} />}
+      {user.memoryAvailable && <Memory user={user} showBasicSearch={!user.semanticAvailable} />}
+    </details>}
   </div>;
 }
 

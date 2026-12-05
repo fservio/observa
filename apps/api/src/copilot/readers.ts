@@ -1,6 +1,6 @@
 import { HttpError } from "../http";
 import type { AuthUser, Env } from "../types";
-import { minimizePublicMessage } from "../ai-core/source";
+import { minimizePublicMessage, searchPublicReports } from "../ai-core/source";
 import { atlasWindow,catalogFor,municipality } from "../atlas/repository";
 import { searchMemory } from "../memory/repository";
 import { readMemoryEvidence } from "../memory/documents";
@@ -26,6 +26,17 @@ export function createReaders(env:Env,refresh:()=>Promise<Access>,anchor:number,
     const scope=auth.preview?"local":"ai", now=Date.now();
     const code=input.municipality;
     if (code && !auth.municipalities.some(city=>city.id===code)) throw new HttpError(404,"Município indisponível no escopo autorizado.");
+    async function reports():Promise<ReadResult> {
+      if (!auth.reportAccess) return {evidence:[],references:[],complete:true};
+      const {items,partial}=await searchPublicReports(env,auth.user,input.question,code??null);
+      const evidence=items.map(item=>({id:"report-"+item.mentionId,tenantId:auth.user.tenantId,
+        kind:"public_report" as const,version:item.version,text:item.text}));
+      const references=items.map((item,i)=>({id:evidence[i].id,kind:evidence[i].kind,version:item.version,
+        source:item.source,scope:item.municipality??"Publicação monitorada",updatedAt:iso(now),excerpt:item.text,
+        link:"#/ia-core?mencao="+encodeURIComponent(item.mentionId)}));
+      return {evidence,references,complete:!partial};
+    }
+    if (!auth.hasDocuments && !input.useSemantic) return reports();
     if (input.useSemantic && !auth.hybrid) throw new HttpError(403,"Busca híbrida indisponível para esta análise.");
     if (input.useSemantic) {
       semantic??=semanticCore(env,auth.user,semanticNonce,async()=>{
@@ -61,9 +72,11 @@ export function createReaders(env:Env,refresh:()=>Promise<Access>,anchor:number,
         if(!candidates.complete) return {evidence:[],references:[],complete:false};
         const result=hybrid(ctx,input.question,null,space,candidates.rows,scope,now,{complete:true});
         const byId=new Map(candidates.rows.map(row=>[row.id,row]));
+        if (!result.results.length) return reports();
         return knowledgePayload(result.results.flatMap(({candidate})=>byId.get(candidate.id)??[]),now,code,auth.preview);
       }
       const rows=await searchMemory(env.DB,ctx,input.question,scope,now);
+      if (!rows.length) return reports();
       return knowledgePayload(rows.map(row=>({...row,id:"memory:"+row.chunkId,version:row.versionId})),now,undefined,auth.preview);
     } catch (error) {
       if(error instanceof Error && error.message==="candidate_limit_refine_query") return {evidence:[],references:[],complete:false};

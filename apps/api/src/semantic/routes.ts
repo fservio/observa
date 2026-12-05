@@ -1,4 +1,5 @@
 import {meteredEnvironment} from "../finops/dispatch";
+import { publicReportForMention, searchPublicReports } from "../ai-core/source";
 import { requireRole, requireUser } from "../auth";
 import { atlasAvailable } from "../atlas/routes";
 import { activeGrants } from "../atlas/repository";
@@ -54,6 +55,24 @@ export async function semanticRoute(request:Request,env:Env,user:AuthUser,path:s
   if (path==="/api/semantic/usage" && request.method==="GET") {
     requireRole(user,["platform_admin","tenant_admin"]);
     return send(await embeddingUsage(env.DB,user.tenantId));
+  }
+  if (path==="/api/semantic/mentions" && request.method==="POST") {
+    requireRole(user,["platform_admin","tenant_admin","operator"]);
+    await enforceRequestRate(request,env,"semantic_search",30,[user.tenantId,user.id]);
+    const input=await readJson<{query?:unknown;municipalityCode?:unknown}>(request);
+    if (typeof input.query!=="string" || !input.query.trim() || bytes(input.query)>1600)
+      throw new HttpError(400,"Informe o assunto ou o município.");
+    const city=await cityScope(env,user,input.municipalityCode);
+    const data=await searchPublicReports(env,user,input.query,city);
+    await checkSession();
+    return send(data);
+  }
+  const selected=path.match(/^\/api\/semantic\/mentions\/([A-Za-z0-9_.:-]{1,128})$/u);
+  if (selected && request.method==="GET") {
+    requireRole(user,["platform_admin","tenant_admin","operator"]);
+    const report=await publicReportForMention(env,user,selected[1]);
+    if (!report) throw new HttpError(404,"A menção está indisponível.");
+    return send({id:selected[1],title:report.title,municipality:report.municipality});
   }
   if (!semanticAvailable(env)) throw new HttpError(404,"Semantic indisponível.");
   const {space}=embeddingConfig(env);

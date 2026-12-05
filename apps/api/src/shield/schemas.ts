@@ -57,6 +57,7 @@ const schemas: Schema[] = [
   ["POST", /^\/api\/editor\/drafts\/[^/]+\/seal$/, {}],
   ["POST", /^\/api\/editor\/sources$/, {term:text(160)}],
   ["POST", /^\/api\/copilot\/ask$/, {mode:id,question:text(1600),municipality:text(7),nonce:text(36),sessionRevision:text(64),useSemantic:boolean}],
+  ["POST", /^\/api\/semantic\/mentions$/, {query:text(1600),municipalityCode:text(7)}],
   ["POST", /^\/api\/semantic\/search$/, {query:text(2000),mode:id,municipalityCode:text(7),nonce:text(36)}],
   ["POST", /^\/api\/semantic\/index$/, {chunkId:id,nonce:text(36)}],
   ["POST", /^\/api\/semantic\/reconcile$/, {requestId:text(64),amount:integer,reference:id}],

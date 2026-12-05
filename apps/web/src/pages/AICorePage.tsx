@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api } from "../api";
+import { api, request } from "../api";
 import { EmptyState, LoadingState, PageHeader } from "../design-system";
 import type { CoreResult, PilotConfig, PilotSettings, SourceEvidence } from "../ai-core-types";
 import type { Mention, User } from "../types";
@@ -37,7 +37,7 @@ function PilotAdmin({ config, busy, onSave }: { config: PilotConfig; busy: boole
 
 export function AICorePage({ user }: { user: User }) {
   const [config, setConfig] = useState<PilotConfig | null>(null);
-  const [mentions, setMentions] = useState<Mention[]>([]);
+  const [mentions, setMentions] = useState<Pick<Mention,"id"|"title"|"municipality">[]>([]);
   const [task, setTask] = useState<"briefing" | "editorial">("briefing");
   const [mentionId, setMentionId] = useState("");
   const [query, setQuery] = useState("");
@@ -60,7 +60,14 @@ export function AICorePage({ user }: { user: User }) {
   useEffect(() => {
     if (!config?.settings.enabled) return;
     let active = true;
-    api.mentions().then(items => { if (active) setMentions(items); })
+    const id=new URLSearchParams(window.location.hash.split("?")[1]).get("mencao");
+    const selected=id && /^[A-Za-z0-9_.:-]{1,128}$/u.test(id)
+      ? request<Pick<Mention,"id"|"title"|"municipality">>("/api/semantic/mentions/"+encodeURIComponent(id)) : Promise.resolve(null);
+    Promise.all([api.mentions(),selected]).then(([items,report]) => {
+      if (!active) return;
+      setMentions(report && !items.some(item=>item.id===report.id)?[report,...items]:items);
+      if (report) setMentionId(report.id);
+    })
       .catch((error: Error) => { if (active) setFailure(error.message); });
     return () => { active = false; };
   }, [config?.settings.enabled]);
@@ -82,7 +89,7 @@ export function AICorePage({ user }: { user: User }) {
     inspection.current?.abort();
     setBusy(true); setResult(null); setFailure(""); setSource(null); setSourceFailure(""); setSourcePending(false);
     try {
-      const value = await api.generatePilot({ task, mentionId, query, includeMemory: Boolean(config?.memoryEgress && includeMemory), useSemantic: Boolean(config?.semanticEgress && includeMemory && useSemantic) }, user, controller.signal);
+      const value = await api.generatePilot({ task, mentionId, query:query.trim() || "Resuma o relato e identifique o que está confirmado e o que permanece em aberto.", includeMemory: Boolean(config?.memoryEgress && includeMemory), useSemantic: Boolean(config?.semanticEgress && includeMemory && useSemantic) }, user, controller.signal);
       if (!controller.signal.aborted) setResult({ mentionId, value });
     } catch (error) {
       if (!controller.signal.aborted) setFailure(error instanceof Error ? error.message : "Falha na geração.");
@@ -119,11 +126,11 @@ export function AICorePage({ user }: { user: User }) {
         <option value="">Selecione uma menção recente</option>
         {mentions.map(mention => <option key={mention.id} value={mention.id}>{mention.title || mention.id} · {mention.municipality || "Município não identificado"}</option>)}
       </select></label>
-      <label>Tema da análise<input placeholder="Ex.: falta de água em Parnaíba" value={query} maxLength={250} required disabled={busy} onChange={event => setQuery(event.target.value)} /></label>
+      <label>Pergunta sobre a menção (opcional)<input placeholder="Ex.: qual problema os moradores relatam?" value={query} maxLength={250} disabled={busy} onChange={event => setQuery(event.target.value)} /></label>
       {config.memoryEgress && <label className="ai-core-toggle"><input type="checkbox" checked={includeMemory} disabled={busy} onChange={event => setIncludeMemory(event.target.checked)} /> Consultar documentos institucionais autorizados para envio</label>}
       {config.semanticEgress && includeMemory && <label className="ai-core-toggle"><input type="checkbox" checked={useSemantic} disabled={busy} onChange={event => setUseSemantic(event.target.checked)} /> Usar recuperação híbrida com consulta minimizada ao provedor</label>}
-      <p className="workflow-help">O tema ajuda a localizar evidências adicionais. O Observa pode analisar o relato público coletado e indicar se há confirmação operacional disponível.</p>
-      <button className="primary-button" disabled={busy || saving || !mentionId || !query.trim()}>Gerar análise</button>
+      <p className="workflow-help">Ao gerar a análise, o Observa resume o relato, cita a fonte e indica o que tem confirmação operacional.</p>
+      <button className="primary-button" disabled={busy || saving || !mentionId}>Gerar análise</button>
     </form>}
     {(!config && !failure || busy) && <LoadingState label={busy ? "Gerando análise com evidências…" : "Carregando configurações…"} />}
     {failure && <p className="form-error" role="alert">{failure}</p>}

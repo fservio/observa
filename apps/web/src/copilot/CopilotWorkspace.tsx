@@ -5,13 +5,13 @@ import type { CoreResult } from "../ai-core-types";
 import "./copilot.css";
 
 const labels={executive:"Briefing executivo",crisis:"Análise de crise",territory:"Inteligência territorial",
-  knowledge:"Conhecimento institucional",editorial:"Minuta institucional"} as const;
+  knowledge:"Pesquisa de conhecimento",editorial:"Minuta institucional"} as const;
 type Mode=keyof typeof labels;
 const prompts:Record<Mode,string>={
   executive:"Quais alertas e prioridades merecem atenção?",
   crisis:"Quais registros de incidentes e lacunas precisam ser verificados?",
   territory:"O que a cobertura e os registros do recorte mostram?",
-  knowledge:"Qual é o prazo de vistoria previsto no protocolo?",
+  knowledge:"Quais reclamações foram registradas em Parnaíba?",
   editorial:"Prepare uma minuta interna a partir das mensagens operacionais aprovadas.",
 };
 const kinds={reported:"Relato",confirmed:"Mensagem operacional aprovada",hypothesis:"Hipótese",
@@ -28,7 +28,7 @@ const string=(x:unknown,max=8000)=>typeof x==="string"&&x.length<=max;
 const time=(x:unknown)=>typeof x==="string"&&x.length<=40&&Number.isFinite(Date.parse(x));
 function object(x:unknown): x is Record<string,unknown> {return !!x && typeof x==="object" && !Array.isArray(x);}
 const modeAllowed=(m:unknown):m is Mode=>typeof m==="string"&&Object.hasOwn(labels,m);
-const safeLink=(x:unknown)=>typeof x==="string"&&/^#\/(?:atlas\?code=22\d{5}|conhecimento\?documento=(?:[A-Za-z0-9_.-]|%[0-9A-F]{2}){1,384})$/u.test(x);
+const safeLink=(x:unknown)=>typeof x==="string"&&/^#\/(?:atlas\?code=22\d{5}|ia-core\?mencao=[A-Za-z0-9_.:%-]{1,384}|conhecimento\?documento=(?:[A-Za-z0-9_.-]|%[0-9A-F]{2}){1,384})$/u.test(x);
 function parseOptions(value:unknown):Options {
   if(!object(value)||typeof value.revision!=="string"||!/^[a-f0-9]{64}$/u.test(value.revision)||typeof value.preview!=="boolean"||
      typeof value.hybrid!=="boolean"||!Array.isArray(value.modes)||value.modes.length>5||!value.modes.every(modeAllowed)||

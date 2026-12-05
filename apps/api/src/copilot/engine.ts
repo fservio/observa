@@ -42,7 +42,7 @@ export function plan(input:Input):{task:Task;strategic:boolean;query:string;prov
     executive:"Prepare um briefing executivo sobre os registros e as lacunas do recorte.",
     crisis:"Separe mensagens operacionais confirmadas, hipóteses e verificações a fazer.",
     territory:"Descreva os indicadores territoriais observados e a cobertura conhecida.",
-    knowledge:"Resuma as referências institucionais recuperadas para revisão.",
+    knowledge:"Resuma as evidências recuperadas e atribua cada relato à sua fonte.",
     editorial:"Prepare minuta interna a partir das mensagens operacionais aprovadas.",
   };
   const normalized=input.question.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();

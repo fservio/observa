@@ -125,7 +125,7 @@ export function App() {
     voice: <VoiceCenter key={user.tenantId + ":" + user.id} />,
     editor: <EditorWorkspace key={user.tenantId + ":" + user.id} userId={user.id} />,
     copilot: <div key={user.tenantId + ":" + user.id}>
-      <CopilotWorkspace institutionalAvailable={user.institutionalAvailable} />
+      <CopilotWorkspace institutionalAvailable={user.institutionalAvailable} canSearchReports={["platform_admin","tenant_admin","operator"].includes(user.role)} />
       {user.forecastAvailable&&<ForecastWorkspace compact />}
     </div>,
     atlas: <AtlasPage key={user.tenantId + ":" + user.id + hash} semanticAvailable={user.semanticAvailable} />,

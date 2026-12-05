@@ -100,7 +100,7 @@ function Analysis({data}:{data:Exclude<Reply,{status:"insufficient"}>}) {
   </section>;
 }
 
-export function CopilotWorkspace({institutionalAvailable=false}:{institutionalAvailable?:boolean}={}) {
+export function CopilotWorkspace({institutionalAvailable=false,canSearchReports=false}:{institutionalAvailable?:boolean;canSearchReports?:boolean}={}) {
   const [options,setOptions]=useState<Options>();
   const [error,setError]=useState("");
   const refresh=useRef<AbortController|null>(null);
@@ -124,6 +124,7 @@ export function CopilotWorkspace({institutionalAvailable=false}:{institutionalAv
   },[]);
   return <div className="obs-copilot">
     <PageHeader eyebrow="Inteligência" title="Copilot" description="Consulte evidências autorizadas por especialização e município." />
+    {canSearchReports && <p><a href="#/conhecimento">Pesquisar menções monitoradas por assunto ou município</a></p>}
     {institutionalAvailable&&<p><a href="#/institutional?briefing">Abrir briefing institucional com referências autorizadas</a></p>}
     {error&&<p role="alert" className="form-error">{error}</p>}
     {!options&&!error&&<LoadingState label="Verificando permissões do Copilot…" />}

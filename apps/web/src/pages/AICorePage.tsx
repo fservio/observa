@@ -136,9 +136,9 @@ export function AICorePage({ user }: { user: User }) {
     {failure && <p className="form-error" role="alert">{failure}</p>}
     {value && <div className="ai-core-results" aria-live="polite">
       <section className="panel ai-core-panel">
-        <h2>Resultado para revisão humana</h2>
+        <h2>Análise da menção</h2>
         <p>Modelo {value.model} · Custo estimado {money.format(value.estimatedMicroUsd / 1_000_000)}</p>
-        <p>A conferência de fontes valida a versão e o trecho citado. Revise o suporte de cada afirmação, inclusive as hipóteses.</p>
+        <p>Cada citação permite abrir o trecho e conferir a versão da fonte.</p>
         {value.answer.claims.map((claim, index) => <article className="ai-core-claim" key={index}>
           <h3>{label[claim.kind]}</h3><p>{claim.text}</p>
           {claim.refs.map(ref => <blockquote key={ref.id}>
@@ -153,7 +153,7 @@ export function AICorePage({ user }: { user: User }) {
         {source && <div className="ai-core-claim"><h3>{source.kind === "public_report" ? "Publicação monitorada" : "Fonte vigente"}</h3>{source.title && <p>{source.title}{source.locator && ` · ${source.locator}`}</p>}<p>{source.text}</p>{source.url && <a href={source.url} target="_blank" rel="noopener noreferrer">Abrir publicação original</a>}</div>}
       </section>
       <List heading="Lacunas informacionais" items={value.answer.gaps} />
-      <List heading="Recomendações para revisão" items={value.answer.nextSteps} />
+      <List heading="Próximos passos sugeridos" items={value.answer.nextSteps} />
       {value.answer.draft && <section className="panel ai-core-panel"><h2>Rascunho editorial · Aguardando revisão</h2><p>{value.answer.draft}</p></section>}
     </div>}
   </div>;

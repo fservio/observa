@@ -13,14 +13,15 @@ const states = { draft:"Rascunho", approved:"Aprovada", superseded:"Substituída
 const body = (method: string, value: object): RequestInit => ({ method, body:JSON.stringify(value) });
 
 export function KnowledgePage({ user }: { user: User }) {
+  const [libraryOpen,setLibraryOpen]=useState(()=>new URLSearchParams(window.location.hash.split("?")[1]).has("documento"));
   return <div className="obs-knowledge">
     <PageHeader title="Conhecimento" />
     {["platform_admin","tenant_admin","operator"].includes(user.role) &&
       <MonitoringEvidenceSearch territorial={!!user.atlasAvailable} canAnalyze={!!user.aiCoreAvailable} />}
-    {(user.memoryAvailable || user.semanticAvailable) && <details className="panel" open={new URLSearchParams(window.location.hash.split("?")[1]).has("documento") || undefined}>
+    {(user.memoryAvailable || user.semanticAvailable) && <details className="panel" open={libraryOpen} onToggle={event=>setLibraryOpen(event.currentTarget.open)}>
       <summary>Biblioteca institucional (opcional)</summary>
-      {user.semanticAvailable && <SemanticSearch territorial={!!user.atlasAvailable} />}
-      {user.memoryAvailable && <Memory user={user} showBasicSearch={!user.semanticAvailable} />}
+      {libraryOpen && user.semanticAvailable && <SemanticSearch territorial={!!user.atlasAvailable} />}
+      {libraryOpen && user.memoryAvailable && <Memory user={user} showBasicSearch={!user.semanticAvailable} />}
     </details>}
   </div>;
 }

@@ -36,6 +36,28 @@ export async function piauiSearchContext(env: Env, iteration: number, batchSize:
     totalMunicipalities:cities.length };
 }
 
+export async function instagramSearchProfiles(env:Env, tenant:string, searchSource:string): Promise<string[]> {
+  const {results} = await env.DB.prepare(`WITH previous AS (
+      SELECT lower(h.value) AS handle, max(u.created_at) AS last_search
+      FROM collection_usage u, json_each(u.metadata_json,'$.profiles') h
+      WHERE u.tenant_id=?1 AND u.source_id=?2 AND u.provider='openai' AND u.request_count>0 AND h.type='text'
+      GROUP BY lower(h.value))
+    SELECT s.base_url FROM sources s LEFT JOIN previous p ON p.handle=lower(trim(replace(replace(
+      lower(s.base_url),'https://www.instagram.com/',''),'https://instagram.com/',''),'/'))
+    WHERE s.tenant_id=?1 AND s.type='instagram' AND s.provider='scrapfly' AND s.deleted_at IS NULL
+      AND s.status IN ('error','active')
+    ORDER BY p.last_search, (s.status='error') DESC,
+      CASE s.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,s.id`)
+    .bind(tenant,searchSource).all<{base_url:string|null}>();
+  const handles = new Set<string>();
+  for (const row of results) {
+    const handle=row.base_url?.match(/^https:\/\/(?:www\.)?instagram\.com\/([\w.]{1,30})\/?$/iu)?.[1]?.toLowerCase();
+    if(handle && !['explore','reels','reel','p','tv','accounts'].includes(handle)) handles.add(handle);
+    if(handles.size===6) break;
+  }
+  return [...handles];
+}
+
 async function readDiscoveries(env:Env, source:CollectionSource, terms:MonitoringTerm[], runId:string, managed = false) {
   const config = openaiSearchConfig(parseConfig(source.config_json));
   if (config.target === 'instagram') {
@@ -124,24 +146,24 @@ export async function collectOpenAISearch(env: Env, source: CollectionSource, al
   const count = await env.DB.prepare("SELECT SUM(request_count) AS total FROM collection_usage WHERE tenant_id = ? AND source_id = ? AND provider = 'openai'").bind(source.tenant_id, source.id).first<{ total: number }>();
   const configuredOffset = Number(parseConfig(source.config_json).managedSearchOffset ?? 0);
   const rotation = Number(count?.total ?? 1) - 1 + (managed && Number.isInteger(configuredOffset) && configuredOffset >= 0 && configuredOffset <= 260 ? configuredOffset : 0);
-  const offset = (rotation * config.maxTermsPerRun) % includes.length;
-  const rotatingTerms = Array.from({ length: Math.min(includes.length, config.maxTermsPerRun) }, (_, i) => includes[(offset + i) % includes.length]!);
-  const primaryTerms = config.target === 'instagram'
+  const anchors = config.target === 'instagram' && config.maxTermsPerRun > 1
     ? ['falta de agua', 'sem agua', 'vazamento de agua', 'esgoto a ceu aberto']
-        .map(term => includes.find(item => normalizeText(item.term) === term)).filter(term => term !== undefined)
+        .map(text => includes.find(t => normalizeText(t.term) === text)).filter(t => t !== undefined)
     : [];
-  const selected = [...new Set([...primaryTerms, ...rotatingTerms])].slice(0,config.maxTermsPerRun);
+  const reserved = Math.min(anchors.length, config.maxTermsPerRun-1);
+  const selected = Array.from({length:reserved}, (_,i) => anchors[(rotation+i)%anchors.length]!);
+  const remaining = includes.filter(t => !anchors.includes(t));
+  const width = config.maxTermsPerRun-reserved;
+  if (remaining.length) {
+    for(let i=0;i<Math.min(width,remaining.length);i++) selected.push(remaining[(rotation*width+i)%remaining.length]!);
+  }
+  for(const t of anchors) if(selected.length<config.maxTermsPerRun && !selected.includes(t)) selected.push(t);
   const query = selected.map(t => ({ term: t.term.slice(0, 200), match: t.match_type, municipality: t.municipality, territory: t.territory }));
   const start = Date.now(); let metadata: Obj = { mode: 'openai_search', outcome: 'error', costKnown: false }; let discovered = 0;
   try {
     const geography = await piauiSearchContext(env,rotation,config.municipalitiesPerRun);
-    const profiles = config.target === 'instagram' ? (await env.DB.prepare(`SELECT base_url FROM sources
-      WHERE tenant_id=? AND type='instagram' AND provider='scrapfly' AND deleted_at IS NULL AND status IN ('active','error')
-      ORDER BY CASE priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
-        last_collected_at DESC, id LIMIT 30`).bind(source.tenant_id).all<{base_url:string|null}>()).results
-      .map(row => row.base_url?.match(/^https:\/\/(?:www\.)?instagram\.com\/([\w.]+)\/?$/iu)?.[1])
-      .filter(handle => handle !== undefined) : [];
-    const profileSample = Array.from({length:Math.min(profiles.length,6)}, (_,index) => profiles[(rotation*6+index)%profiles.length]);
+    const profileSample = config.target === 'instagram' ? await instagramSearchProfiles(env, source.tenant_id, source.id) : [];
+    if (profileSample.length) metadata = {...metadata, profiles:profileSample};
     if (managed) await beginManagedSearch(env,source.tenant_id,runId);
     const response = await fetch('https://api.openai.com/v1/responses', {
       method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(90000),

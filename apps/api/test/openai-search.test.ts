@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { testDatabase } from './database';
-import { collectOpenAISearch, openaiSearchConfig, searchReferences } from '../src/collectors/openai-search';
+import { collectOpenAISearch, instagramSearchProfiles, openaiSearchConfig, searchReferences } from '../src/collectors/openai-search';
 import { collectSource } from '../src/collectors';
 import { saveAISettings } from '../src/ai-settings';
 import { listWebDiscoveries, reviewWebDiscovery } from '../src/web-discoveries';
@@ -173,4 +173,25 @@ it('dismisses without producing mentions and links an already collected URL inst
     expect(sqlite.prepare('SELECT COUNT(*) AS n FROM mentions').get()?.n).toBe(1);
     expect((await listWebDiscoveries(env, 'a', 'dismissed')).length).toBe(1);
   } finally { sqlite.close(); }
+});
+
+it('rotates discovery across the whole tenant fleet, including failing profiles beyond the first thirty', async()=>{
+  const {env,sqlite}=fixture();
+  try {
+    const insert=sqlite.prepare("INSERT INTO sources(id,tenant_id,type,provider,name,base_url,status) VALUES(?,?,'instagram','scrapfly','Perfil',?,?)");
+    for(let n=0;n<38;n++) insert.run("profile_"+n,"a","https://www.instagram.com/perfil"+n+"/",n===35?"error":"active");
+    insert.run("other","b","https://www.instagram.com/foreign/","error");
+    insert.run("paused","a","https://www.instagram.com/paused/","paused");
+    const covered=new Set<string>();
+    for(let i=0;i<7;i++){
+      const profiles=await instagramSearchProfiles(env,'a','s');
+      expect(profiles).toHaveLength(6);
+      if(i===0) expect(profiles).toContain("perfil35");
+      for(const profile of profiles) covered.add(profile);
+      sqlite.prepare("INSERT INTO collection_usage(id,tenant_id,source_id,run_id,provider,request_count,metadata_json) VALUES(?,'a','s','r','openai',1,?)")
+        .run("batch_"+i,JSON.stringify({profiles}));
+    }
+    expect(covered.size).toBe(38);
+    expect(covered.has("foreign")||covered.has("paused")).toBe(false);
+  } finally {sqlite.close();}
 });

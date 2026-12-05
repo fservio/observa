@@ -1,5 +1,5 @@
 import { resolveAIEnv } from "./ai-settings";
-import { MODELS } from "./ai-core/config";
+import { PRICE_VERSION, TEXT_MODEL } from "./ai-core/config";
 import { minimizePublicMessage } from "./ai-core/source";
 import { applyClassificationPolicy, CLASSIFICATION_POLICY_VERSION, normalizeComparable } from "./classification-policy";
 import { createSafetyIdentifier } from "./classification-service";
@@ -13,8 +13,8 @@ import { hasWeakPublicationTitle } from "./nexus/engine";
 import { classifyComplaint, OpenAIHttpError } from "./openai";
 import type { Env, HistoricalRecoveryMessage, MonitoringTerm } from "./types";
 
-const model = MODELS[0];
-const priceVersion = "obs027b-gpt54mini-standard";
+const model = TEXT_MODEL;
+const historicalPriceVersion = "obs027b-" + PRICE_VERSION;
 const zeroPressure = {mentions1h:0, mentions2h:0, mentions6h:0, uniqueAuthors1h:0, uniqueAuthors2h:0,
   uniqueAuthors6h:0, sources6h:0, baselineDailyAverage:0};
 const reserveMicros = 6_000;
@@ -213,7 +213,7 @@ export async function processHistoricalRecovery(env:Env, job:HistoricalRecoveryM
             OR EXISTS(SELECT 1 FROM managed_capture_evidence c WHERE c.tenant_id=m.tenant_id AND c.mention_id=m.id AND c.source_id=m.source_id))))
         AND (i.source_mode='radar' OR e.cents+(?2*q.cents_per_usd+999999)/1000000<=?9)
         AND (b.used_cents+(?2*q.cents_per_usd+999999)/1000000)*100<=b.cap_cents*90
-      ON CONFLICT(tenant_id,service,request_id) DO NOTHING`).bind(requestId,reserveMicros,row.source_mode==="radar"?"obs027b-radar-classification":priceVersion,
+      ON CONFLICT(tenant_id,service,request_id) DO NOTHING`).bind(requestId,reserveMicros,row.source_mode === "historical" ? historicalPriceVersion : PRICE_VERSION,
         tenant,mention,token,row.attempts,started,reserveCapCents,Number(radarExecutionAllowed(env))),
     env.DB.prepare(`UPDATE historical_recovery_items SET state='processing',attempts=?,lease_ms=?
       WHERE tenant_id=? AND mention_id=? AND lease_token=? AND state='dispatched' AND changes()=1`)

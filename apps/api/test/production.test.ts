@@ -183,17 +183,17 @@ it("fails closed without a production reservation and consumes each metered hold
 
 it("checks the encrypted tenant credential through model metadata only",async()=>{
   const {env,sqlite}=testDatabase();
-  Object.assign(env,flags,{OPENAI_MODEL:"gpt-5.4-mini"});
+  Object.assign(env,flags,{OPENAI_MODEL:"gpt-6.1-terra"});
   sqlite.exec("UPDATE users SET role='tenant_admin' WHERE id='user-a'");
   try{
-    await saveAISettings(env,"a","user-a",{model:"gpt-5.4-mini",enabled:true,apiKey:"qa-tenant-key"});
+    await saveAISettings(env,"a","user-a",{model:"gpt-6.1-terra",enabled:true,apiKey:"qa-tenant-key"});
     const transport=vi.fn(async (url:URL|string|Request,init?:RequestInit)=>{
       expect(url).toBe("https://api.openai.com/v1/models");
       expect(init?.method).toBe("GET");
       expect(init?.body).toBeUndefined();
       expect(init?.redirect).toBe("manual");
       expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer qa-tenant-key");
-      return Response.json({data:[{id:"gpt-5.4-mini"},{id:"gpt-transcribe"},{id:"private-ft-model"}]});
+      return Response.json({data:[{id:"gpt-6.1-terra"},{id:"gpt-transcribe"},{id:"private-ft-model"}]});
     });
     vi.stubGlobal("fetch",transport);
     const session=await createSession(env,"user-a");
@@ -201,8 +201,8 @@ it("checks the encrypted tenant credential through model metadata only",async()=
       "CF-Connecting-IP":"127.0.0.1",Cookie:"observa_session="+session,"Content-Type":"application/json"},body:"{}"});
     const response=await app.fetch(request,env);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ok:true,mode:"catalog",model:"gpt-5.4-mini",selectedAvailable:true,
-      availableModels:["gpt-5.4-mini","gpt-transcribe"]});
+    expect(await response.json()).toEqual({ok:true,mode:"catalog",model:"gpt-6.1-terra",selectedAvailable:true,
+      availableModels:["gpt-6.1-terra","gpt-transcribe"]});
     expect(transport).toHaveBeenCalledOnce();
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM ai_runs").get()).toMatchObject({n:0});
   }finally{vi.unstubAllGlobals();sqlite.close();}

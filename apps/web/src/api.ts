@@ -181,7 +181,7 @@ export const api = {
     return request(`/api/operations/jobs/${encodeURIComponent(id)}/retry`, { method: 'POST', body: '{}' });
   },
   async aiSettings(): Promise<AISettings> {
-    if (demoMode) return { model: "gpt-5.4-mini", enabled: false, configured: false, credentialSource: "none", vaultReady: false, updatedAt: null };
+    if (demoMode) return { model: "gpt-6.1-terra", enabled: false, configured: false, credentialSource: "none", vaultReady: false, updatedAt: null };
     return request("/api/settings/openai");
   },
   async saveAISettings(input: { model: string; enabled: boolean; apiKey?: string }): Promise<AISettings> {

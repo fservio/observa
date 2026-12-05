@@ -39,7 +39,7 @@ function fixture(preview=true){
     ('other','b','Outro tenant','o@example.test','fixture','tenant_admin',1);
     INSERT INTO atlas_service_grants SELECT 'a',id,'${city}',${now-10000},${now+200000},0,'synthetic' FROM users WHERE tenant_id='a';
     INSERT INTO ai_core_tenant_settings (tenant_id,enabled,daily_micro_usd,routine_model,strategic_model,updated_by)
-      VALUES('a',1,8000,'${MODELS[0].id}','${MODELS[1].id}','user-a');`);
+      VALUES('a',1,8000,'${MODELS[0].id}','${MODELS[0].id}','user-a');`);
   return {...db,jobs,objects};
 }
 type Fixture=ReturnType<typeof fixture>;

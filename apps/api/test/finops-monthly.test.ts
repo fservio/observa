@@ -34,7 +34,7 @@ it("uses official selling PTAX, refuses USD with no quote and consumes a valid h
   const {sqlite,env}=setup();
   try {
     const add=sqlite.prepare(`INSERT INTO ai_core_runs(tenant_id,day,request_id,state,reserved_micro_usd,charged_micro_usd,model,task,price_version,policy_version,actor_id)
-      VALUES ('a','2099-01-01',?,'reserved',150000,150000,'gpt-5.4-mini-2026-03-17','briefing','fixture','fixture','user-a')`);
+      VALUES ('a','2099-01-01',?,'reserved',150000,150000,'gpt-6.1-terra','briefing','fixture','fixture','user-a')`);
     expect(()=>add.run("no-rate")).toThrow("finops_rate_unavailable");
     const fixed=Date.parse("2026-12-06T21:00:00Z");
     await refreshPtax(env,fixed,async(input,init)=>{

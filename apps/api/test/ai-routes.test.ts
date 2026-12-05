@@ -83,7 +83,7 @@ it("makes the production draft writable after metered dispatch and masks contact
     sqlite.exec(`INSERT INTO mentions(id,tenant_id,content,content_hash,channel)
       VALUES('public','a','Falta de água em Picos. Contato: pessoa@example.test ou (89) 99999-1234.', 'hash','instagram');`);
     sqlite.exec("UPDATE users SET role='operator' WHERE id='user-a'");
-    await saveAISettings(env,"a","user-a",{enabled:true,model:"gpt-5.4-mini",apiKey:"fixture"});
+    await saveAISettings(env,"a","user-a",{enabled:true,model:"gpt-6.1-terra",apiKey:"fixture"});
     const session = await createSession(env,"user-a");
     const send = () => worker.fetch(new Request(env.WEB_ORIGIN+"/api/ai/draft",{
       method:"POST",headers:{Origin:env.WEB_ORIGIN,Cookie:sessionCookie(session,env),"Content-Type":"application/json","CF-Connecting-IP":"192.0.2.10"},

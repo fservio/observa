@@ -1,3 +1,4 @@
+import { TEXT_MODEL } from "./ai-core/config";
 import { encryptCredentials, decryptCredentials } from "./credentials";
 import { HttpError } from "./http";
 import type { Env } from "./types";
@@ -19,7 +20,7 @@ export async function getAISettings(env: Env, tenantId: string) {
   const row = await readSettings(env, tenantId);
   const source=row?.ciphertext?"cms":env.APP_ENV!=="production"&&env.OPENAI_API_KEY?"server":"none";
   return {
-    model: row?.model ?? env.OPENAI_MODEL ?? "gpt-5.4-mini",
+    model: env.APP_ENV === "production" ? TEXT_MODEL.id : row?.model ?? env.OPENAI_MODEL ?? TEXT_MODEL.id,
     enabled: row ? Boolean(row.enabled) : true,
     configured: source!=="none",
     credentialSource: source,
@@ -44,6 +45,9 @@ export function validateAISettings(input: { model?: unknown; enabled?: unknown; 
 
 export async function saveAISettings(env: Env, tenantId: string, actorId: string, body: Parameters<typeof validateAISettings>[0]) {
   const input = validateAISettings(body);
+  if (env.APP_ENV === "production" && input.model !== TEXT_MODEL.id) {
+    throw new HttpError(400, `O modelo de texto configurado para esta instalação é ${TEXT_MODEL.id}.`, "invalid_model");
+  }
   const encrypted = input.apiKey ? await encryptCredentials(env, tenantId, "openai", { apiKey: input.apiKey }) : null;
   await env.DB.prepare(`INSERT INTO tenant_ai_settings
     (tenant_id, model, enabled, ciphertext, initialization_vector, updated_by)
@@ -61,5 +65,5 @@ export async function resolveAIEnv(env: Env, tenantId: string): Promise<Env> {
   if (row && !row.enabled) throw new HttpError(503, "A IA está desativada nas configurações.", "ai_disabled");
   const credentials = row?.ciphertext && row.initialization_vector
     ? await decryptCredentials(env, tenantId, "openai", row.ciphertext, row.initialization_vector) : null;
-  return { ...env, OPENAI_MODEL: row?.model ?? env.OPENAI_MODEL, OPENAI_API_KEY: credentials?.apiKey ?? (env.APP_ENV==="production" ? undefined : env.OPENAI_API_KEY) };
+  return { ...env, OPENAI_MODEL: env.APP_ENV === "production" ? TEXT_MODEL.id : row?.model ?? env.OPENAI_MODEL ?? TEXT_MODEL.id, OPENAI_API_KEY: credentials?.apiKey ?? (env.APP_ENV==="production" ? undefined : env.OPENAI_API_KEY) };
 }

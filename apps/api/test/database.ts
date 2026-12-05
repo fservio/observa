@@ -28,5 +28,5 @@ export function testDatabase() {
   } as unknown as D1Database;
   sqlite.exec(`INSERT INTO tenants (id, slug, name) VALUES ('a', 'a', 'A'), ('b', 'b', 'B');
     INSERT INTO users (id, tenant_id, name, email, password_hash, role) VALUES ('user-a', 'a', 'Técnico', 'a@example.test', 'not-used', 'technician');`);
-  return { sqlite, env: { DB, COLLECTION_ENABLED: "true", OPENAI_MODEL: "gpt-5.4-mini", CREDENTIALS_ENCRYPTION_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" } as Env };
+  return { sqlite, env: { DB, COLLECTION_ENABLED: "true", OPENAI_MODEL: "gpt-6.1-terra", CREDENTIALS_ENCRYPTION_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" } as Env };
 }

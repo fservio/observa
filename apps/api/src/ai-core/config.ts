@@ -3,12 +3,10 @@ import { HttpError } from "../http";
 import type { AuthUser, Env } from "../types";
 import type { Config, Model } from "./core";
 
-export const PRICE_VERSION = "openai-standard-2026-12-02";
+export const PRICE_VERSION = "openai-terra-standard-2026-12-04";
 export const POLICY_VERSION = "observa-analysis-v2";
-export const MODELS = [
-  { id: "gpt-5.4-mini-2026-03-17", inputUsdPerMillion: .75, outputUsdPerMillion: 4.5, maxOutput: 1200 },
-  { id: "gpt-5.5-2026-04-23", inputUsdPerMillion: 5, outputUsdPerMillion: 30, maxOutput: 1600 },
-] as const satisfies readonly Model[];
+export const TEXT_MODEL = { id: "gpt-6.1-terra", inputUsdPerMillion: 1, outputUsdPerMillion: 5, maxOutput: 1600 } as const satisfies Model;
+export const MODELS = [TEXT_MODEL] as const;
 const model = (id: string | undefined) => MODELS.find(item => item.id === id);
 const MAX_BUDGET = 1_000_000_000;
 

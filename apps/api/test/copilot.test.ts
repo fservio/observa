@@ -28,7 +28,7 @@ function fixture(preview=true){
     ('reader','a','Revisora','r@example.test','fixture','tenant_admin',1),
     ('other','b','Outra','b@example.test','fixture','platform_admin',1);
     INSERT INTO ai_core_tenant_settings(tenant_id,enabled,daily_micro_usd,routine_model,strategic_model,updated_by)
-      VALUES ('a',1,500000,'${MODELS[0].id}','${MODELS[1].id}','user-a');
+      VALUES ('a',1,500000,'${MODELS[0].id}','${MODELS[0].id}','user-a');
     INSERT INTO copilot_mode_policy VALUES
       ('a','knowledge',1,'fixture-approved'),('a','territory',1,'fixture-approved'),
       ('a','crisis',1,'fixture-approved'),('a','executive',1,'fixture-approved'),('a','editorial',1,'fixture-approved');
@@ -158,7 +158,7 @@ it("reserves and settles the real shared ledger and makes repeat submissions ide
     expect(result).toMatchObject({status:"answered",result:{requiresHumanReview:true,answer:{claims:[{kind:"institutional_reference"}]}}});
     expect((await invoke(db,token,"/ask",input)).status).toBe(429);
     expect(fetcher).toHaveBeenCalledTimes(1);
-    expect((await listPilotUsage(env.DB,"a")).totals).toMatchObject({charged:165,pending:0});
+    expect((await listPilotUsage(env.DB,"a")).totals).toMatchObject({charged:200,pending:0});
     expect(sqlite.prepare("SELECT active FROM copilot_operations").get()?.active).toBe(0);
     expect(JSON.stringify(sqlite.prepare("SELECT metadata_json FROM audit_logs WHERE entity_type='copilot'").all())).not.toContain("MARCADOR-PRIVADO");
   }finally{vi.unstubAllGlobals();sqlite.close();}

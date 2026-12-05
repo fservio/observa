@@ -211,7 +211,7 @@ it("checks the release gate, a linked tenant object, and a live egress grant on 
     sqlite.exec(`INSERT INTO mentions(id,tenant_id,content,content_hash,channel) VALUES
       ('mention-a','a','Menção sintética','fixture-a','rss'),('mention-b','b','Menção externa','fixture-b','rss');
       INSERT INTO ai_core_tenant_settings(tenant_id,enabled,daily_micro_usd,routine_model,strategic_model,updated_by)
-      VALUES('a',1,100000,'gpt-5.4-mini-2026-03-17','gpt-5.4-mini-2026-03-17','user-a')`);
+      VALUES('a',1,100000,'gpt-6.1-terra','gpt-6.1-terra','user-a')`);
     const chunk=sqlite.prepare("SELECT id FROM memory_chunks WHERE version_id=?").get(draft.versionId)?.id;
     const cite=(id:string)=>"/api/ai-core/evidence/"+id+"/memory%3A"+chunk+"?version="+draft.versionId;
     Object.assign(env,{AI_CORE_ENABLED:"true",MEMORY_ENABLED:"true",MEMORY_AI_EGRESS_ENABLED:"true"});

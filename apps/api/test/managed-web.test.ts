@@ -13,7 +13,7 @@ it("runs a metered general search once and preserves citations as candidates", a
     Object.assign(env, {APP_ENV:"production",PRODUCTION_INTERNAL_ENABLED:"true",
       FINOPS_METERED_EGRESS_ENABLED:"true",SHIELD_CLOUDFLARE_INGRESS:"true",COLLECTION_ENABLED:"false",
       WEB_ORIGIN:"https://observa.example.test",COLLECTION_QUEUE:{send:async (job:CollectionMessage)=>{sent.push(job);}}});
-    await saveAISettings(env,"a","user-a",{enabled:true,model:"gpt-5.4-mini",apiKey:"fixture"});
+    await saveAISettings(env,"a","user-a",{enabled:true,model:"gpt-6.1-terra",apiKey:"fixture"});
     sqlite.exec(`INSERT INTO sources(id,tenant_id,type,provider,name,status) VALUES('general','a','website','openai','Busca Geral','active');
       INSERT INTO monitoring_terms(id,tenant_id,term,action,match_type,channels_json,status) VALUES
       ('water','a','falta de Ã¡gua','include','phrase','["all"]','active');
@@ -22,7 +22,7 @@ it("runs a metered general search once and preserves citations as candidates", a
       INSERT INTO managed_web_program VALUES('a',1);`);
     vi.stubGlobal("fetch",vi.fn(async (url:string, init:RequestInit) => {
       expect(url).toBe("https://api.openai.com/v1/responses");
-      expect(JSON.parse(String(init.body))).toMatchObject({model:"gpt-5.4-mini-2026-03-17",max_tool_calls:2});
+      expect(JSON.parse(String(init.body))).toMatchObject({model:"gpt-6.1-terra",max_tool_calls:2});
       expect(sqlite.prepare("SELECT count(*) AS n FROM finops_meter_dispatches").get()).toEqual({n:1});
       return Response.json({status:"completed",usage:{input_tokens:300,output_tokens:100},output:[
         {type:"web_search_call",status:"completed",action:{sources:[{url:"https://www.pi.gov.br/noticia-sobre-abastecimento",title:"Abastecimento no PiauÃ­"}]}}
@@ -48,7 +48,7 @@ it.each(["running", "paused"])("hands verified Instagram links to Scrapfly only 
     Object.assign(env, {APP_ENV:"production",PRODUCTION_INTERNAL_ENABLED:"true",FINOPS_METERED_EGRESS_ENABLED:"true",
       SHIELD_CLOUDFLARE_INGRESS:"true",COLLECTION_ENABLED:"false",WEB_ORIGIN:"https://observa.example.test",
       COLLECTION_QUEUE:{send:async (job:CollectionMessage)=>{sent.push(job);}}});
-    await saveAISettings(env,"a","user-a",{enabled:true,model:"gpt-5.4-mini",apiKey:"fixture"});
+    await saveAISettings(env,"a","user-a",{enabled:true,model:"gpt-6.1-terra",apiKey:"fixture"});
     await saveSharedScrapfly(env,"a","user-a",{apiKey:"fixture"});
     sqlite.exec(`INSERT INTO sources(id,tenant_id,type,provider,name,status,base_url) VALUES
       ('emissora','a','instagram','scrapfly','Emissora','active','https://www.instagram.com/emissora/');

@@ -1,4 +1,4 @@
-import { MODELS } from "../ai-core/config";
+import { PRICE_VERSION, TEXT_MODEL } from "../ai-core/config";
 import { HttpError } from "../http";
 import { testOpenAI } from "../openai";
 import { OpenAIEmbeddingProvider } from "../semantic/openai-provider";
@@ -10,14 +10,14 @@ export async function paidOpenAIProbe(env: Env, user: AuthUser, probe: "text" | 
   const text = probe === "text";
   const service = text ? "openai" : "embedding";
   const capMicroUsd = text ? 10_000 : 1_000;
-  const model = text ? MODELS[0].id : "text-embedding-3-small";
+  const model = text ? TEXT_MODEL.id : "text-embedding-3-small";
   const hold = await env.DB.prepare(`INSERT INTO finops_meter_entries(
     tenant_id,service,request_id,reserved_micro_usd,cents_per_usd,rate_reference,price_version)
-    SELECT ?,?, 'provider-probe:'||b.month,?,p.cents_per_usd,'PTAX:'||p.quote_day,'OBS-026D-provider-probe'
+    SELECT ?,?, 'provider-probe:'||b.month,?,p.cents_per_usd,'PTAX:'||p.quote_day,?
     FROM finops_monthly_balance b CROSS JOIN finops_active_ptax p
     WHERE b.used_cents*100 < b.cap_cents*90 AND (b.used_cents+(?*p.cents_per_usd+999999)/1000000)*100 <= b.cap_cents*90
     ON CONFLICT(tenant_id,service,request_id) DO NOTHING RETURNING id,request_id,cents_per_usd`)
-    .bind(user.tenantId, service, capMicroUsd, capMicroUsd)
+    .bind(user.tenantId, service, capMicroUsd, text ? PRICE_VERSION : "OBS-026D-provider-probe", capMicroUsd)
     .first<{id:number;request_id:string;cents_per_usd:number}>();
   if (!hold) throw new HttpError(409, "Teste já reservado neste mês ou sem saldo e cotação disponíveis.", "finops_probe_unavailable");
   await claimMeteredDispatch(env,user.tenantId,service,hold.request_id);
@@ -35,8 +35,8 @@ export async function paidOpenAIProbe(env: Env, user: AuthUser, probe: "text" | 
       });
       usage = {input:result.tokens,output:0};
     }
-    if (usage) estimate = Math.ceil(usage.input * (text ? MODELS[0].inputUsdPerMillion : .02)
-      + usage.output * MODELS[0].outputUsdPerMillion);
+    if (usage) estimate = Math.ceil(usage.input * (text ? TEXT_MODEL.inputUsdPerMillion : .02)
+      + usage.output * TEXT_MODEL.outputUsdPerMillion);
   } finally {
     await env.DB.prepare(`UPDATE finops_obligations SET state='uncertain',
       cents=MAX(cents,?),evidence=?,recorded_ms=CAST(unixepoch('subsec')*1000 AS INTEGER)

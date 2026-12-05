@@ -1,4 +1,5 @@
 import {readBoundedJson} from "./shield/perimeter";
+import { TEXT_MODEL } from "./ai-core/config";
 import { EVIDENCE_INSTRUCTIONS, modelPolicy } from "./shield/governance";
 import { HttpError } from "./http";
 import type { ComplaintClassification, DraftedResponse, Env } from "./types";
@@ -53,7 +54,7 @@ async function structuredResponse<T>(
     throw new HttpError(503, "A integração com a OpenAI ainda não foi configurada.", "ai_not_configured");
   }
 
-  const model = env.OPENAI_MODEL || "gpt-5.4-mini";
+  const model = env.OPENAI_MODEL || TEXT_MODEL.id;
   const clientRequestId = parameters.requestId ?? crypto.randomUUID();
   const policy = modelPolicy(parameters.schemaName === "drafted_response" ? "draft" : "classify");
   const controller = new AbortController();
@@ -74,7 +75,7 @@ async function structuredResponse<T>(
       store: policy.store,
       tools: policy.tools,
       max_output_tokens: parameters.maxOutputTokens ?? policy.maxOutputTokens,
-      ...(parameters.maxOutputTokens ? {service_tier:"default",reasoning:{effort:"none"}} : {}),
+      ...(model === TEXT_MODEL.id || parameters.maxOutputTokens ? {service_tier:"default",reasoning:{effort:"none"}} : {}),
       safety_identifier: parameters.safetyIdentifier,
       instructions: parameters.instructions + "\n" + EVIDENCE_INSTRUCTIONS,
       input: parameters.input,

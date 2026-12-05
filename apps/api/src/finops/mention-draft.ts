@@ -1,4 +1,4 @@
-import { MODELS } from "../ai-core/config";
+import { PRICE_VERSION, TEXT_MODEL } from "../ai-core/config";
 import { minimizePublicMessage } from "../ai-core/source";
 import { HttpError } from "../http";
 import { draftResponse } from "../openai";
@@ -18,14 +18,14 @@ export async function generateMeteredMentionDraft(
   }
 
   const reserve = 30_000;
-  const model = MODELS[0];
+  const model = TEXT_MODEL;
   const hold = await env.DB.prepare(`INSERT INTO finops_meter_entries(
     tenant_id,service,request_id,reserved_micro_usd,cents_per_usd,rate_reference,price_version)
-    SELECT ?1,'openai',?2,?3,q.cents_per_usd,'PTAX:'||q.quote_day,'mention-draft-mini'
+    SELECT ?1,'openai',?2,?3,q.cents_per_usd,'PTAX:'||q.quote_day,?4
     FROM finops_monthly_balance b CROSS JOIN finops_active_ptax q
     WHERE (b.used_cents+(?3*q.cents_per_usd+999999)/1000000)*100<=b.cap_cents*90
     ON CONFLICT(tenant_id,service,request_id) DO NOTHING RETURNING id,cents_per_usd`)
-    .bind(user.tenantId,requestId,reserve).first<{id:number;cents_per_usd:number}>();
+    .bind(user.tenantId,requestId,reserve,PRICE_VERSION).first<{id:number;cents_per_usd:number}>();
   if (!hold) throw new HttpError(429, "A geração atingiu o limite disponível. Tente novamente mais tarde.", "draft_budget_unavailable");
 
   let dispatched = false;

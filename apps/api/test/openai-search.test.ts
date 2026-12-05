@@ -90,7 +90,7 @@ it('uses source citations only and rejects unsafe links and malformed limits', (
 it('uses the tenant vault, persists candidates outside BI and avoids double usage and duplicate discoveries', async () => {
   const { env, sqlite } = fixture();
   try {
-    await saveAISettings(env, 'a', 'user-a', { model: 'gpt-5.4-mini', apiKey: 'tenant-key', enabled: true });
+    await saveAISettings(env, 'a', 'user-a', { model: 'gpt-6.1-terra', apiKey: 'tenant-key', enabled: true });
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
       expect(url).toBe('https://api.openai.com/v1/responses');
       expect((init.headers as Record<string, string>).Authorization).toBe('Bearer tenant-key');
@@ -135,7 +135,7 @@ it('rejects incomplete searches, missing credentials and disabled AI; rotates ap
     await expect(collectOpenAISearch(env, oneTerm, terms, 'r')).rejects.toThrow('incompleta');
     delete env.OPENAI_API_KEY;
     await expect(collectOpenAISearch(env, source, terms, 'r')).rejects.toThrow('Configure a chave');
-    await saveAISettings(env, 'a', 'user-a', { model: 'gpt-5.4-mini', enabled: false, apiKey: 'test' });
+    await saveAISettings(env, 'a', 'user-a', { model: 'gpt-6.1-terra', enabled: false, apiKey: 'test' });
     await expect(collectOpenAISearch(env, source, terms, 'r')).rejects.toThrow('desativada');
   } finally { sqlite.close(); }
 });

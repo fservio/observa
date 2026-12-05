@@ -1,3 +1,4 @@
+import { PRICE_VERSION, TEXT_MODEL } from "./ai-core/config";
 import { claimMeteredDispatch, meteredEnvironment } from "./finops/dispatch";
 import type { Env } from "./types";
 
@@ -21,10 +22,10 @@ export async function scheduleManagedWeb(env: Env, tenantId: string) {
     const paid = row.provider === "openai";
     const statements = [];
     if (paid) statements.push(env.DB.prepare(`INSERT INTO finops_meter_entries(tenant_id,service,request_id,reserved_micro_usd,cents_per_usd,rate_reference,price_version)
-      SELECT p.tenant_id,'openai',?1,?2,q.cents_per_usd,'PTAX:'||q.quote_day,'managed-web-search-mini'
+      SELECT p.tenant_id,'openai',?1,?2,q.cents_per_usd,'PTAX:'||q.quote_day,?4
       FROM managed_web_program p CROSS JOIN finops_monthly_balance b CROSS JOIN finops_active_ptax q
       WHERE p.tenant_id=?3 AND p.enabled=1 AND (b.used_cents+(?2*q.cents_per_usd+999999)/1000000)*100<=b.cap_cents*90
-      ON CONFLICT(tenant_id,service,request_id) DO NOTHING`).bind(id,searchReserveMicros,tenantId));
+      ON CONFLICT(tenant_id,service,request_id) DO NOTHING`).bind(id,searchReserveMicros,tenantId,PRICE_VERSION));
     statements.push(
       env.DB.prepare(`INSERT OR IGNORE INTO collection_runs (id,tenant_id,trigger_type,status,source_count)
         SELECT ?1,?2,'scheduled','queued',1 WHERE EXISTS(SELECT 1 FROM managed_web_program WHERE tenant_id=?2 AND enabled=1)
@@ -53,13 +54,16 @@ export async function closeManagedWeb(env: Env, tenantId: string, jobId: string)
       FROM finops_meter_entries m LEFT JOIN finops_meter_dispatches d ON d.meter_id=m.id
       WHERE m.tenant_id=?1 AND m.service='openai' AND m.request_id=?2
     ), usage AS (
-      SELECT SUM((json_extract(metadata_json,'$.inputTokens')*0.75)+(json_extract(metadata_json,'$.outputTokens')*4.5)
-        +10000*json_extract(metadata_json,'$.toolCalls')) AS micros
+      SELECT SUM(CASE json_extract(metadata_json,'$.model')
+        WHEN ?3 THEN json_extract(metadata_json,'$.inputTokens')*?4+json_extract(metadata_json,'$.outputTokens')*?5
+        -- Keep the recorded rate for searches performed before the model switch.
+        WHEN 'gpt-5.4-mini-2026-03-17' THEN json_extract(metadata_json,'$.inputTokens')*0.75+json_extract(metadata_json,'$.outputTokens')*4.5
+        END+10000*json_extract(metadata_json,'$.toolCalls')) AS micros
       FROM collection_usage WHERE tenant_id=?1 AND run_id=?2 AND provider='openai' AND request_count>0
     )
     UPDATE finops_obligations SET state=CASE WHEN (SELECT sent FROM reservation) IS NULL THEN 'released' ELSE 'uncertain' END,
       cents=CASE WHEN (SELECT sent FROM reservation) IS NULL THEN 0
         ELSE MAX(cents,COALESCE(CAST(ceil((SELECT micros FROM usage)*(SELECT cents_per_usd FROM reservation)/1000000) AS INTEGER),0)) END,
       recorded_ms=CAST(unixepoch('subsec')*1000 AS INTEGER)
-    WHERE tenant_id=?1 AND state='reserved' AND id=(SELECT 'meter:'||id FROM reservation)`).bind(tenantId,jobId).run();
+    WHERE tenant_id=?1 AND state='reserved' AND id=(SELECT 'meter:'||id FROM reservation)`).bind(tenantId,jobId,TEXT_MODEL.id,TEXT_MODEL.inputUsdPerMillion,TEXT_MODEL.outputUsdPerMillion).run();
 }

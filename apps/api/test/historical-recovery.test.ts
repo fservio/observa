@@ -15,7 +15,7 @@ async function fixture() {
   const {env,sqlite}=testDatabase();
   Object.assign(env,{APP_ENV:"production",PRODUCTION_INTERNAL_ENABLED:"true",SHIELD_CLOUDFLARE_INGRESS:"true",
     WEB_ORIGIN:"https://observa.example.test",FINOPS_METERED_EGRESS_ENABLED:"true",HISTORICAL_RECOVERY_ENABLED:"true"});
-  await saveAISettings(env,"a","user-a",{enabled:true,model:"gpt-5.4-mini",apiKey:"test-recovery-key"});
+  await saveAISettings(env,"a","user-a",{enabled:true,model:"gpt-6.1-terra",apiKey:"test-recovery-key"});
   sqlite.exec(`INSERT INTO finops_monthly_policy VALUES('observa',40000,0,'OBS-026D');
     INSERT INTO finops_ptax VALUES('2026-12-03',0,CAST(unixepoch('subsec')*1000 AS INTEGER)+3600000,5606500,645,'BCB/PTAX/USD/venda',0);
     INSERT INTO historical_recovery_program VALUES('a','pilot','OBS-027B',0);
@@ -52,7 +52,7 @@ it("runs the pilot within a single shared reservation and preserves the underlyi
     expect(sqlite.prepare("SELECT classification_status,content,municipality,municipality_code FROM mentions WHERE id='pilot'").get())
       .toEqual({classification_status:"completed",content:body,municipality:"Teresina",municipality_code:"2211001"});
     expect(sqlite.prepare("SELECT classification_status FROM mentions WHERE id='not-yet'").get()).toEqual({classification_status:"failed"});
-    expect(await recoveryOverview(env,"a")).toMatchObject({phase:"pilot",exposure:4,attempts:{total:1,estimate:765},
+    expect(await recoveryOverview(env,"a")).toMatchObject({phase:"pilot",exposure:4,attempts:{total:1,estimate:900},
       counts:[{state:"completed",total:1},{state:"pending",total:1}]});
   }finally{vi.unstubAllGlobals();sqlite.close();}
 });

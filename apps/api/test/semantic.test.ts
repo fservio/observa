@@ -30,8 +30,8 @@ function fixture() {
     ('reader','a','Revisora','review@example.test','fixture','tenant_admin',1),
     ('user-b','b','Outra','outro@example.test','fixture','platform_admin',1);
     INSERT INTO ai_core_tenant_settings(tenant_id,enabled,daily_micro_usd,routine_model,strategic_model,updated_by)
-    VALUES('a',1,100000,'${MODELS[0].id}','${MODELS[1].id}','user-a'),
-    ('b',1,100000,'${MODELS[0].id}','${MODELS[1].id}','user-b');
+    VALUES('a',1,100000,'${MODELS[0].id}','${MODELS[0].id}','user-a'),
+    ('b',1,100000,'${MODELS[0].id}','${MODELS[0].id}','user-b');
     INSERT INTO semantic_policy VALUES ('a',1,1,'fixture-approved'),('b',1,1,'fixture-approved');
     INSERT INTO atlas_service_grants VALUES ('a','user-a','2211001',${now-10},${now+100000},0,'fixture-authorized');`);
   const seed=(tenant:string,actor:string,reviewer:string,doc:string,chunk:string,version:string,message:string,egress:number)=>{

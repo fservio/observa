@@ -3,6 +3,7 @@ import {
   CLASSIFICATION_POLICY_VERSION,
   normalizeComparable,
 } from "./classification-policy";
+import { TEXT_MODEL } from "./ai-core/config";
 import { municipalityKey, resolveMunicipality } from "./geography";
 import { classifyComplaint } from "./openai";
 import { resolveAIEnv } from "./ai-settings";
@@ -305,7 +306,7 @@ export async function classifyStoredMention(
         runId,
         tenantId,
         actorId,
-        env.OPENAI_MODEL || "gpt-5.4-mini",
+        env.OPENAI_MODEL || TEXT_MODEL.id,
         CLASSIFICATION_POLICY_VERSION,
         mentionId,
         Date.now() - started,

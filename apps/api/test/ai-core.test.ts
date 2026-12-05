@@ -29,7 +29,7 @@ function seed({ env, sqlite }: DB) {
   const link = sqlite.prepare("INSERT INTO mention_incident_links (mention_id, incident_id, tenant_id, updated_by) VALUES (?, ?, ?, ?)");
   link.run("mention-a", "incident-a", "a", "user-a");
   link.run("mention-b", "incident-b", "b", "user-b");
-  sqlite.prepare("INSERT INTO ai_core_tenant_settings VALUES ('a',1,200000,?,?, 'user-a', CURRENT_TIMESTAMP)").run(model, MODELS[1].id);
+  sqlite.prepare("INSERT INTO ai_core_tenant_settings VALUES ('a',1,200000,?,?, 'user-a', CURRENT_TIMESTAMP)").run(model, MODELS[0].id);
 }
 function dispatch(env: DB["env"], token: string, path: string, method = "GET", body?: unknown, site = origin) {
   return worker.fetch(new Request(origin + path, { method, headers: { Origin: site, Cookie: "observa_session=" + token,
@@ -75,7 +75,7 @@ describe("AI Core pilot", () => {
       const envelope = input();
       const success = await dispatch(env, token, root + "/generate", "POST", envelope);
       expect(success.status, await success.clone().text()).toBe(200);
-      expect(await success.json()).toMatchObject({ requiresHumanReview: true, estimatedMicroUsd: 1710, model });
+      expect(await success.json()).toMatchObject({ requiresHumanReview: true, estimatedMicroUsd: 2100, model });
       expect((await dispatch(env, token, root + "/generate", "POST", envelope)).status).toBe(409);
       expect(transport).toHaveBeenCalledTimes(1);
       expect((await dispatch(env, token, root + "/evidence/mention-b/incident-b?version=" + version)).status).toBe(404);
@@ -84,7 +84,7 @@ describe("AI Core pilot", () => {
       expect((await dispatch(env, token, root + "/evidence/mention-a/incident-a?version=" + version)).status).toBe(404);
       const stale = await dispatch(env, token, root + "/generate", "POST", input());
       expect(stale.status).toBe(422);
-      expect(sqlite.prepare("SELECT SUM(charged_micro_usd) AS n FROM ai_core_runs").get()?.n).toBe(3420);
+      expect(sqlite.prepare("SELECT SUM(charged_micro_usd) AS n FROM ai_core_runs").get()?.n).toBe(4200);
       const refreshedVersion = sqlite.prepare(`SELECT i.version || ':' || l.version AS value FROM operational_incidents i
         JOIN mention_incident_links l ON l.incident_id = i.id WHERE i.id='incident-a'`).get()!.value as string;
       transport.mockImplementationOnce(async () => {
@@ -92,7 +92,7 @@ describe("AI Core pilot", () => {
         return response(answer(clean, refreshedVersion));
       });
       expect((await dispatch(env, token, root + "/generate", "POST", input())).status).toBe(409);
-      expect(sqlite.prepare("SELECT SUM(charged_micro_usd) AS n FROM ai_core_runs").get()?.n).toBe(5130);
+      expect(sqlite.prepare("SELECT SUM(charged_micro_usd) AS n FROM ai_core_runs").get()?.n).toBe(6300);
       sqlite.exec("UPDATE operational_incidents SET valid_until = datetime('now','-1 hour')");
       expect((await dispatch(env, token, root + "/generate", "POST", input())).status).toBe(422);
       expect(transport).toHaveBeenCalledTimes(3);
@@ -163,7 +163,7 @@ describe("AI Core pilot", () => {
       const rows = sqlite.prepare("SELECT * FROM ai_core_runs ORDER BY rowid").all();
       expect(rows.map(row => row.state)).toEqual(["unknown", "settled", "settled"]);
       expect(rows[0].charged_micro_usd).toBe(rows[0].reserved_micro_usd);
-      expect(rows[1].charged_micro_usd).toBe(1710);
+      expect(rows[1].charged_micro_usd).toBe(2100);
       expect(rows[2].reason).toBe("provider_refusal");
       const ref = { requestId: rows[0].request_id, amount: 2100, providerReference: "fixture-report-2026-01" };
       expect((await dispatch(env, tenantB, root + "/reconcile", "POST", ref)).status).toBe(409);

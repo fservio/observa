@@ -28,7 +28,7 @@ function setup(preview=true){
       ('field','a','Técnica','f@example.test','fixture','technician',1),
       ('other','b','Outro tenant','b@example.test','fixture','platform_admin',1);
     INSERT INTO ai_core_tenant_settings(tenant_id,enabled,daily_micro_usd,routine_model,strategic_model,updated_by)
-      VALUES('a',1,500000,'${MODELS[0].id}','${MODELS[1].id}','platform');
+      VALUES('a',1,500000,'${MODELS[0].id}','${MODELS[0].id}','platform');
     INSERT INTO copilot_mode_policy VALUES('a','editorial',1,'synthetic');
     INSERT INTO atlas_service_grants
       SELECT 'a',id,'${city}',${now-100000},${now+500000},${window.startMs-1000},'fixture'
